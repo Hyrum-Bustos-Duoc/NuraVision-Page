@@ -6,7 +6,7 @@ import type {
   SlotStatus,
   Weekday,
 } from '@/shared/types'
-import { TODAY_ISO } from '@/shared/data/seed'
+import { hoyEnElEstudio } from '@/shared/lib/calendario'
 import { parseISODate, toISODate, WEEKDAYS_SHORT } from './format'
 import { seededRandom } from './random'
 
@@ -127,7 +127,18 @@ export function getNextAvailableSlots(
   professional: Professional,
   bookings: Booking[],
   count = 3,
-  fromISO: string = TODAY_ISO,
+  /**
+   * Desde cuando se buscan. Por defecto, HOY DE VERDAD.
+   *
+   * Antes era `TODAY_ISO`, el "hoy" fijo con que se generan los datos de
+   * ejemplo (2026-09-01). En una pagina publica eso etiquetaba como «Hoy» y
+   * «Mañana» a dos dias de septiembre de 2026, pasara el tiempo que pasara.
+   *
+   * Se usa el dia DEL ESTUDIO y no el del dispositivo: la agenda es la del
+   * salon, y una clienta en otra zona horaria tiene que ver como «Hoy» el dia
+   * en que el estudio atiende.
+   */
+  fromISO: string = hoyEnElEstudio(),
 ): NextSlot[] {
   const result: NextSlot[] = []
   const cursor = parseISODate(fromISO)
