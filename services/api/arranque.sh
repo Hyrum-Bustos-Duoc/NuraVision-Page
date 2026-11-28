@@ -1,16 +1,15 @@
 #!/bin/sh
-# Baja los modelos pesados que no van a git y arranca la API.
-# Variables requeridas en Render:
-#   URL_SEGMENTADOR  -> segmentador_unas.xml (72 MB)
-#   URL_LANDMARKER   -> hand_landmarker.task (7,5 MB)
+# Baja los modelos (no van a git) y arranca la API.
+# Variable requerida en Render:
+#   URL_MODELOS -> modelos.tar.gz con segmentador_unas.xml,
+#                  hand_landmarker.task y estado_clinico/
 set -e
 
-mkdir -p models
 if [ ! -f models/segmentador_unas.xml ]; then
-  curl -fsSL "$URL_SEGMENTADOR" -o models/segmentador_unas.xml
-fi
-if [ ! -f models/hand_landmarker.task ]; then
-  curl -fsSL "$URL_LANDMARKER" -o models/hand_landmarker.task
+  mkdir -p models
+  curl -fsSL "$URL_MODELOS" -o /tmp/modelos.tar.gz
+  tar -xzf /tmp/modelos.tar.gz -C models
+  rm -f /tmp/modelos.tar.gz
 fi
 
 exec uvicorn app.main:app --host 0.0.0.0 --port "${PORT:-8000}"
