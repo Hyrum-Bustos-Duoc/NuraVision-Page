@@ -334,6 +334,18 @@ export default function BookingFlow() {
             : 'confirm'
 
   /**
+   * Los pasos de agenda (fecha, hora, confirmacion) necesitan `professional`.
+   *
+   * Si no se resuelve y la incompatibilidad no se puede juzgar —la consulta
+   * fallo, o aun va en camino—, ningun bloque del render cumple su condicion y
+   * la pantalla se queda con el indicador de pasos y NADA debajo. Era el hueco
+   * original y tenia tres entradas, no una: la incompatibilidad la cierra
+   * `profesionalNoRealizaElServicio`, y estas dos las cubre el aviso de abajo.
+   */
+  const pasoDeAgenda = step === 'date' || step === 'time' || step === 'confirm'
+  const sinProfesionalQuePintar = pasoDeAgenda && professional === undefined
+
+  /**
    * La opcion elegida, resuelta contra el servicio que hay AHORA.
    *
    * Puede no encontrarse: si el estudio edita las opciones mientras alguien
@@ -622,10 +634,43 @@ export default function BookingFlow() {
         />
       )}
 
+      {/* La consulta de profesionales fallo. Antes esto dejaba la pantalla
+          muda; ahora se dice y se ofrece salida, igual que ya se hacia con el
+          servicio y con la agenda. */}
+      {sinProfesionalQuePintar && profesionalesState.error !== null && (
+        <Aviso
+          titulo="No pudimos cargar los profesionales"
+          descripcion={profesionalesState.error}
+          accion={{ label: 'Elegir otro servicio', onClick: () => clearFrom('service') }}
+        />
+      )}
+
+      {/* La consulta aun va en camino. Con red lenta son segundos, no un
+          parpadeo, y sin esto el hueco parece una pantalla rota. */}
+      {sinProfesionalQuePintar &&
+        profesionalesState.error === null &&
+        !profesionalNoRealizaElServicio && (
+          <Aviso
+            titulo="Cargando la agenda…"
+            descripcion="Estamos recuperando los datos de la profesional."
+          />
+        )}
+
       {step === 'service' && (
         <ServiceStep
           preselectedProfessional={preseleccionado}
           onSelect={(serviceId) => setBookingDraft((d) => ({ ...d, serviceId }))}
+          /* Soltar la preseleccion y ver el catalogo entero. Sin esto, una
+             ficha sin servicios asignados dejaba el catalogo vacio y sin
+             ninguna salida dentro de la aplicacion: el filtro es nuevo, y antes
+             el catalogo se veia completo porque el prop nunca llegaba. */
+          onVerTodos={() =>
+            setBookingDraft((d) => {
+              const siguiente = { ...d }
+              delete siguiente.professionalId
+              return siguiente
+            })
+          }
         />
       )}
 
@@ -779,9 +824,12 @@ function BackLink({ label, onClick }: { label: string; onClick: () => void }) {
 function ServiceStep({
   preselectedProfessional,
   onSelect,
+  onVerTodos,
 }: {
   preselectedProfessional?: Professional
   onSelect: (serviceId: string) => void
+  /** Suelta la preseleccion para ver el catalogo sin filtrar. */
+  onVerTodos: () => void
 }) {
   const { servicios, cargando, error } = useServicios()
 
@@ -799,7 +847,17 @@ function ServiceStep({
       <p className="mt-2 text-sm text-muted">
         {preselectedProfessional ? (
           <>
-            Servicios que realiza <strong className="text-ink">{preselectedProfessional.name}</strong>.
+            Servicios que realiza <strong className="text-ink">{preselectedProfessional.name}</strong>.{' '}
+            {/* La salida del filtro. Imprescindible: una ficha sin servicios
+                asignados deja esta lista vacia, y sin este boton no hay forma
+                de volver al catalogo completo sin recargar la pagina. */}
+            <button
+              type="button"
+              onClick={onVerTodos}
+              className="font-medium text-ink underline decoration-line underline-offset-4"
+            >
+              Ver todos los servicios
+            </button>
           </>
         ) : (
           'Explora el catálogo y elige el que prefieras.'
@@ -864,7 +922,7 @@ function ProfessionalStep({
   profesionales,
   cargando,
   error,
-  avisoIncompatible = false,
+  avisoIncompatible,
   onBack,
   onSelect,
 }: {
@@ -876,7 +934,7 @@ function ProfessionalStep({
    * Se llego aqui porque el profesional que traia el borrador NO realiza este
    * servicio. Sin decirlo, la pregunta parece un paso atras inexplicable.
    */
-  avisoIncompatible?: boolean
+  avisoIncompatible: boolean
   onBack: () => void
   onSelect: (professionalId: string) => void
 }) {

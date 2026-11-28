@@ -71,13 +71,36 @@ describe('getNextAvailableSlots · desde que dia busca', () => {
    * que una clienta en otra zona no vea como «Hoy» un dia en que el estudio no
    * la espera.
    */
+  /**
+   * A las 01:00 UTC del 16 en Chile (UTC-3) todavia es el 15 a las 22:00.
+   *
+   * Hace falta una profesional con horario NOCTURNO: la unica franja en que la
+   * fecha UTC difiere de la chilena es de madrugada en UTC, y a esa hora un
+   * estudio de 10 a 13 ya cerro, asi que con BERENICE no quedaria ninguna hora
+   * hoy y el test probaria otra cosa.
+   */
   it('usa el dia de Chile y no el del dispositivo', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2027-03-16T01:00:00Z'))
 
-    const [primera] = getNextAvailableSlots(BERENICE, [], 1)
+    const trasnoche: Professional = {
+      ...BERENICE,
+      availability: {
+        0: { enabled: true, start: '22:00', end: '23:30', breaks: [] },
+        1: { enabled: true, start: '22:00', end: '23:30', breaks: [] },
+        2: { enabled: true, start: '22:00', end: '23:30', breaks: [] },
+        3: { enabled: true, start: '22:00', end: '23:30', breaks: [] },
+        4: { enabled: true, start: '22:00', end: '23:30', breaks: [] },
+        5: { enabled: true, start: '22:00', end: '23:30', breaks: [] },
+        6: { enabled: true, start: '22:00', end: '23:30', breaks: [] },
+      },
+    }
 
+    const [primera] = getNextAvailableSlots(trasnoche, [], 1)
+
+    // El 15 en Chile, no el 16 que marca UTC.
     expect(primera.dateISO).toBe('2027-03-15')
+    expect(primera.label).toMatch(/^Hoy /)
   })
 
   it('ya no depende de TODAY_ISO', () => {
@@ -95,5 +118,34 @@ describe('getNextAvailableSlots · desde que dia busca', () => {
     const [primera] = getNextAvailableSlots(BERENICE, [], 1, '2027-06-01')
 
     expect(primera.dateISO).toBe('2027-06-01')
+  })
+})
+
+// --- QA (nv-qa, 2026-11-28) --------------------------------------------------
+describe('getNextAvailableSlots · la hora del dia, no solo el dia', () => {
+  /**
+   * Pasar de `TODAY_ISO` al dia real arregla la fecha y descubre lo otro: la
+   * funcion solo mira el DIA, nunca la hora. Con el estudio abierto de 10 a 13
+   * y el reloj en las 20:00 de Chile, la primera «proxima hora» sigue siendo
+   * «Hoy 10:00», diez horas pasada.
+   *
+   * Antes no se notaba porque la etiqueta hablaba del 1 de septiembre de 2026 y
+   * no de hoy. Hoy /profesionales lo anuncia como hora de verdad.
+   *
+   * Que es trabajo de esta funcion y no de quien la llama lo demuestra
+   * `TarjetaServicioNuria`, que ya lo filtra a mano
+   * (`.filter((s) => s.dateISO !== hoy || s.time > horaActual)`): la unica
+   * pantalla que lo hace bien lo hace fuera.
+   *
+   */
+  it('no ofrece como «Hoy» una hora que ya paso', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    // 23:00 UTC = 20:00 en Chile (UTC-3), con el estudio cerrado desde las 13.
+    vi.setSystemTime(new Date('2027-03-15T23:00:00Z'))
+
+    const [primera] = getNextAvailableSlots(BERENICE, [], 1)
+
+    expect(primera.label).not.toMatch(/^Hoy /)
+    expect(primera.dateISO).toBe('2027-03-16')
   })
 })
