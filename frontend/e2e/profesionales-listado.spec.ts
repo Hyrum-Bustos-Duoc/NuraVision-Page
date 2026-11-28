@@ -185,33 +185,45 @@ async function desdeLaFichaDeBerenice(page: Page) {
 }
 
 /**
- * FALLO CONOCIDO, marcado `test.fail` para que la suite siga en verde y avise
- * cuando se arregle: `ServiceStep` recibe `preselectedProfessional`
- * (BookingFlow.tsx:542) y con el filtra el catalogo y anuncia de quien es
- * (BookingFlow.tsx:705-716), pero ese prop SIEMPRE llega indefinido. Se arma
- * desde `useProfesionalesPorServicio(bookingDraft.serviceId)` y el paso de
- * servicio solo existe cuando no hay `serviceId`, asi que la lista esta vacia.
+ * Los dos casos siguientes cubrian fallos conocidos y estaban marcados
+ * `test.fail`. Se arreglaron en `fix/flujo-reserva-profesional`, asi que ahora
+ * son tests normales: si alguien rompe el filtro, estos se ponen rojos.
  */
-test.fail('el paso de servicio anuncia al profesional que llega preseleccionado', async ({ page }) => {
+
+test('el paso de servicio anuncia al profesional que llega preseleccionado', async ({ page }) => {
   await desdeLaFichaDeBerenice(page)
   await expect(page.getByText(/Servicios que realiza/)).toBeVisible()
+  await expect(page.getByText(/Berenice/)).toBeVisible()
 })
 
 /**
- * FALLO CONOCIDO, mismo motivo para `test.fail`. Con el borrador puesto desde
- * la ficha, elegir un servicio que esa persona NO realiza salta al paso de
- * fecha —hay `professionalId`— pero `professional` no se resuelve, y ningun
- * bloque de BookingFlow.tsx:595-680 cumple su condicion: queda el indicador de
- * pasos y nada debajo, sin salida.
+ * El callejon sin salida se cierra por PREVENCION: con Berenice
+ * preseleccionada, el catalogo solo ofrece lo que ella realiza, asi que ya no
+ * se puede elegir un servicio incompatible desde esta ruta.
+ *
+ * Antes «Corte de Pelo» aparecia y elegirlo dejaba /reservar sin nada que
+ * pintar: solo el indicador de pasos, sin h1 ni salida.
  */
-test.fail('elegir un servicio que el profesional preseleccionado no realiza deja un paso que pintar', async ({
+test('con un profesional preseleccionado el catalogo solo ofrece lo que esa persona realiza', async ({
   page,
 }) => {
   await desdeLaFichaDeBerenice(page)
 
   // Berenice solo realiza «Manicura Completa»; «Corte de Pelo» lo hace Carolina.
-  await page.getByRole('button', { name: /Corte de Pelo/ }).click()
+  await expect(page.getByRole('button', { name: /Manicura Completa/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Corte de Pelo/ })).toHaveCount(0)
+})
 
-  // Lo correcto seria volver a preguntar por el profesional, o avisar.
+/**
+ * Y la red de seguridad: elegido el servicio que si realiza, el asistente
+ * avanza con normalidad y pinta algo en cada paso. Es la comprobacion de que
+ * la deteccion de incompatibilidad no se activa cuando NO hay incompatibilidad
+ * —el riesgo del arreglo era mandar a todo el mundo al paso de profesional.
+ */
+test('elegido un servicio que si realiza, el asistente avanza y pinta el paso', async ({ page }) => {
+  await desdeLaFichaDeBerenice(page)
+  await page.getByRole('button', { name: /Manicura Completa/ }).click()
+
+  // Nunca se queda solo el indicador de pasos: siempre hay un h1 en el cuerpo.
   await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible()
 })
