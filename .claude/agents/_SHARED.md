@@ -15,15 +15,58 @@ No los deduzcas ni los supongas. Son estos:
 | Front | Vite 8 + React 19 + React Router 7 + Tailwind 4 + lucide-react + oxlint |
 | **No** es | Next.js. No existe App Router, `next/*`, Server Components ni SSR |
 | Tipos | TypeScript ~6, tipos de base en `frontend/src/shared/types/supabase.ts` |
-| Base | Supabase/Postgres, migraciones 0001–0006 en `supabase/migrations/` |
+| Base | Supabase/Postgres, migraciones 0001–0022 en `supabase/migrations/` |
 | Tenancy | **Un solo salon.** No hay columna de tenant en ninguna tabla |
-| Python | `services/api/` **no existe todavia** |
-| Tests | No hay runner configurado en `frontend/package.json` |
+| Python | `services/api/` y `services/vision/` existen, con tests de pytest |
+| Tests | **Vitest y Playwright, configurados.** Ver §1.1 antes de darlos por roto |
 | Specs | OpenSpec en `openspec/`, CLI via `npx openspec` |
 | Rama base | `develop`, no `main` |
 
 Si una afirmacion tuya depende de algo que no esta en esta tabla, verificalo
 leyendo el archivo antes de afirmarlo.
+
+### 1.1 Como se corren los tests (y por que `npm test` sale en rojo)
+
+Hay DOS motores y los dos tienen tests escritos. En
+`frontend/package.json`: `test`, `test:watch`, `test:coverage`, `test:e2e`,
+`test:e2e:ui`.
+
+| Motor | Donde viven | Cuantos hay |
+|---|---|---|
+| Vitest | `frontend/src/**/*.test.ts(x)`, junto al codigo | 59 archivos |
+| Playwright | `frontend/e2e/*.spec.ts` | 21 archivos |
+
+**`npm test` TERMINA EN EXIT 1 EN LAS MAQUINAS DEL EQUIPO, y no es que los
+tests fallen.** 19 de los 59 archivos ni arrancan: jsdom 30 carga
+`@exodus/bytes` —ESM puro— con `require()`, y eso solo funciona desde Node
+20.19 / 22.12. Las maquinas tienen 20.17. El sintoma es `ERR_REQUIRE_ESM`
+repetido, con los demas archivos en verde.
+
+**El flag `--environment=node` NO lo evita.** Cada archivo de componente lleva
+`// @vitest-environment jsdom` en su primera linea y la directiva del archivo
+gana sobre el flag, asi que esa invocacion sale en exit 1 igual. Quien reporte
+"la suite pasa" basandose en ese flag esta filtrando sin darse cuenta la linea
+`Errors` de la salida.
+
+Que hacer, entonces:
+
+- **Lee el recuento, no solo el exit code.** `Tests N passed` junto a
+  `Errors 19 errors` significa "pasa lo que corre, y hay 19 archivos ciegos".
+- **Para un archivo concreto**, `npx vitest run <ruta>` funciona si ese archivo
+  no pide jsdom.
+- **Playwright SI funciona entero**: `npx playwright test <spec>`. Si falta el
+  navegador, `npx playwright install chromium`.
+- **Un test de componente nuevo** no se puede ejecutar aqui. Si el componente
+  no tiene interaccion propia, `renderToStaticMarkup` de `react-dom/server`
+  alcanza y corre en el entorno `node`; hay un ejemplo en
+  `frontend/src/pages/Professionals.test.tsx`.
+
+**Lo que no es aceptable es omitir las pruebas.** Que la suite completa no
+corra no vuelve opcional verificar: quedan 40 archivos de Vitest, los 21 de
+Playwright y los dos `tsconfig` (`tsconfig.app.json` para la app,
+`tsconfig.test.json` para tests y e2e).
+
+El arreglo de fondo es subir Node a >= 20.19. Dueno: `nv-devops`.
 
 ## 2. Deuda conocida (no la redescubras, no la ignores)
 
