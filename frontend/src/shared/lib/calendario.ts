@@ -52,6 +52,24 @@ export function hoyEnElEstudio(ahora: Date = new Date()): string {
   return `${valor('year')}-${valor('month')}-${valor('day')}`
 }
 
+const HORA_EN_EL_ESTUDIO = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'America/Santiago',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+})
+
+/**
+ * La hora actual en Chile, como 'HH:MM'.
+ *
+ * Companera de `hoyEnElEstudio`: con el dia solo no se puede saber si una hora
+ * de hoy ya paso, y ofrecer las 10:00 a las 20:00 es anunciar un horario que no
+ * existe.
+ */
+export function horaEnElEstudio(ahora: Date = new Date()): string {
+  return HORA_EN_EL_ESTUDIO.format(ahora)
+}
+
 export function partesISO(iso: string): { anio: number; mes: number; dia: number } {
   const fecha = parseISODate(iso)
   return { anio: fecha.getFullYear(), mes: fecha.getMonth(), dia: fecha.getDate() }

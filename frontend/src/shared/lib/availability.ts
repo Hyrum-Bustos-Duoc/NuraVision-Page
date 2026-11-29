@@ -6,7 +6,7 @@ import type {
   SlotStatus,
   Weekday,
 } from '@/shared/types'
-import { TODAY_ISO } from '@/shared/data/seed'
+import { horaEnElEstudio, hoyEnElEstudio } from '@/shared/lib/calendario'
 import { parseISODate, toISODate, WEEKDAYS_SHORT } from './format'
 import { seededRandom } from './random'
 
@@ -127,10 +127,37 @@ export function getNextAvailableSlots(
   professional: Professional,
   bookings: Booking[],
   count = 3,
-  fromISO: string = TODAY_ISO,
+  /**
+   * Desde cuando se buscan. Por defecto, HOY DE VERDAD.
+   *
+   * Antes era `TODAY_ISO`, el "hoy" fijo con que se generan los datos de
+   * ejemplo (2026-09-01). En una pagina publica eso etiquetaba como «Hoy» y
+   * «Mañana» a dos dias de septiembre de 2026, pasara el tiempo que pasara.
+   *
+   * Se usa el dia DEL ESTUDIO y no el del dispositivo: la agenda es la del
+   * salon, y una clienta en otra zona horaria tiene que ver como «Hoy» el dia
+   * en que el estudio atiende.
+   */
+  fromISO: string = hoyEnElEstudio(),
 ): NextSlot[] {
   const result: NextSlot[] = []
   const cursor = parseISODate(fromISO)
+
+  /**
+   * Hoy y ahora, para no ofrecer una hora que ya paso.
+   *
+   * La funcion miraba solo el DIA: con el estudio abierto de 10 a 13 y el reloj
+   * en las 20:00, la primera "proxima hora" seguia siendo «Hoy 10:00». No se
+   * notaba mientras la fecha de partida era la fija de los datos de ejemplo,
+   * porque la etiqueta hablaba de septiembre de 2026; con la fecha real, lo
+   * anuncia como una hora de verdad.
+   *
+   * Se compara siempre contra el dia del estudio y no contra `fromISO`: pedir
+   * las horas desde una fecha futura no debe filtrar nada, y pedirlas desde hoy
+   * si.
+   */
+  const hoy = hoyEnElEstudio()
+  const ahora = horaEnElEstudio()
 
   for (let offset = 0; offset < 21 && result.length < count; offset++) {
     const date = new Date(cursor)
@@ -139,6 +166,8 @@ export function getNextAvailableSlots(
 
     for (const slot of getSlotsForDate(dateISO, professional, bookings)) {
       if (slot.status !== 'disponible') continue
+      // Una hora de hoy que ya paso no es una hora disponible.
+      if (dateISO === hoy && slot.time <= ahora) continue
 
       const prefix =
         offset === 0 ? 'Hoy' : offset === 1 ? 'Mañana' : WEEKDAYS_SHORT[date.getDay()]

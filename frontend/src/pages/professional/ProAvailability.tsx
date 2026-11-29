@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import { useAppState } from '@/shared/state/AppState'
 import { useToast } from '@/shared/state/Toast'
-import { TODAY_ISO } from '@/shared/data/seed'
 import { AvailabilityEditor } from '@/shared/components/AvailabilityEditor'
 import { Button } from '@/shared/ui/ui'
 import { parseISODate } from '@/shared/lib/format'
@@ -11,6 +10,7 @@ import { useMiFichaProfesional } from '@/modules/profesionales/ui/useMiFichaProf
 import { FichaActiva, SelectorDeFicha } from '@/modules/profesionales/ui/SelectorDeFicha'
 import { guardarDisponibilidad } from '@/modules/profesionales/application'
 import { profesionalRepository } from '@/modules/profesionales/infrastructure/supabase-profesional.repository'
+import { hoyEnElEstudio } from '@/shared/lib/calendario'
 
 export default function ProAvailability() {
   const { bookings } = useAppState()
@@ -49,7 +49,7 @@ export default function ProAvailability() {
     return bookings.filter((b) => {
       if (b.professionalId !== professional.id) return false
       if (b.status === 'cancelada' || b.status === 'completada') return false
-      if (b.dateISO < TODAY_ISO) return false
+      if (b.dateISO < hoyEnElEstudio()) return false
 
       const weekday = parseISODate(b.dateISO).getDay() as keyof WeeklyAvailability
       const day = draft[weekday]
