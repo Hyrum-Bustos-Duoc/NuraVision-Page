@@ -387,6 +387,7 @@ function ModalServicio({
     >
       <div className="space-y-5">
         <ImageUploader
+        carpeta="servicios"
           label="Fotografía"
           value={borrador.imagenUrl ?? undefined}
           onChange={(imagenUrl) => set('imagenUrl', imagenUrl ?? null)}

@@ -404,6 +404,7 @@ function ModalProducto({
         )}
 
         <ImageUploader
+        carpeta="productos"
           label="Fotografía"
           value={borrador.imagenUrl ?? undefined}
           onChange={(url) => set('imagenUrl', url ?? null)}

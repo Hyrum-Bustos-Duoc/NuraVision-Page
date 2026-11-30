@@ -1,11 +1,7 @@
 import { useRef, useState } from 'react'
 import { ImagePlus, Loader2, Trash2 } from 'lucide-react'
-import {
-  approximateDataUrlSize,
-  fileToStorableDataUrl,
-  formatBytes,
-  ImageError,
-} from '@/shared/lib/image'
+import { subirFoto } from '@/shared/infrastructure/supabase/fotos'
+import { approximateDataUrlSize, formatBytes, ImageError } from '@/shared/lib/image'
 import { Field } from '@/shared/ui/form'
 
 export function ImageUploader({
@@ -15,6 +11,7 @@ export function ImageUploader({
   hint,
   aspectClass = 'aspect-[4/3]',
   placeholderLabel = 'Sin imagen',
+  carpeta = 'fotos',
 }: {
   label: string
   value?: string
@@ -22,22 +19,30 @@ export function ImageUploader({
   hint?: string
   aspectClass?: string
   placeholderLabel?: string
+  /** Prefijo del nombre en Storage: servicios, productos, profesionales. */
+  carpeta?: string
 }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
+  // Cada subida lleva un numero: solo la ultima elegida puede escribir el valor.
+  const ultimaSubida = useRef(0)
 
   async function handleFile(file: File | undefined) {
     if (!file) return
+    const mia = ++ultimaSubida.current
     setError(null)
     setBusy(true)
     try {
-      onChange(await fileToStorableDataUrl(file))
+      const url = await subirFoto(file, carpeta)
+      if (mia === ultimaSubida.current) onChange(url)
     } catch (err) {
-      setError(err instanceof ImageError ? err.message : 'No pudimos procesar la imagen.')
+      if (mia === ultimaSubida.current) {
+        setError(err instanceof ImageError ? err.message : 'No pudimos procesar la imagen.')
+      }
     } finally {
-      setBusy(false)
+      if (mia === ultimaSubida.current) setBusy(false)
     }
   }
 
@@ -100,7 +105,7 @@ export function ImageUploader({
               Quitar
             </button>
           )}
-          {value && (
+          {value?.startsWith('data:') && (
             <span className="text-xs text-muted-light">
               {formatBytes(approximateDataUrlSize(value))}
             </span>
