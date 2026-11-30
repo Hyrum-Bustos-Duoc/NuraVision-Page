@@ -92,6 +92,9 @@ PALABRAS_CLINICAS = ("otra", "other", "normal", "sana", "sano", "healthy", "beau
 # aqui como config de entrenamiento, se rechaza con un motivo claro.
 USO_SOLO_PARTICION = "solo_particion"
 
+# Unicas claves de [aumento]; todas obligatorias.
+CLAVES_AUMENTO = ("rotacion", "zoom", "traslacion", "brillo", "contraste")
+
 
 def cargar_config(ruta: Path = RUTA_POR_DEFECTO) -> dict:
     with open(ruta, "rb") as f:
@@ -119,10 +122,21 @@ def _validar(cfg: dict) -> None:
     # desplazamiento, +-128 de brillo, +-50 % de zoom o contraste: mas ya no es
     # una foto plausible de la misma una. En rotacion 0.5 (+-180 grados) es solo
     # el techo de lo que Keras admite con sentido; config.toml usa 0.05.
+    # Un bool pasa el isinstance (es int), pero True == 1 y False == 0 quedan
+    # fuera del rango, asi que tambien se rechaza sin chequeo aparte.
     aumento = cfg.get("aumento", {})
-    for clave in ("rotacion", "zoom", "traslacion", "brillo", "contraste"):
+    if not isinstance(aumento, dict):
+        raise ValueError(f"aumento debe ser una tabla [aumento]; vale {aumento!r}")
+    # Una clave mal escrita ("rotation") se ignoraria en silencio y el aumento
+    # correria con otro valor del que se cree.
+    desconocidas = sorted(set(aumento) - set(CLAVES_AUMENTO))
+    if desconocidas:
+        raise ValueError(
+            f"aumento: claves desconocidas {desconocidas}; validas: {list(CLAVES_AUMENTO)}"
+        )
+    for clave in CLAVES_AUMENTO:
         v = aumento.get(clave)
-        if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 < v <= 0.5:
+        if not isinstance(v, (int, float)) or not 0 < v <= 0.5:
             raise ValueError(f"aumento.{clave} debe ser un numero en (0, 0.5]; vale {v!r}")
 
     for nombre, tarea in cfg["tareas"].items():

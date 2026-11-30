@@ -167,7 +167,7 @@ def test_exigir_fuera_del_repo(tmp_path):
 
 
 @pytest.mark.parametrize("clave", ["rotacion", "zoom", "traslacion", "brillo", "contraste"])
-@pytest.mark.parametrize("valor", [None, 1.5, "0.1", 0, -0.1, True])
+@pytest.mark.parametrize("valor", [None, 1.5, "0.1", 0, -0.1, True, False])
 def test_aumento_invalido_se_rechaza_al_cargar(cfg, clave, valor):
     malo = copy.deepcopy(cfg)
     if valor is None:
@@ -190,3 +190,18 @@ def test_aumento_en_el_limite_se_acepta(cfg):
     bueno = copy.deepcopy(cfg)
     bueno["aumento"].update(rotacion=0.5, zoom=0.5, traslacion=0.5, brillo=0.5, contraste=0.5)
     _validar(bueno)
+
+
+def test_aumento_clave_desconocida_se_rechaza(cfg):
+    malo = copy.deepcopy(cfg)
+    malo["aumento"]["rotation"] = 0.05
+    with pytest.raises(ValueError, match=r"'rotation'.*validas: .*'rotacion'.*'contraste'"):
+        _validar(malo)
+
+
+@pytest.mark.parametrize("valor", [3, [0.1, 0.2], "0.1"])
+def test_aumento_que_no_es_tabla_se_rechaza(cfg, valor):
+    malo = copy.deepcopy(cfg)
+    malo["aumento"] = valor
+    with pytest.raises(ValueError, match="aumento debe ser una tabla"):
+        _validar(malo)
