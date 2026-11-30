@@ -26,17 +26,23 @@ export function ImageUploader({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
+  // Cada subida lleva un numero: solo la ultima elegida puede escribir el valor.
+  const ultimaSubida = useRef(0)
 
   async function handleFile(file: File | undefined) {
     if (!file) return
+    const mia = ++ultimaSubida.current
     setError(null)
     setBusy(true)
     try {
-      onChange(await subirFoto(file, carpeta))
+      const url = await subirFoto(file, carpeta)
+      if (mia === ultimaSubida.current) onChange(url)
     } catch (err) {
-      setError(err instanceof ImageError ? err.message : 'No pudimos procesar la imagen.')
+      if (mia === ultimaSubida.current) {
+        setError(err instanceof ImageError ? err.message : 'No pudimos procesar la imagen.')
+      }
     } finally {
-      setBusy(false)
+      if (mia === ultimaSubida.current) setBusy(false)
     }
   }
 

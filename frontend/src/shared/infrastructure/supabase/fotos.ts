@@ -6,6 +6,7 @@ import { fileToStorableDataUrl, ImageError } from '@/shared/lib/image'
  * cualquiera puede leer por URL. No hace falta SQL nuevo.
  */
 const BUCKET = 'contenido'
+const TIPOS_PERMITIDOS = ['image/jpeg', 'image/png', 'image/webp']
 
 async function aBlob(dataUrl: string): Promise<Blob> {
   return (await fetch(dataUrl)).blob()
@@ -20,6 +21,10 @@ async function aBlob(dataUrl: string): Promise<Blob> {
  * CDN mostrando la foto anterior.
  */
 export async function subirFoto(archivo: File, carpeta: string): Promise<string> {
+  // El bucket (0014) solo admite estos tipos: se rechaza antes de gastar red.
+  if (!TIPOS_PERMITIDOS.includes(archivo.type)) {
+    throw new ImageError('El archivo debe ser una imagen (JPG, PNG o WebP).')
+  }
   const comprimida = await aBlob(await fileToStorableDataUrl(archivo, { maxDimension: 1400, quality: 0.82 }))
   const extension = comprimida.type === 'image/png' ? 'png' : comprimida.type === 'image/webp' ? 'webp' : 'jpg'
   const ruta = `${carpeta}-${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${extension}`
