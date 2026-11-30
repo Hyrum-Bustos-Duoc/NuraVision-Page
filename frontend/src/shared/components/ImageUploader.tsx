@@ -1,11 +1,7 @@
 import { useRef, useState } from 'react'
 import { ImagePlus, Loader2, Trash2 } from 'lucide-react'
-import {
-  approximateDataUrlSize,
-  fileToStorableDataUrl,
-  formatBytes,
-  ImageError,
-} from '@/shared/lib/image'
+import { subirFoto } from '@/shared/infrastructure/supabase/fotos'
+import { approximateDataUrlSize, formatBytes, ImageError } from '@/shared/lib/image'
 import { Field } from '@/shared/ui/form'
 
 export function ImageUploader({
@@ -15,6 +11,7 @@ export function ImageUploader({
   hint,
   aspectClass = 'aspect-[4/3]',
   placeholderLabel = 'Sin imagen',
+  carpeta = 'fotos',
 }: {
   label: string
   value?: string
@@ -22,6 +19,8 @@ export function ImageUploader({
   hint?: string
   aspectClass?: string
   placeholderLabel?: string
+  /** Prefijo del nombre en Storage: servicios, productos, profesionales. */
+  carpeta?: string
 }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
@@ -33,7 +32,7 @@ export function ImageUploader({
     setError(null)
     setBusy(true)
     try {
-      onChange(await fileToStorableDataUrl(file))
+      onChange(await subirFoto(file, carpeta))
     } catch (err) {
       setError(err instanceof ImageError ? err.message : 'No pudimos procesar la imagen.')
     } finally {
@@ -100,7 +99,7 @@ export function ImageUploader({
               Quitar
             </button>
           )}
-          {value && (
+          {value?.startsWith('data:') && (
             <span className="text-xs text-muted-light">
               {formatBytes(approximateDataUrlSize(value))}
             </span>

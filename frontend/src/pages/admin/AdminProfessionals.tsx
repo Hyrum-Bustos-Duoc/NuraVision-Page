@@ -384,6 +384,7 @@ function ModalProfesional({
       <div className="space-y-6">
         <div className="grid gap-6 sm:grid-cols-[220px_1fr]">
           <ImageUploader
+          carpeta="profesionales"
             label="Fotografía"
             value={borrador.datos.avatarUrl ?? undefined}
             onChange={(avatarUrl) => setDatos('avatarUrl', avatarUrl ?? null)}
