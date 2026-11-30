@@ -54,13 +54,42 @@ def _dataset(raiz: Path, archivos: list[str], etiquetas: list[int], lado: int) -
 
 
 def _aumento(cfg_aumento: dict, semilla: int) -> keras.Sequential:
-    a = cfg_aumento
+    """Solo con training=True; con training=False es la identidad, asi que val,
+    test y la inferencia ven exactamente datos.cargar_imagen. Entra y sale en
+    RGB 0-255: reescalar aqui desalinearia el entrenamiento de la inferencia
+    (lo prueba test_normalizacion.py).
+
+    Cada capa usa su propia semilla (semilla + i): con la misma, brillo y
+    contraste sacaban el mismo sorteo y salian correlacionados (QA 2026-11-30,
+    corr 0,99999). Usa semilla..semilla+5: quien encadene varios aumentos debe
+    separar sus semillas en mas de 5 (ver busqueda_clinica.embeddings).
+
+    fill_mode="nearest" (borde replicado) en las capas geometricas: es lo que
+    hace el warpAffine del servicio (BORDER_REPLICATE) y degradaciones.py. El
+    "reflect" por defecto de Keras crea bordes espejados que el servicio nunca
+    produce."""
+    a, s = cfg_aumento, semilla
     return keras.Sequential([
-        keras.layers.RandomFlip("horizontal", seed=semilla),
-        keras.layers.RandomRotation(a["rotacion"], seed=semilla),
-        keras.layers.RandomZoom(a["zoom"], seed=semilla),  # width_factor=None conserva la proporcion
-        keras.layers.RandomContrast(a["contraste"], value_range=(0, 255), seed=semilla),
+        keras.layers.RandomFlip("horizontal", seed=s),
+        keras.layers.RandomRotation(a["rotacion"], fill_mode="nearest", seed=s + 1),
+        # width_factor=None conserva la proporcion
+        keras.layers.RandomZoom(a["zoom"], fill_mode="nearest", seed=s + 2),
+        keras.layers.RandomTranslation(a["traslacion"], a["traslacion"], fill_mode="nearest", seed=s + 3),
+        keras.layers.RandomBrightness(a["brillo"], value_range=(0, 255), seed=s + 4),
+        keras.layers.RandomContrast(a["contraste"], value_range=(0, 255), seed=s + 5),
     ])
+
+
+def _datasets(raiz: Path, particion: dict, lado: int, lote: int, aumento, semilla: int) -> tuple:
+    """(train, {"val", "test"}). El aumento va solo en train: val y test son
+    exactamente datos.cargar_imagen (lo prueba test_normalizacion.py)."""
+    train = (_dataset(raiz, *particion["train"], lado)
+             .shuffle(len(particion["train"][0]), seed=semilla)
+             .batch(lote)
+             .map(lambda x, y: (aumento(x, training=True), y))
+             .prefetch(tf.data.AUTOTUNE))
+    evaluacion = {p: _dataset(raiz, *particion[p], lado).batch(lote) for p in ("val", "test")}
+    return train, evaluacion
 
 
 def construir(arquitectura: str, n_clases: int, lado: int, dropout: float) -> tuple[keras.Model, keras.Model]:
@@ -126,13 +155,7 @@ def _evaluar_arquitectura(arq, cfg, nombre_tarea, manifiesto, raiz, salida, subg
     clases = manifiesto["clases"]
     particion = {p: datos.de_particion(manifiesto, p) for p in datos.PARTICIONES}
     lote = ent["lote"]
-    aumento = _aumento(cfg["aumento"], semilla)
-    train = (_dataset(raiz, *particion["train"], lado)
-             .shuffle(len(particion["train"][0]), seed=semilla)
-             .batch(lote)
-             .map(lambda x, y: (aumento(x, training=True), y))
-             .prefetch(tf.data.AUTOTUNE))
-    evaluacion = {p: _dataset(raiz, *particion[p], lado).batch(lote) for p in ("val", "test")}
+    train, evaluacion = _datasets(raiz, particion, lado, lote, _aumento(cfg["aumento"], semilla), semilla)
 
     modelo, base = construir(arq, len(clases), lado, ent["dropout"])
     epocas = entrenar(modelo, base, train, evaluacion["val"],

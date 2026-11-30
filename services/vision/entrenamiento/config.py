@@ -114,6 +114,17 @@ def _validar(cfg: dict) -> None:
     if not 0 < cfg["umbral"]["precision_objetivo"] <= 1:
         raise ValueError("umbral.precision_objetivo debe estar en (0, 1]")
 
+    # Keras acepta brillo = 1.0 (puede dejar la foto en negro) y un string falla
+    # recien al entrenar; aqui se corta antes. 0.5 = media imagen de
+    # desplazamiento, +-128 de brillo, +-50 % de zoom o contraste: mas ya no es
+    # una foto plausible de la misma una. En rotacion 0.5 (+-180 grados) es solo
+    # el techo de lo que Keras admite con sentido; config.toml usa 0.05.
+    aumento = cfg.get("aumento", {})
+    for clave in ("rotacion", "zoom", "traslacion", "brillo", "contraste"):
+        v = aumento.get(clave)
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 < v <= 0.5:
+            raise ValueError(f"aumento.{clave} debe ser un numero en (0, 0.5]; vale {v!r}")
+
     for nombre, tarea in cfg["tareas"].items():
         clases = tarea["clases"]
         if len(clases) < 2 or len(set(clases)) != len(clases):
