@@ -7,7 +7,7 @@ import { subirFoto } from './fotos'
 
 const upload = vi.fn()
 const getPublicUrl = vi.fn()
-const from = vi.fn(() => ({ upload, getPublicUrl }))
+const from = vi.fn((_bucket: string) => ({ upload, getPublicUrl }))
 
 vi.mock('./client', () => ({ supabase: { storage: { from: (b: string) => from(b) } } }))
 
