@@ -26,8 +26,22 @@ lado_minimo = 224
 # 0-255). Ver ARQUITECTURAS en config.py.
 arquitecturas = ["MobileNetV3Small", "EfficientNetB0"]
 lote = 32
-# 0.2 es el dropout de la cabeza original de ambas arquitecturas.
+# 0.2 es el dropout de la cabeza original de ambas arquitecturas. Entre 0.2 y
+# 0.5 la diferencia medida el 2026-11-30 cae en el ruido.
 dropout = 0.2
+# Cabeza: Dropout + (Dense(unidades, activacion) + Dropout) x capas_ocultas +
+# Dense softmax (modelo.cabeza). 0 = la cabeza original, sin capa oculta; con
+# 0, unidades y activacion no se usan. Medido el 2026-11-30 en estado_clinico
+# (docs/experimentos-cabeza.md, 5 semillas): 1 capa de 128 da +0,04 de F1
+# macro en val, dentro del ruido de las 55 fotos de val (desv. 0,06); 2 capas
+# y 64 unidades empeoran; la activacion no importa. Se queda en 0: la mejor
+# receta medida (1 x 128 relu, dropout 0.3, 60 epocas) aun no paso `robustez` ni
+# se midio con aumento y EfficientNetB0/forma/estado; estos defaults aplican a
+# todas las tareas.
+# Rango probado: capas 0-2, unidades 64-512, dropout 0,2-0,5.
+capas_ocultas = 0
+unidades = 128
+activacion = "relu"
 # Fase 1: base congelada, solo la cabeza. LR por defecto de Adam.
 fase1_epocas = 20
 fase1_lr = 1e-3

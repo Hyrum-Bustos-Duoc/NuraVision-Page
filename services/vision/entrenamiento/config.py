@@ -94,6 +94,9 @@ USO_SOLO_PARTICION = "solo_particion"
 
 # Unicas claves de [aumento]; todas obligatorias.
 CLAVES_AUMENTO = ("rotacion", "zoom", "traslacion", "brillo", "contraste")
+# Activaciones admitidas para las capas ocultas de la cabeza: las que se
+# midieron con experimentos_cabeza.py (docs/experimentos-cabeza.md).
+ACTIVACIONES = ("relu", "gelu", "swish", "elu", "tanh")
 
 
 def cargar_config(ruta: Path = RUTA_POR_DEFECTO) -> dict:
@@ -139,6 +142,8 @@ def _validar(cfg: dict) -> None:
         if not isinstance(v, (int, float)) or not 0 < v <= 0.5:
             raise ValueError(f"aumento.{clave} debe ser un numero en (0, 0.5]; vale {v!r}")
 
+    _validar_cabeza(cfg["entrenamiento"])
+
     for nombre, tarea in cfg["tareas"].items():
         clases = tarea["clases"]
         if len(clases) < 2 or len(set(clases)) != len(clases):
@@ -156,6 +161,29 @@ def _validar(cfg: dict) -> None:
             raise ValueError(f"tarea {nombre}: revision_profesional usa clases inexistentes")
         if tarea.get("lado_minimo", 1) < 1:
             raise ValueError(f"tarea {nombre}: lado_minimo debe ser >= 1")
+
+
+def _validar_cabeza(ent: dict) -> None:
+    """dropout, capas_ocultas, unidades y activacion de [entrenamiento]: los
+    cuatro obligatorios. Un string o un bool fallaria (o peor, entrenaria con
+    True = 1 capa) recien en Keras; aqui se corta antes. Los rangos son los
+    medidos (docs/experimentos-cabeza.md): capas 0-2, unidades 64-512,
+    dropout 0,2-0,5; los topes dejan margen sin admitir absurdos."""
+    def entero(v):
+        return isinstance(v, int) and not isinstance(v, bool)
+
+    d = ent.get("dropout")
+    if not isinstance(d, (int, float)) or isinstance(d, bool) or not 0 <= d < 1:
+        raise ValueError(f"entrenamiento.dropout debe ser un numero en [0, 1); vale {d!r}")
+    c = ent.get("capas_ocultas")
+    if not entero(c) or not 0 <= c <= 2:
+        raise ValueError(f"entrenamiento.capas_ocultas debe ser un entero en [0, 2]; vale {c!r}")
+    u = ent.get("unidades")
+    if not entero(u) or not 8 <= u <= 1024:
+        raise ValueError(f"entrenamiento.unidades debe ser un entero en [8, 1024]; vale {u!r}")
+    a = ent.get("activacion")
+    if a not in ACTIVACIONES:
+        raise ValueError(f"entrenamiento.activacion debe ser una de {list(ACTIVACIONES)}; vale {a!r}")
 
 
 def _plano(nombre: str) -> str:

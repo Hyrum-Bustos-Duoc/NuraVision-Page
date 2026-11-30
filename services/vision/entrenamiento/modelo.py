@@ -92,9 +92,23 @@ def _datasets(raiz: Path, particion: dict, lado: int, lote: int, aumento, semill
     return train, evaluacion
 
 
-def construir(arquitectura: str, n_clases: int, lado: int, dropout: float) -> tuple[keras.Model, keras.Model]:
-    """Base ImageNet sin cabeza + Dropout + Dense softmax. Entrada RGB 0-255:
-    las arquitecturas admitidas (config.ARQUITECTURAS) reescalan dentro."""
+def cabeza(x, n_clases: int, dropout: float, capas_ocultas: int = 0, unidades: int = 128,
+           activacion: str = "relu"):
+    """Dropout + (Dense(unidades, activacion) + Dropout) x capas_ocultas + Dense
+    softmax. Con capas_ocultas = 0 es exactamente la cabeza original (Dropout +
+    Dense), en el mismo orden de capas: con la misma semilla da los mismos
+    pesos (test_cabeza.py). La usan construir y experimentos_cabeza.py (sobre
+    embeddings), para que lo medido sea la cabeza que se entrena aqui."""
+    x = keras.layers.Dropout(dropout)(x)
+    for _ in range(capas_ocultas):
+        x = keras.layers.Dropout(dropout)(keras.layers.Dense(unidades, activation=activacion)(x))
+    return keras.layers.Dense(n_clases, activation="softmax")(x)
+
+
+def construir(arquitectura: str, n_clases: int, lado: int, dropout: float, capas_ocultas: int = 0,
+              unidades: int = 128, activacion: str = "relu") -> tuple[keras.Model, keras.Model]:
+    """Base ImageNet sin cabeza + `cabeza`. Entrada RGB 0-255: las
+    arquitecturas admitidas (config.ARQUITECTURAS) reescalan dentro."""
     base = getattr(keras.applications, arquitectura)(
         include_top=False, weights="imagenet", input_shape=(lado, lado, 3), pooling="avg"
     )
@@ -104,8 +118,7 @@ def construir(arquitectura: str, n_clases: int, lado: int, dropout: float) -> tu
     # el fine-tuning: si no, sus estadisticas se reajustan a lotes pequenos y
     # el modelo se degrada.
     x = base(entrada, training=False)
-    x = keras.layers.Dropout(dropout)(x)
-    salida = keras.layers.Dense(n_clases, activation="softmax")(x)
+    salida = cabeza(x, n_clases, dropout, capas_ocultas, unidades, activacion)
     return keras.Model(entrada, salida, name=arquitectura), base
 
 
@@ -157,7 +170,8 @@ def _evaluar_arquitectura(arq, cfg, nombre_tarea, manifiesto, raiz, salida, subg
     lote = ent["lote"]
     train, evaluacion = _datasets(raiz, particion, lado, lote, _aumento(cfg["aumento"], semilla), semilla)
 
-    modelo, base = construir(arq, len(clases), lado, ent["dropout"])
+    modelo, base = construir(arq, len(clases), lado, ent["dropout"], ent["capas_ocultas"], ent["unidades"],
+                             ent["activacion"])
     epocas = entrenar(modelo, base, train, evaluacion["val"],
                       datos.pesos_de_clase(particion["train"][1], len(clases)), ent)
 

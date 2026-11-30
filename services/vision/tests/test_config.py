@@ -205,3 +205,37 @@ def test_aumento_que_no_es_tabla_se_rechaza(cfg, valor):
     malo["aumento"] = valor
     with pytest.raises(ValueError, match="aumento debe ser una tabla"):
         _validar(malo)
+
+
+# --- cabeza: dropout, capas_ocultas, unidades, activacion ---------------------
+
+@pytest.mark.parametrize("clave,valor", [
+    ("dropout", None), ("dropout", 1.0), ("dropout", -0.1), ("dropout", "0.2"), ("dropout", True),
+    ("capas_ocultas", None), ("capas_ocultas", 3), ("capas_ocultas", -1), ("capas_ocultas", 1.0),
+    ("capas_ocultas", True), ("capas_ocultas", "1"),
+    ("unidades", None), ("unidades", 4), ("unidades", 2048), ("unidades", 128.0), ("unidades", True),
+    ("activacion", None), ("activacion", "sigmoid"), ("activacion", "ReLU"), ("activacion", 1),
+])
+def test_cabeza_invalida_se_rechaza_al_cargar(cfg, clave, valor):
+    malo = copy.deepcopy(cfg)
+    if valor is None:
+        del malo["entrenamiento"][clave]
+    else:
+        malo["entrenamiento"][clave] = valor
+    with pytest.raises(ValueError, match=f"entrenamiento.{clave}"):
+        _validar(malo)
+
+
+@pytest.mark.parametrize("cambios", [
+    {"dropout": 0, "capas_ocultas": 0, "unidades": 8, "activacion": "relu"},
+    {"dropout": 0.5, "capas_ocultas": 2, "unidades": 1024, "activacion": "tanh"},
+])
+def test_cabeza_en_el_limite_se_acepta(cfg, cambios):
+    bueno = copy.deepcopy(cfg)
+    bueno["entrenamiento"].update(cambios)
+    _validar(bueno)
+
+
+def test_config_por_defecto_es_la_cabeza_original(cfg):
+    # capas_ocultas = 0 es Dropout + Dense, la cabeza de siempre.
+    assert cfg["entrenamiento"]["capas_ocultas"] == 0
