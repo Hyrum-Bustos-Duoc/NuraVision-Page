@@ -164,3 +164,29 @@ def test_exigir_fuera_del_repo(tmp_path):
     exigir_fuera_del_repo(tmp_path / "salida", "la salida")
     with pytest.raises(ValueError, match="fuera del repositorio"):
         exigir_fuera_del_repo(RAIZ_REPO / "services" / "vision" / "x", "la salida")
+
+
+@pytest.mark.parametrize("clave", ["rotacion", "zoom", "traslacion", "brillo", "contraste"])
+@pytest.mark.parametrize("valor", [None, 1.5, "0.1", 0, -0.1, True])
+def test_aumento_invalido_se_rechaza_al_cargar(cfg, clave, valor):
+    malo = copy.deepcopy(cfg)
+    if valor is None:
+        del malo["aumento"][clave]
+    else:
+        malo["aumento"][clave] = valor
+    with pytest.raises(ValueError, match=f"aumento.{clave}"):
+        _validar(malo)
+
+
+def test_brillo_1_se_rechaza(cfg):
+    # Keras lo acepta y puede dejar la foto completamente negra.
+    malo = copy.deepcopy(cfg)
+    malo["aumento"]["brillo"] = 1.0
+    with pytest.raises(ValueError, match=r"aumento.brillo .*\(0, 0.5\]"):
+        _validar(malo)
+
+
+def test_aumento_en_el_limite_se_acepta(cfg):
+    bueno = copy.deepcopy(cfg)
+    bueno["aumento"].update(rotacion=0.5, zoom=0.5, traslacion=0.5, brillo=0.5, contraste=0.5)
+    _validar(bueno)

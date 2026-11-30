@@ -43,13 +43,27 @@ fase2_capas = 20
 paciencia = 5
 
 [aumento]
-# Solo aumentos geometricos y de contraste. Sin cambio de tono (hue) ni
-# saturacion: alterarian el color del esmalte y de la piel, que son
-# justamente senal (esmalte_deteriorado) o fuente de sesgo (tono de piel).
+# Solo aumentos geometricos, de brillo y de contraste. Sin cambio de tono (hue)
+# ni saturacion: alterarian el color del esmalte y de la piel, que son
+# justamente senal (esmalte_deteriorado) o fuente de sesgo (tono de piel). El
+# brillo sube o baja los tres canales por igual: no mueve el tono.
 # Sin volteo vertical: las fotos reales son con los dedos hacia arriba.
+# Se aplica solo en entrenamiento y sobre la salida de datos.cargar_imagen
+# (RGB 0-255): no es parte de la normalizacion, que es la misma en inferencia.
+# Rangos a validar con una ablacion (subcomando robustez); los dos ultimos se
+# agregaron el 2026-11-30 porque el modelo falla con fotos fuera de su
+# distribucion de entrenamiento.
 rotacion = 0.05   # fraccion de vuelta: +-18 grados
 zoom = 0.1        # +-10%
 contraste = 0.2   # +-20%
+# Recorte aleatorio = zoom (arriba) + desplazamiento: el recorte del servicio
+# no cae siempre centrado en la una. 0.1 = +-22 px en 224, del orden del error
+# de alineacion que ya cubre degradaciones.RANGOS["rotacion"].
+traslacion = 0.1
+# Suma +-20% de 255 (+-51) a los tres canales: luz de interior o de ventana.
+# Mismo margen que contraste; las fotos mas oscuras las cubre la degradacion
+# "brillo" de degradaciones.RANGOS y las corta brillo_minimo en el servicio.
+brillo = 0.2
 
 [umbral]
 # Precision minima exigida a las predicciones aceptadas en validacion. Por

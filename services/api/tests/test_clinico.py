@@ -12,6 +12,7 @@ import json
 import logging
 import re
 import sys
+import tomllib
 import types
 import unicodedata
 from pathlib import Path
@@ -25,7 +26,7 @@ from pydantic import ValidationError
 
 from app import main
 from app.main import RUTA_MODELO, RUTA_TEXTOS_CLINICOS, app
-from app.vision import clinico
+from app.vision import clinico, unas
 from app.vision.clinico import CLASES_PUBLICAS, ClasificadorClinico, cargar_textos
 from app.vision.esquemas import AlternativaClinica, CalidadUna, Clinico, Modelo, ReporteClinico
 from app.vision.unas import AnalizadorUnas
@@ -393,6 +394,16 @@ def test_tensor_identico_al_del_entrenamiento(tmp_path, monkeypatch):
     obtenido = clinico.entrada(recorte)
     assert obtenido.dtype == np.float32
     np.testing.assert_array_equal(obtenido, esperado)
+
+
+def test_lado_identico_al_del_entrenamiento():
+    # El test de arriba fija el lado en 224 en ambos lados. Si config.toml
+    # pasara a entrenar con otro lado, el .tflite nuevo se rechazaria al cargar
+    # (clinico._interprete) y el servicio quedaria sin modelo en produccion:
+    # mejor que falle aqui, al cambiar la config.
+    config = Path(__file__).resolve().parents[2] / "vision" / "config.toml"
+    lado = tomllib.loads(config.read_text(encoding="utf-8"))["imagen"]["lado"]
+    assert clinico.LADO == unas.LADO_RECORTE == lado
 
 
 # --- carga del modelo --------------------------------------------------------
