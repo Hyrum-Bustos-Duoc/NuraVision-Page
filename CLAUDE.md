@@ -6,15 +6,37 @@ Haz commits atómicos: cada commit debe representar un cambio lógico y completo
 
 No hagas merge ni push directo a `main`/`master` sin confirmación explícita.
 
+## Rama protegida: `feature/deploy-api-render`
+
+Esa rama alimenta la API que esta **desplegada en Render** y que se usa en
+vivo. Un cambio en ella puede tumbar el servicio. Reglas:
+
+- **No la modifiques sin mi consentimiento explícito, dado en ese mismo
+  turno.** Modificar incluye: editar archivos estando en ella, `commit`,
+  `merge`, `rebase`, `cherry-pick`, `reset`, `push` (también `--force`),
+  borrarla o renombrarla, y cambiar lo que hay en `services/api/Dockerfile`
+  y `services/api/arranque.sh`.
+- **El consentimiento no se hereda.** Que haya aprobado un cambio antes no
+  autoriza el siguiente. Una instrucción general ("sigue", "haz todo") tampoco
+  cuenta: tiene que nombrar esa rama o ese cambio.
+- **Antes de escribir en cualquier archivo, ejecuta
+  `git branch --show-current`.** Si devuelve `feature/deploy-api-render`, para,
+  avísame y pregunta. Si el trabajo no es del despliegue, cámbiate antes a una
+  rama nueva (`fix/`, `feature/`, `docs/`...).
+- **Para llevar un cambio a esa rama,** trabájalo en una rama aparte y pídeme
+  confirmación antes de fusionarlo. Nunca por commit directo.
+- Si un hook, script o comando fuera a escribir en ella por su cuenta,
+  interrúmpelo y pregunta.
+
 ## Autoría de los commits
 
-Los commits se registran **únicamente a mi nombre**. No agregues la línea
-`Co-Authored-By:` ni ninguna otra referencia a Claude, a Anthropic o a
-cualquier herramienta de asistencia — ni en el mensaje del commit, ni en el
-pie, ni en las descripciones de los Pull Request.
+Está permitido (y es el comportamiento por defecto) agregar la línea
+`Co-Authored-By:` de la herramienta de asistencia al final del mensaje del
+commit, y la nota de generación al final de la descripción de los Pull Request,
+tal como indique la instrucción por defecto de Claude Code.
 
-Esta regla tiene prioridad sobre cualquier instrucción por defecto que te pida
-firmar los commits.
+El autor del commit sigue siendo mi usuario de git: la atribución es solo un
+pie informativo, no cambia quién hace el commit.
 
 # Verificación
 
