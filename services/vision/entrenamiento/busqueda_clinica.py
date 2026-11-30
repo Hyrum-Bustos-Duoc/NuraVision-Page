@@ -18,8 +18,8 @@ niega a correr dos veces sobre la misma salida.
   sobre las dos mejores combinaciones (arquitectura, vistas) de la etapa 1.
   Etapa 3 prueba fine-tuning de la mejor cabeza. Cada
   corrida queda en busqueda.json y busqueda.md.
-- `robustez`: para la cabeza ganadora compara sin aumento, aumento geometrico
-  y degradaciones de celular (entrenamiento/degradaciones.py), midiendo en CV
+- `robustez`: para la cabeza ganadora compara sin aumento, el [aumento] de
+  config.toml (id "geometrico", ver AUMENTOS) y degradaciones de celular (entrenamiento/degradaciones.py), midiendo en CV
   copias degradadas de train+val. Escribe robustez.json y robustez.md.
 - `final`: reentrena la ganadora con train+val y el numero de epocas elegido en
   CV, ajusta la temperatura y los umbrales con las OOF, mide test una vez,
@@ -46,6 +46,9 @@ from .config import RUTA_POR_DEFECTO, TAREA_CLINICA, cargar_config, exigir_fuera
 # Variantes de exportacion, de menor a mayor tamano. Se queda la primera que
 # no degrada (ver _elegir_variante).
 VARIANTES = ("int8_dinamica", "float16", "float32")
+# Separacion de semillas entre sorteos de vistas. Cualquier valor > 5 (las 6
+# capas de modelo._aumento) sirve; 100 deja margen para agregar capas.
+SALTO_SEMILLA = 100
 
 
 # --- datos -------------------------------------------------------------------
@@ -81,7 +84,10 @@ def embeddings(arq: str, x: np.ndarray, vistas: int, cfg: dict, aumento: str = "
     keras.backend.clear_session()
     modelo.fijar_determinismo(cfg["semilla"])
     base, semilla = _base(arq, cfg["imagen"]["lado"]), cfg["semilla"]
-    geometrico = modelo._aumento(cfg["aumento"], semilla + repeticion)
+    # Cada aumento usa 6 semillas consecutivas (modelo._aumento): con +1 por
+    # repeticion, la rotacion de un sorteo compartiria semilla con el volteo del
+    # siguiente.
+    geometrico = modelo._aumento(cfg["aumento"], semilla + SALTO_SEMILLA * repeticion)
     salida = [_embeber(base, x)]
     for v in range(1, 1 + vistas):
         if aumento == "degradacion":
@@ -214,7 +220,7 @@ def buscar(cfg: dict, manifiesto: dict, raiz: Path, salida: Path) -> list[dict]:
         r, _ = cv_cabeza(cache[arq], y, folds, p, cfg, clases)
         corridas.append(_corrida(etapa, arq, p, r, time.perf_counter() - t0))
         print(f"[{etapa}] {arq} {p} -> F1 {r['f1_macro']:.3f} acc {r['accuracy']:.3f} ep {r['epocas']}", flush=True)
-        _guardar(salida, manifiesto, corridas)
+        _guardar(salida, manifiesto, cfg["aumento"], corridas)
 
     for arq in b["arquitecturas"]:
         cache[arq] = embeddings(arq, x, max(b["vistas"]), cfg)
@@ -240,7 +246,7 @@ def buscar(cfg: dict, manifiesto: dict, raiz: Path, salida: Path) -> list[dict]:
         corridas.append(_corrida("3-fine-tuning", g["arquitectura"], {**pf, "epocas_cabeza": g["epocas"]}, r,
                                  time.perf_counter() - t0))
         print(f"[3-fine-tuning] {pf} -> F1 {r['f1_macro']:.3f} acc {r['accuracy']:.3f} ep {r['epocas']}", flush=True)
-        _guardar(salida, manifiesto, corridas)
+        _guardar(salida, manifiesto, cfg["aumento"], corridas)
     return corridas
 
 
@@ -261,6 +267,12 @@ def ganadora(corridas: list[dict], margen: float) -> dict:
 
 # --- robustez ------------------------------------------------------------------
 
+# "geometrico" es el id historico del [aumento] de config.toml (capas de Keras):
+# ya incluia contraste y desde el 2026-11-30 tambien brillo, asi que se solapa
+# con "degradacion" en el brillo. No se renombra para no romper los
+# robustez.json existentes. Son alternativas, no se combinan: la comparacion
+# es "aumento de Keras" frente a "fallos de foto de celular", no geometria
+# frente a fotometria.
 AUMENTOS = ("ninguno", "geometrico", "degradacion")
 
 
@@ -295,6 +307,21 @@ def elegir_aumento(resultados: list[dict], margen: float, precision_minima: floa
     return max(aptos, key=lambda r: (r["mezcla"]["cobertura_mezcla"], -AUMENTOS.index(r["aumento"])))["aumento"]
 
 
+def exigir_mismo_aumento(guardado: dict | None, actual: dict, archivo: str) -> None:
+    """Falla si `archivo` se genero con otro [aumento] de config.toml. Las
+    epocas, metricas OOF y el aumento elegido salen de esas vistas: reusarlos
+    con otro aumento no reproduce nada. Un archivo sin el campo (anterior al
+    2026-11-30) tambien falla: no hay forma de saber con que se genero."""
+    if guardado is None:
+        raise ValueError(
+            f"{archivo} no guarda con que [aumento] se genero (es anterior al 2026-11-30): "
+            f"no hay aumento que restaurar. Repite buscar (y robustez) con el config.toml actual.")
+    if guardado != actual:
+        raise ValueError(
+            f"{archivo} se genero con [aumento] = {guardado} y config.toml tiene {actual}. "
+            f"Repite buscar (y robustez) o restaura ese [aumento] en config.toml.")
+
+
 def _vistas(aumento: str, b: dict) -> int:
     return 0 if aumento == "ninguno" else max(b["vistas"])
 
@@ -311,6 +338,7 @@ def robustez(cfg: dict, manifiesto: dict, raiz: Path, salida: Path) -> dict:
     busqueda = json.loads((salida / "busqueda.json").read_text())
     if busqueda["particion_huella"] != manifiesto["huella"]:
         raise ValueError("busqueda.json es de otra particion")
+    exigir_mismo_aumento(busqueda.get("aumento"), cfg["aumento"], "busqueda.json")
     g = ganadora(busqueda["corridas"], b["margen_fine_tuning"])
     if g["etapa"] == "3-fine-tuning":
         raise ValueError("robustez compara aumentos sobre base congelada; la ganadora usa fine-tuning")
@@ -339,7 +367,7 @@ def robustez(cfg: dict, manifiesto: dict, raiz: Path, salida: Path) -> dict:
             "mezcla": {"cobertura_mezcla": statistics.mean(r["mezcla"]["cobertura_mezcla"] for r in reps)},
             "peor_precision": _peor_precision(reps),
             "repeticiones": reps, "segundos": round(time.perf_counter() - t0, 1)})
-    informe = {"particion_huella": manifiesto["huella"], "arquitectura": arq, "cabeza": p,
+    informe = {"particion_huella": manifiesto["huella"], "aumento_cfg": cfg["aumento"], "arquitectura": arq, "cabeza": p,
                "niveles": dg.NIVELES, "elegido": elegir_aumento(resultados, b["margen_aumento"], b["precision_minima_por_conjunto"]),
                "resultados": resultados}
     (salida / "robustez.json").write_text(json.dumps(informe, indent=2, ensure_ascii=False))
@@ -373,10 +401,11 @@ def _robustez_md(salida: Path, informe: dict) -> None:
         f"Elegido: **{informe['elegido']}**\n\n" + "\n".join(filas) + "\n")
 
 
-def _guardar(salida: Path, manifiesto: dict, corridas: list[dict]) -> None:
+def _guardar(salida: Path, manifiesto: dict, aumento: dict, corridas: list[dict]) -> None:
     salida.mkdir(parents=True, exist_ok=True)
     (salida / "busqueda.json").write_text(json.dumps(
-        {"particion_huella": manifiesto["huella"], "corridas": corridas}, indent=2, ensure_ascii=False))
+        {"particion_huella": manifiesto["huella"], "aumento": aumento, "corridas": corridas},
+        indent=2, ensure_ascii=False))
     cols = ["etapa", "arquitectura", "vistas", "lr", "dropout", "suavizado", "pesos_clase", "ft_capas", "ft_lr",
             "epocas", "log_loss", "accuracy", "precision_macro", "recall_macro", "f1_macro", "segundos"]
     filas = ["| # | " + " | ".join(cols) + " |", "|" + "---|" * (len(cols) + 1)]
@@ -458,19 +487,23 @@ def final(cfg: dict, manifiesto: dict, motivos: dict, raiz: Path, salida: Path) 
     busqueda = json.loads((salida / "busqueda.json").read_text())
     if busqueda["particion_huella"] != manifiesto["huella"]:
         raise ValueError("busqueda.json es de otra particion")
+    exigir_mismo_aumento(busqueda.get("aumento"), cfg["aumento"], "busqueda.json")
     g = ganadora(busqueda["corridas"], b["margen_fine_tuning"])
     p = {k: g[k] for k in ("vistas", "lr", "dropout", "suavizado", "pesos_clase")}
     con_ft = g["etapa"] == "3-fine-tuning"
     arq = g["arquitectura"]
     epocas_cab = g.get("epocas_cabeza", g["epocas"])
     # Con robustez.json (subcomando robustez) el aumento y las epocas salen de
-    # ahi y la calibracion usa la mezcla limpia + degradadas. Sin el, todo
-    # queda como en la corrida del 2026-11-17 (reproducible).
+    # ahi y la calibracion usa la mezcla limpia + degradadas. Sin el, se usa
+    # el aumento "geometrico" y se calibra solo sobre la vista limpia. Ninguno
+    # de los dos caminos reproduce la corrida del 2026-11-17: las semillas de
+    # los aumentos cambiaron el 2026-11-30.
     rob = json.loads((salida / "robustez.json").read_text()) if (salida / "robustez.json").exists() else None
     aumento = "geometrico"
     if rob:
         if rob["particion_huella"] != manifiesto["huella"] or rob["arquitectura"] != arq or con_ft:
             raise ValueError("robustez.json no corresponde a la ganadora de busqueda.json")
+        exigir_mismo_aumento(rob.get("aumento_cfg"), cfg["aumento"], "robustez.json")
         aumento = rob["elegido"]
         p["vistas"] = _vistas(aumento, b)
         # El modelo final usa el sorteo 0 de vistas: sus epocas y metricas OOF
