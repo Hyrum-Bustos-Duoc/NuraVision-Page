@@ -170,8 +170,9 @@ def _evaluar_arquitectura(arq, cfg, nombre_tarea, manifiesto, raiz, salida, subg
     lote = ent["lote"]
     train, evaluacion = _datasets(raiz, particion, lado, lote, _aumento(cfg["aumento"], semilla), semilla)
 
-    modelo, base = construir(arq, len(clases), lado, ent["dropout"], ent["capas_ocultas"], ent["unidades"],
-                             ent["activacion"])
+    # unidades y activacion pueden faltar con capas_ocultas = 0 (config._validar_cabeza).
+    modelo, base = construir(arq, len(clases), lado, ent["dropout"], ent["capas_ocultas"],
+                             **{k: ent[k] for k in ("unidades", "activacion") if k in ent})
     epocas = entrenar(modelo, base, train, evaluacion["val"],
                       datos.pesos_de_clase(particion["train"][1], len(clases)), ent)
 

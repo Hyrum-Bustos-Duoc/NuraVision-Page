@@ -95,8 +95,25 @@ USO_SOLO_PARTICION = "solo_particion"
 # Unicas claves de [aumento]; todas obligatorias.
 CLAVES_AUMENTO = ("rotacion", "zoom", "traslacion", "brillo", "contraste")
 # Activaciones admitidas para las capas ocultas de la cabeza: las que se
-# midieron con experimentos_cabeza.py (docs/experimentos-cabeza.md).
+# midieron con experimentos_cabeza.py (docs/experimentos-cabeza.md) y que
+# exportan a .tflite float16 y corren en ai-edge-litert 2.3.0
+# (test_parrilla.py::test_cada_activacion_corre_en_el_interprete_del_servicio).
 ACTIVACIONES = ("relu", "gelu", "swish", "elu", "tanh")
+# Unicas claves de [entrenamiento]. unidades y activacion solo son
+# obligatorias con capas_ocultas > 0: sin capa oculta no se usan.
+CLAVES_ENTRENAMIENTO = (
+    "arquitecturas", "lote", "dropout", "capas_ocultas", "unidades", "activacion",
+    "fase1_epocas", "fase1_lr", "fase2_epocas", "fase2_lr", "fase2_capas", "paciencia",
+)
+# Unicas claves de [busqueda_clinica]. Una mal escrita ("activation") se
+# ignoraria y la parrilla correria con otro dominio del que se cree.
+CLAVES_BUSQUEDA = (
+    "pliegues", "arquitecturas", "vistas", "lr", "dropout", "suavizado", "pesos_clase",
+    "capas_ocultas", "unidades", "activacion", "early_stopping", "semillas_confirmacion", "margen_cabezal",
+    "epocas_max_cabeza", "lote", "ft_capas", "ft_lr", "ft_epocas_max", "tolerancia_cuantizacion",
+    "margen_fine_tuning", "max_dif_probabilidad", "margen_aumento", "repeticiones_aumento",
+    "precision_minima_por_conjunto", "brillo_minimo", "precision_alguna_senal", "minimo_fotos_clase",
+)
 
 
 def cargar_config(ruta: Path = RUTA_POR_DEFECTO) -> dict:
@@ -143,6 +160,8 @@ def _validar(cfg: dict) -> None:
             raise ValueError(f"aumento.{clave} debe ser un numero en (0, 0.5]; vale {v!r}")
 
     _validar_cabeza(cfg["entrenamiento"])
+    if "busqueda_clinica" in cfg:
+        _validar_parrilla(cfg["busqueda_clinica"], cfg["semilla"])
 
     for nombre, tarea in cfg["tareas"].items():
         clases = tarea["clases"]
@@ -163,27 +182,73 @@ def _validar(cfg: dict) -> None:
             raise ValueError(f"tarea {nombre}: lado_minimo debe ser >= 1")
 
 
-def _validar_cabeza(ent: dict) -> None:
-    """dropout, capas_ocultas, unidades y activacion de [entrenamiento]: los
-    cuatro obligatorios. Un string o un bool fallaria (o peor, entrenaria con
-    True = 1 capa) recien en Keras; aqui se corta antes. Los rangos son los
-    medidos (docs/experimentos-cabeza.md): capas 0-2, unidades 64-512,
-    dropout 0,2-0,5; los topes dejan margen sin admitir absurdos."""
-    def entero(v):
-        return isinstance(v, int) and not isinstance(v, bool)
+def _entero(v) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool)
 
+
+def _numero(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _validar_cabeza(ent: dict) -> None:
+    """dropout, capas_ocultas, unidades y activacion de [entrenamiento]. Un
+    string o un bool fallaria (o peor, entrenaria con True = 1 capa) recien en
+    Keras; aqui se corta antes. unidades y activacion son obligatorias solo con
+    capas_ocultas > 0; si estan, se validan igual. Los rangos son los medidos
+    (docs/experimentos-cabeza.md): capas 0-2, unidades 64-512, dropout
+    0,2-0,5; los topes dejan margen sin admitir absurdos."""
+    desconocidas = sorted(set(ent) - set(CLAVES_ENTRENAMIENTO))
+    if desconocidas:
+        raise ValueError(f"entrenamiento: claves desconocidas {desconocidas}; validas: {list(CLAVES_ENTRENAMIENTO)}")
     d = ent.get("dropout")
-    if not isinstance(d, (int, float)) or isinstance(d, bool) or not 0 <= d < 1:
+    if not _numero(d) or not 0 <= d < 1:
         raise ValueError(f"entrenamiento.dropout debe ser un numero en [0, 1); vale {d!r}")
     c = ent.get("capas_ocultas")
-    if not entero(c) or not 0 <= c <= 2:
+    if not _entero(c) or not 0 <= c <= 2:
         raise ValueError(f"entrenamiento.capas_ocultas debe ser un entero en [0, 2]; vale {c!r}")
-    u = ent.get("unidades")
-    if not entero(u) or not 8 <= u <= 1024:
-        raise ValueError(f"entrenamiento.unidades debe ser un entero en [8, 1024]; vale {u!r}")
-    a = ent.get("activacion")
-    if a not in ACTIVACIONES:
-        raise ValueError(f"entrenamiento.activacion debe ser una de {list(ACTIVACIONES)}; vale {a!r}")
+    if c > 0 or "unidades" in ent:
+        u = ent.get("unidades")
+        if not _entero(u) or not 8 <= u <= 1024:
+            raise ValueError(f"entrenamiento.unidades debe ser un entero en [8, 1024]; vale {u!r}")
+    if c > 0 or "activacion" in ent:
+        a = ent.get("activacion")
+        if a not in ACTIVACIONES:
+            raise ValueError(f"entrenamiento.activacion debe ser una de {list(ACTIVACIONES)}; vale {a!r}")
+
+
+def _validar_parrilla(b: dict, semilla: int) -> None:
+    """Dominio de las dimensiones de la parrilla de cabezales de
+    [busqueda_clinica] (openspec/changes/mejora-cabezal-cnn, design.md). Las
+    claves previas a ese cambio no se validan aqui: solo se exige que existan
+    en CLAVES_BUSQUEDA."""
+    desconocidas = sorted(set(b) - set(CLAVES_BUSQUEDA))
+    if desconocidas:
+        raise ValueError(f"busqueda_clinica: claves desconocidas {desconocidas}; validas: {list(CLAVES_BUSQUEDA)}")
+    dominios = {
+        "capas_ocultas": (lambda v: _entero(v) and v >= 0, "enteros >= 0"),
+        "unidades": (lambda v: _entero(v) and v > 0, "enteros > 0"),
+        "activacion": (lambda v: v in ACTIVACIONES, f"valores de {list(ACTIVACIONES)}"),
+        "dropout": (lambda v: _numero(v) and 0 <= v < 1, "numeros en [0, 1)"),
+        "early_stopping": (lambda v: isinstance(v, bool), "booleanos"),
+    }
+    for clave, (valido, que) in dominios.items():
+        valores = b.get(clave)
+        if not isinstance(valores, list) or not valores:
+            raise ValueError(f"busqueda_clinica.{clave} debe ser una lista no vacia de {que}; vale {valores!r}")
+        malos = [v for v in valores if not valido(v)]
+        if malos:
+            raise ValueError(f"busqueda_clinica.{clave} debe tener {que}; invalidos: {malos!r}")
+    s = b.get("semillas_confirmacion")
+    # 3 semillas nuevas: la de la particion (y del cribado) ya participo en
+    # elegir las candidatas, asi que no puede confirmarlas.
+    if (not isinstance(s, list) or len(s) != 3 or not all(_entero(v) for v in s)
+            or len(set(s)) != 3 or semilla in s):
+        raise ValueError(
+            f"busqueda_clinica.semillas_confirmacion debe ser 3 enteros distintos entre si y de semilla "
+            f"({semilla}); vale {s!r}")
+    m = b.get("margen_cabezal")
+    if not _numero(m) or not 0 <= m < 1:
+        raise ValueError(f"busqueda_clinica.margen_cabezal debe ser un numero en [0, 1); vale {m!r}")
 
 
 def _plano(nombre: str) -> str:

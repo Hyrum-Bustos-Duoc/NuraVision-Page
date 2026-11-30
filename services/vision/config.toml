@@ -137,8 +137,10 @@ vistas = [0, 8]
 # Etapa 2. El primer valor de cada lista es el de la etapa 1.
 # LR de Adam para la cabeza: 1e-3 es el valor por defecto; 3e-4, mas lento y estable.
 lr = [1e-3, 3e-4]
-# 0.2 es el de la cabeza original de ambas familias; 0.5 regulariza mas con pocas fotos.
-dropout = [0.2, 0.5]
+# 0.2 es el de la cabeza original de ambas familias; 0.5 regulariza mas con
+# pocas fotos (y es el de 0.1.0). 0.3 y 0.4, puntos intermedios para la
+# parrilla de cabezales; la etapa 2 de buscar tambien los recorre.
+dropout = [0.2, 0.3, 0.4, 0.5]
 # 0.1 es el valor de Szegedy et al. (Inception v3); 0 = sin suavizado.
 suavizado = [0.0, 0.1]
 # Pesos "balanced" (datos.pesos_de_clase) frente a sin pesos: linea_mees tiene
@@ -148,6 +150,27 @@ pesos_clase = [true, false]
 # de CV); 60 cubre de sobra la meseta observada con LR 3e-4.
 epocas_max_cabeza = 60
 lote = 64
+# --- parrilla de cabezales (subcomando parrilla; openspec/changes/mejora-cabezal-cnn).
+# Sobre la base de 0.1.0 (MobileNetV3Small) con lr, suavizado y pesos de clase
+# fijos en los de 0.1.0. Cruza capas_ocultas x unidades x activacion x dropout
+# x vistas x early_stopping; con 0 capas, unidades y activacion no se cruzan.
+# 0 = cabeza de 0.1.0 (Dropout + Dense); 2 es el tope medido en
+# docs/experimentos-cabeza.md (2 capas ya empeoraban en val).
+capas_ocultas = [0, 1, 2]
+# 64-512: el rango de docs/experimentos-cabeza.md. Con dos capas, ambas iguales.
+unidades = [64, 128, 256, 512]
+activacion = ["relu", "gelu", "swish", "elu", "tanh"]
+# true = epoca elegida con la curva media de log loss OOF (lo de buscar);
+# false = siempre epocas_max_cabeza. Q1 = a, resuelta el 2026-11-30. Las dos
+# opciones leen la misma curva: no duplican entrenamientos.
+early_stopping = [true, false]
+# Confirmacion de las 3 mejores del cribado con semillas que no participaron
+# en elegirlas. Fijadas en la spec el 2026-11-30, antes de correr nada.
+semillas_confirmacion = [20261201, 20261202, 20261203]
+# Ventaja minima de F1 macro OOF sobre 0.1.0, en CADA semilla de confirmacion.
+# Esta por debajo del error estandar (~0.03): la confirmacion pareada reduce,
+# no elimina, el riesgo de adoptar ruido (design.md, Q3 y riesgos).
+margen_cabezal = 0.01
 # Etapa 3: fine-tuning de la ganadora. 20 = valor de [entrenamiento]; 40 duplica.
 # LR 1e-5 es la de [entrenamiento]; 1e-4 el extremo superior de su rango.
 ft_capas = [20, 40]
