@@ -9,6 +9,14 @@ Datos crudos: `experimentos-cabeza.json` (todas las corridas, por semilla, con
 matrices de confusion; sin nombres de archivo). Script:
 `entrenamiento/experimentos_cabeza.py`.
 
+> **Exposicion de test (no oficial).** Esta corrida leyo las 71 fotos de test
+> y su F1 por variante aparece abajo. No elegia nada (la seleccion era con
+> val), pero tenerlo delante al decidir es elegir con test (QA 2026-11-30;
+> `openspec/changes/mejora-cabezal-cnn`, proposal, premisa 3). Desde el
+> 2026-11-30 el script ya no carga test. Las columnas de test se conservan
+> como registro de lo que se leyo, no como criterio: la comparacion valida
+> de cabezales es la parrilla OOF de `parrilla-cabezal.md`.
+
 ## Montaje
 
 | Que | Valor |

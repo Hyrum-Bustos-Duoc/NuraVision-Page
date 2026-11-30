@@ -18,8 +18,10 @@ Decisiones:
 - Cada semilla k cambia la inicializacion, el dropout, el barajado y el sorteo
   de las vistas; la particion es siempre la misma. La semilla k es la misma
   para todas las variantes: las diferencias se comparan pareadas.
-- Seleccion con val (55 fotos). Test (71) se informa por variante y no decide
-  nada: ni la etapa 2 ni el veredicto lo leen.
+- Seleccion con val (55 fotos). Test no se lee: ni sus fotos ni sus
+  etiquetas (QA 2026-11-30). Hasta esa fecha se informaba por variante; una
+  tabla con el F1 de test de cada variante delante de quien decide es elegir
+  con test (openspec/changes/mejora-cabezal-cnn, proposal, premisa 3).
 """
 
 import argparse
@@ -111,7 +113,7 @@ def etapa2(variantes: dict[str, dict], resumen: dict[str, dict]) -> dict[str, di
 
 def correr(p: dict, emb_train: np.ndarray, y: dict, emb: dict, ent: dict, clases: list[str], semilla: int) -> dict:
     """Una variante con una semilla. emb_train: (1 + vistas, n, d), vista 0
-    limpia. Devuelve metricas de val y test y las epocas."""
+    limpia. emb: {"val": embeddings}. Devuelve metricas de val y las epocas."""
     n_clases = len(clases)
     keras.backend.clear_session()
     modelo.fijar_determinismo(semilla)
@@ -146,7 +148,7 @@ def correr(p: dict, emb_train: np.ndarray, y: dict, emb: dict, ent: dict, clases
             break
     if p["parada"]:
         cab.set_weights(pesos_mejor)
-    probs = {k: cab.predict(emb[k], verbose=0) for k in ("val", "test")}
+    probs = cab.predict(emb["val"], verbose=0)
     return {
         "semilla": semilla,
         "epocas_corridas": corridas,
@@ -154,8 +156,8 @@ def correr(p: dict, emb_train: np.ndarray, y: dict, emb: dict, ent: dict, clases
         "epocas_efectivas": mejor_epoca + 1 if p["parada"] else corridas,
         "parametros_cabeza": cab.count_params(),
         "segundos": round(time.perf_counter() - t0, 2),
-        "val_log_loss": float(keras.losses.sparse_categorical_crossentropy(y["val"], probs["val"]).numpy().mean()),
-        **{k: metricas.metricas(y[k], probs[k].argmax(1), clases) for k in ("val", "test")},
+        "val_log_loss": float(keras.losses.sparse_categorical_crossentropy(y["val"], probs).numpy().mean()),
+        "val": metricas.metricas(y["val"], probs.argmax(1), clases),
     }
 
 
@@ -167,10 +169,9 @@ def resumir(corridas: list[dict], revision: list[str]) -> dict:
     return {
         "epocas_efectivas": _media_desv([c["epocas_efectivas"] for c in corridas]),
         "segundos": _media_desv([c["segundos"] for c in corridas]),
-        **{k: {**{m: _media_desv([c[k][m] for c in corridas]) for m in METRICAS},
-               "recall_por_clase": {cl: statistics.mean(c[k]["por_clase"][cl]["recall"] for c in corridas)
-                                    for cl in revision}}
-           for k in ("val", "test")},
+        "val": {**{m: _media_desv([c["val"][m] for c in corridas]) for m in METRICAS},
+                "recall_por_clase": {cl: statistics.mean(c["val"]["por_clase"][cl]["recall"] for c in corridas)
+                                     for cl in revision}},
     }
 
 
@@ -205,21 +206,18 @@ def tabla_md(informe: dict) -> str:
 
     cols = ("acc", "P macro", "R macro", "F1 macro")
     filas = ["| variante | etapa | parametros | epocas efectivas | "
-             + " | ".join(f"val {c}" for c in cols) + " | " + " | ".join(f"test {c}" for c in cols)
-             + " | Δ F1 val (ee) | supera |", "|" + "---|" * 15]
+             + " | ".join(f"val {c}" for c in cols) + " | Δ F1 val (ee) | supera |", "|" + "---|" * 11]
     for n, v in informe["variantes"].items():
         r, ve = v["resumen"], v["veredicto"]
         filas.append(f"| {n} | {v['etapa']} | {v['parametros']:,} | {r['epocas_efectivas']['media']:.1f} | "
-                     + " | ".join(md(r["val"], m) for m in METRICAS) + " | "
-                     + " | ".join(md(r["test"], m) for m in METRICAS)
+                     + " | ".join(md(r["val"], m) for m in METRICAS)
                      + f" | {ve['delta_f1_val']:+.3f} ({ve['ee']:.3f}) | {'si' if ve['supera'] else 'no'} |")
     clases = list(next(iter(informe["variantes"].values()))["resumen"]["val"]["recall_por_clase"])
-    recall = ["| variante | " + " | ".join(f"{c} (val/test)" for c in clases) + " |", "|" + "---|" * (len(clases) + 1)]
+    recall = ["| variante | " + " | ".join(f"{c} (val)" for c in clases) + " |", "|" + "---|" * (len(clases) + 1)]
     for n, v in informe["variantes"].items():
         r = v["resumen"]
-        recall.append(f"| {n} | " + " | ".join(
-            f"{r['val']['recall_por_clase'][c]:.2f} / {r['test']['recall_por_clase'][c]:.2f}" for c in clases) + " |")
-    return "\n".join(filas) + "\n\nRecall por clase de revision_profesional (media entre semillas):\n\n" + "\n".join(recall) + "\n"
+        recall.append(f"| {n} | " + " | ".join(f"{r['val']['recall_por_clase'][c]:.2f}" for c in clases) + " |")
+    return "\n".join(filas) + "\n\nRecall por clase de revision_profesional en val (media entre semillas):\n\n" + "\n".join(recall) + "\n"
 
 
 def main() -> None:
@@ -238,12 +236,13 @@ def main() -> None:
     manifiesto, _ = _particionar(cfg, TAREA_CLINICA, raiz, salida, args.series)
     clases = manifiesto["clases"]
     revision = cfg["tareas"][TAREA_CLINICA]["revision_profesional"]
-    items = {k: [a for a in manifiesto["archivos"] if a["particion"] == k] for k in datos.PARTICIONES}
+    # Solo train y val: test no se lee (ver docstring).
+    items = {k: [a for a in manifiesto["archivos"] if a["particion"] == k] for k in ("train", "val")}
     y = {k: np.array([clases.index(a["clase"]) for a in v]) for k, v in items.items()}
     x = {k: _imagenes(raiz, v, cfg["imagen"]["lado"]) for k, v in items.items()}
 
     t0 = time.perf_counter()
-    emb = {k: embeddings(ARQUITECTURA, x[k], 0, cfg)[0] for k in ("val", "test")}
+    emb = {"val": embeddings(ARQUITECTURA, x["val"], 0, cfg)[0]}
     semillas = [semilla0 + SALTO_SEMILLA * k for k in range(args.semillas)]
     # Vista 0 limpia + EPOCAS_LARGAS vistas aumentadas, un sorteo por semilla.
     emb_train = [embeddings(ARQUITECTURA, x["train"], EPOCAS_LARGAS, cfg, "geometrico", k) for k in range(args.semillas)]
@@ -274,7 +273,7 @@ def main() -> None:
     # Reentrena la primera semilla del baseline: debe salir identica (y da la
     # matriz de val para el bootstrap).
     base0 = correr(variantes["baseline"], emb_train[0], y, emb, ent, clases, semillas[0])
-    if any(base0[k] != crudo["baseline"]["corridas"][0][k] for k in ("val", "test", "epocas_efectivas")):
+    if any(base0[k] != crudo["baseline"]["corridas"][0][k] for k in ("val", "epocas_efectivas")):
         raise RuntimeError("la misma semilla no reprodujo el baseline: el entrenamiento no es determinista")
     informe = {
         "fecha": datetime.date.today().isoformat(),

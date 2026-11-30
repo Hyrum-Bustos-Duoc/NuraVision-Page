@@ -61,8 +61,8 @@ def test_etapa2_no_repite_una_variante_ya_medida():
 
 def test_tabla_md_una_fila_por_variante_con_media_y_desv():
     corridas = [{"epocas_efectivas": e, "segundos": 1.0,
-                 **{k: {"accuracy": f, "precision_macro": f, "recall_macro": f, "f1_macro": f,
-                        "por_clase": {"linea_beau": {"recall": f}}} for k in ("val", "test")}}
+                 "val": {"accuracy": f, "precision_macro": f, "recall_macro": f, "f1_macro": f,
+                         "por_clase": {"linea_beau": {"recall": f}}}}
                 for e, f in ((10, 0.5), (12, 0.7))]
     v = {"etapa": 1, "parametros": 944313, "resumen": ex.resumir(corridas, ["linea_beau"]),
          "veredicto": ex.veredicto([0.5, 0.7], [0.5, 0.7])}
@@ -71,7 +71,8 @@ def test_tabla_md_una_fila_por_variante_con_media_y_desv():
     assert len(filas) == 4  # 2 en la tabla principal, 2 en la de recall
     assert "| 944,313 | 11.0 | 0.600 ± 0.141 |" in filas[0]
     assert filas[0].endswith("| +0.000 (0.000) | no |")
-    assert filas[2] == "| baseline | 0.60 / 0.60 |"
+    assert filas[2] == "| baseline | 0.60 |"
+    assert "test" not in md
 
 
 def _sinteticos():
@@ -85,7 +86,7 @@ def _sinteticos():
     # vista 0 limpia + 4 vistas "aumentadas" (ruido)
     emb_train = np.stack([emb["train"]] + [emb["train"] + rng.normal(scale=0.3, size=emb["train"].shape)
                                            for _ in range(4)]).astype("float32")
-    return emb_train, y, {k: emb[k] for k in ("val", "test")}, clases
+    return emb_train, y, {"val": emb["val"]}, clases
 
 
 @pytest.mark.parametrize("nombre", ["baseline", "sin_parada_20", "2_capas_128_relu", "sin_aumento"])
@@ -93,7 +94,8 @@ def test_correr_es_determinista(nombre):
     emb_train, y, emb, clases = _sinteticos()
     p = ex.etapa1(ENT)[nombre]
     a, b = (ex.correr(p, emb_train, y, emb, ENT, clases, 7) for _ in range(2))
-    assert {k: a[k] for k in ("val", "test", "epocas_efectivas")} == {k: b[k] for k in ("val", "test", "epocas_efectivas")}
+    assert {k: a[k] for k in ("val", "epocas_efectivas")} == {k: b[k] for k in ("val", "epocas_efectivas")}
+    assert "test" not in a
     assert a["epocas_corridas"] <= p["epocas"]
     if not p["parada"]:
         assert a["epocas_corridas"] == a["epocas_efectivas"] == p["epocas"]
@@ -107,3 +109,34 @@ def test_la_parada_corta_por_paciencia_y_restaura_la_mejor():
                   {**ENT, "fase1_lr": 0.1}, clases, 7)
     assert r["epocas_corridas"] < ex.EPOCAS_LARGAS
     assert r["epocas_corridas"] == r["epocas_efectivas"] + ENT["paciencia"]
+
+
+def test_main_no_lee_test(tmp_path, monkeypatch):
+    # QA 2026-11-30: el arnes cargaba las fotos de test e informaba su F1 por variante.
+    import json
+
+    import numpy as np
+
+    archivos = [{"archivo": f"{p}{i}.jpg", "clase": c, "particion": p}
+                for p in ("train", "val", "test") for i, c in enumerate(["linea_beau", "otra"] * 2)]
+    monkeypatch.setattr(ex, "_particionar", lambda *a: ({"archivos": archivos, "clases": ["linea_beau", "otra"],
+                                                         "huella": "h", "semilla": 1, "conteos": {}}, {}))
+
+    def imagenes(raiz, items, lado):
+        assert all(i["particion"] != "test" for i in items), "el arnes cargo fotos de test"
+        return np.zeros((len(items), 4, 4, 3))
+
+    monkeypatch.setattr(ex, "_imagenes", imagenes)
+    monkeypatch.setattr(ex, "embeddings", lambda arq, x, vistas, *a: np.zeros((1 + vistas, len(x), 8)))
+    monkeypatch.setattr(ex, "_base", lambda *a: type("B", (), {"count_params": lambda self: 1})())
+    val = {"accuracy": 0.5, "precision_macro": 0.5, "recall_macro": 0.5, "f1_macro": 0.5,
+           "por_clase": {c: {"recall": 0.5} for c in ex.cargar_config()["tareas"]["estado_clinico"]["clases"]},
+           "matriz_confusion": [[1, 1], [1, 1]]}
+    monkeypatch.setattr(ex, "correr", lambda p, *a: {"epocas_efectivas": 1, "segundos": 0.0,
+                                                     "parametros_cabeza": 1, "val": val})
+    monkeypatch.setattr("sys.argv", ["x", "--dataset", str(tmp_path), "--series", "s.csv",
+                                     "--salida", str(tmp_path), "--semillas", "2"])
+    (tmp_path / "estado_clinico").mkdir()
+    ex.main()
+    informe = json.loads((tmp_path / "estado_clinico" / "experimentos_cabeza.json").read_text())
+    assert not [k for v in informe["variantes"].values() for k in v["resumen"] if k == "test"]
