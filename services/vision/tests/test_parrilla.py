@@ -113,6 +113,16 @@ def test_tamano_del_cribado_con_la_config_del_repo():
     assert all(p["unidades"] is None and p["activacion"] is None for p in configs if p["capas_ocultas"] == 0)
 
 
+def test_cribado_por_ejes_mueve_un_eje_a_la_vez_desde_el_baseline():
+    configs = bc.configuraciones_por_eje(cargar_config()["busqueda_clinica"])
+    assert configs[0] == bc.BASELINE and len(configs) == 15
+    assert len({bc.config_id(p) for p in configs}) == 15
+    for p in configs[1:]:
+        centro = bc.BASELINE if p["capas_ocultas"] == 0 else {**bc.BASELINE, **bc.OCULTA_CENTRO}
+        distintos = [k for k in p if p[k] != centro[k]]
+        assert len(distintos) <= 1 or distintos == ["capas_ocultas", "unidades", "activacion"], p
+
+
 def _manifiesto(n=54, n_test=9):
     pool = [{"archivo": f"{CLASES[i % 9]}/{i}.jpg", "clase": CLASES[i % 9], "serie": f"s{i}",
              "particion": "train" if i % 5 else "val"} for i in range(n)]
@@ -151,7 +161,7 @@ CHICA = {"capas_ocultas": [0, 1], "unidades": [16], "activacion": ["relu", "tanh
 
 
 def test_parrilla_dos_fases_pareada_y_sin_test(tmp_path, sin_fotos, capsys):
-    informe = bc.parrilla(_cfg(**CHICA), _manifiesto(), tmp_path, tmp_path)
+    informe = bc.parrilla(_cfg(**CHICA), _manifiesto(), tmp_path, tmp_path, "completo")
     salida = capsys.readouterr().out
     # 0 capas: 2 vistas x 2 parada = 4; 1 capa: 2 act x 2 vistas x 2 parada = 8.
     assert "cribado: 12 configuraciones, 36 entrenamientos de cabezal (se corren 18" in salida
@@ -368,3 +378,4 @@ def test_cada_activacion_corre_en_el_interprete_del_servicio(tmp_path, activacio
            ((1, 224, 224, 3), np.float32, (1, 9), np.float32)
     dif = np.abs(bc._interprete(contenido)(x) - m.predict(x, verbose=0)).max()
     assert dif <= cargar_config()["busqueda_clinica"]["max_dif_probabilidad"], dif
+

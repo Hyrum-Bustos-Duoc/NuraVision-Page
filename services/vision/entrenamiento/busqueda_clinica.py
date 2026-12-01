@@ -514,35 +514,67 @@ def configuraciones(b: dict) -> list[dict]:
     return [BASELINE] + [p for p in salida if p != BASELINE]
 
 
+# Centro de los ejes de forma en el cribado por ejes: 1 capa de 128 relu, el
+# centro de docs/experimentos-cabeza.md (y el primero que mejoro en val alli).
+OCULTA_CENTRO = {"capas_ocultas": 1, "unidades": 128, "activacion": "relu"}
+
+
+def configuraciones_por_eje(b: dict) -> list[dict]:
+    """Cribado reducido (pedido del usuario el 2026-11-30 para que quepa en una
+    sesion en CPU): desde el baseline de 0.1.0 se mueve un eje a la vez
+    (dropout, vistas, early_stopping, capas_ocultas); unidades y activacion
+    se mueven desde OCULTA_CENTRO, con el resto en el baseline. No explora
+    interacciones entre ejes: una combinacion que solo gana junta no aparece.
+    `configuraciones` (la completa, 656) sigue disponible con --cribado completo."""
+    oculta = {**BASELINE, **OCULTA_CENTRO}
+    salida = [BASELINE]
+    salida += [{**BASELINE, "dropout": d} for d in b["dropout"]]
+    salida += [{**BASELINE, "vistas": v} for v in b["vistas"]]
+    salida += [{**BASELINE, "early_stopping": es} for es in b["early_stopping"]]
+    salida += [{**oculta, "capas_ocultas": c} for c in b["capas_ocultas"] if c]
+    salida += [{**oculta, "unidades": u} for u in b["unidades"]]
+    salida += [{**oculta, "activacion": a} for a in b["activacion"]]
+    unicas = []
+    for p in salida:
+        if p not in unicas:
+            unicas.append(p)
+    return unicas
+
+
 def _correr_parrilla(fase: str, configs: list[dict], emb, y, folds, cfg: dict, clases: list[str], repeticion: int,
                      contexto: dict, informe: dict, guardar) -> None:
     """Una fila por configuracion con la semilla de cfg. Las dos lecturas de
     early_stopping de una misma cabeza salen de la misma curva OOF (la de
     True es la epoca de menor log loss media; la de False, la ultima), asi que
-    se entrena una vez y las dos filas informan los mismos segundos."""
-    curvas, clave_curvas, segundos = None, None, 0.0
+    se entrena una vez y las dos filas informan los mismos segundos.
+
+    En serie a proposito: el 2026-11-30, en un equipo de 8 nucleos y 8 GB,
+    6 procesos dieron 1,5x (12 curvas en 191 s frente a ~280 s) y 4 procesos
+    agotaron la memoria (cada uno carga TF y la base). Con hilos limitados por
+    proceso, ademas, la log loss cambiaba en el octavo decimal."""
+    grupos: dict[str, list[dict]] = {}
     for p in configs:
-        clave = config_id({**p, "early_stopping": True})
-        pc = {**FIJOS_0_1_0, **p}
-        if clave != clave_curvas:
-            t0 = time.perf_counter()
-            _, curvas = cv_cabeza(emb, y, folds, pc, cfg, clases)
-            clave_curvas, segundos = clave, time.perf_counter() - t0
-        r = _resumen_cv(curvas, y, clases, p["early_stopping"])
-        fila = {"fase": fase, "config_id": config_id(p), "es_baseline": p == BASELINE, **p,
-                "semilla": cfg["semilla"], "repeticion": repeticion,
-                "parametros": contexto["parametros_base"] + _cabeza(emb.shape[-1], len(clases), pc).count_params(),
-                **r, "segundos": round(segundos, 1), "particion_huella": contexto["huella"]}
-        informe["filas"].append(fila)
-        guardar()
-        print(f"[{fase} {cfg['semilla']}] {fila['config_id']} -> F1 {r['f1_macro']:.4f} ll {r['log_loss']:.4f} "
-              f"ep {r['epocas']}", flush=True)
-        if fase == "cribado" and fila["es_baseline"] and contexto["huella"] == HUELLA_0_1_0:
-            obtenido = {"f1_macro": round(r["f1_macro"], 5), "log_loss": round(r["log_loss"], 5),
-                        "epocas": r["epocas"]}
-            if obtenido != REFERENCIA_0_1_0:
-                raise RuntimeError(f"el baseline no reproduce 0.1.0: {obtenido} != {REFERENCIA_0_1_0}. "
-                                   f"Nada de la parrilla seria comparable; revisa el entorno antes de seguir")
+        grupos.setdefault(config_id({**p, "early_stopping": True}), []).append(p)
+    for ps in grupos.values():
+        pc = {**FIJOS_0_1_0, **ps[0]}
+        t0 = time.perf_counter()
+        _, curvas = cv_cabeza(emb, y, folds, pc, cfg, clases)
+        segundos = time.perf_counter() - t0
+        for p in ps:
+            r = _resumen_cv(curvas, y, clases, p["early_stopping"])
+            fila = {"fase": fase, "config_id": config_id(p), "es_baseline": p == BASELINE, **p,
+                    "semilla": cfg["semilla"], "repeticion": repeticion,
+                    "parametros": contexto["parametros_base"] + _cabeza(emb.shape[-1], len(clases), pc).count_params(),
+                    **r, "segundos": round(segundos, 1), "particion_huella": contexto["huella"]}
+            informe["filas"].append(fila)
+            guardar()
+            print(f"[{fase} {cfg['semilla']}] {fila['config_id']} -> F1 {r['f1_macro']:.4f} ll {r['log_loss']:.4f} "
+                  f"ep {r['epocas']}", flush=True)
+            if fase == "cribado" and fila["es_baseline"] and contexto["huella"] == HUELLA_0_1_0:
+                obtenido = {"f1_macro": round(r["f1_macro"], 5), "log_loss": round(r["log_loss"], 5), "epocas": r["epocas"]}
+                if obtenido != REFERENCIA_0_1_0:
+                    raise RuntimeError(f"el baseline no reproduce 0.1.0: {obtenido} != {REFERENCIA_0_1_0}. "
+                                       f"Nada de la parrilla seria comparable; revisa el entorno antes de seguir")
 
 
 def _coma(x: float, formato: str) -> str:
@@ -597,8 +629,10 @@ def veredicto_con_robustez(ver: dict, rob: dict, precision_minima: float) -> dic
                         f"{_coma(peor, '.3f')} < {_coma(precision_minima, 'g')}"}
 
 
-def parrilla(cfg: dict, manifiesto: dict, raiz: Path, salida: Path) -> dict:
-    """Cribado (toda la parrilla con la semilla de 0.1.0 y sus pliegues) y
+def parrilla(cfg: dict, manifiesto: dict, raiz: Path, salida: Path, cribado: str = "ejes") -> dict:
+    """Cribado con la semilla de 0.1.0 y sus pliegues (`cribado`: "ejes" =
+    configuraciones_por_eje, 15 configuraciones, ~6 min en CPU; "completo" =
+    configuraciones, 656, ~2,1 h medidas a ~23 s por curva) y
     confirmacion (las N_CONFIRMACION mejores del cribado sin contar el
     baseline, mas el baseline, con cada semilla de semillas_confirmacion), y
     el veredicto D3. Escribe parrilla.json y parrilla.md tras cada fila.
@@ -610,7 +644,7 @@ def parrilla(cfg: dict, manifiesto: dict, raiz: Path, salida: Path) -> dict:
     pool, _ = _grupos(manifiesto)
     y = np.array([clases.index(i["clase"]) for i in pool])
     x = _imagenes(raiz, pool, cfg["imagen"]["lado"])
-    configs = configuraciones(b)
+    configs = configuraciones(b) if cribado == "completo" else configuraciones_por_eje(b)
     curvas = len({config_id({**p, "early_stopping": True}) for p in configs})
     print(f"cribado: {len(configs)} configuraciones, {len(configs) * b['pliegues']} entrenamientos de cabezal "
           f"(se corren {curvas * b['pliegues']}: early_stopping solo cambia la epoca que se lee de la misma curva)",
@@ -618,7 +652,7 @@ def parrilla(cfg: dict, manifiesto: dict, raiz: Path, salida: Path) -> dict:
     contexto = {"huella": manifiesto["huella"], "parametros_base": _base(ARQ_PARRILLA, cfg["imagen"]["lado"]).count_params()}
     informe = {"fecha": datetime.date.today().isoformat(), "particion_huella": manifiesto["huella"],
                "aumento": cfg["aumento"], "arquitectura": ARQ_PARRILLA, "fijos": FIJOS_0_1_0,
-               "semilla_cribado": semilla, "semillas_confirmacion": b["semillas_confirmacion"],
+               "cribado": cribado, "semilla_cribado": semilla, "semillas_confirmacion": b["semillas_confirmacion"],
                "margen_cabezal": b["margen_cabezal"], "activaciones": b["activacion"],
                "filas": [], "veredicto": None}
 
@@ -925,6 +959,8 @@ def main() -> None:
     parser.add_argument("--series", type=Path, required=True)
     parser.add_argument("--salida", type=Path, required=True, help="se escribe en <salida>/estado_clinico/")
     parser.add_argument("--config", type=Path, default=RUTA_POR_DEFECTO)
+    parser.add_argument("--cribado", choices=["ejes", "completo"], default="ejes",
+                        help="solo parrilla: un eje a la vez desde el baseline (ejes) o la parrilla completa")
     args = parser.parse_args()
     exigir_fuera_del_repo(args.salida, "--salida")
 
@@ -934,7 +970,7 @@ def main() -> None:
     if args.comando == "buscar":
         buscar(cfg, manifiesto, raiz, salida)
     elif args.comando == "parrilla":
-        print(f"veredicto: {parrilla(cfg, manifiesto, raiz, salida)['veredicto']['texto']}; tabla en {salida / 'parrilla.md'}")
+        print(f"veredicto: {parrilla(cfg, manifiesto, raiz, salida, args.cribado)['veredicto']['texto']}; tabla en {salida / 'parrilla.md'}")
     elif args.comando == "robustez":
         informe = robustez(cfg, manifiesto, raiz, salida)
         print(f"elegido: {informe['elegido']}; tabla en {salida / 'robustez.md'}")
