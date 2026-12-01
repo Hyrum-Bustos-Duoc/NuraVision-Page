@@ -514,26 +514,41 @@ def configuraciones(b: dict) -> list[dict]:
     return [BASELINE] + [p for p in salida if p != BASELINE]
 
 
-# Centro de los ejes de forma en el cribado por ejes: 1 capa de 128 relu, el
-# centro de docs/experimentos-cabeza.md (y el primero que mejoro en val alli).
+# Centro preferido de los ejes de forma en el cribado por ejes: 1 capa de 128
+# relu, el centro de docs/experimentos-cabeza.md. Si config.toml no incluye
+# alguno de esos valores, se usa el primero de su lista (oculta_centro).
 OCULTA_CENTRO = {"capas_ocultas": 1, "unidades": 128, "activacion": "relu"}
+
+
+def oculta_centro(b: dict) -> dict | None:
+    """OCULTA_CENTRO dentro del dominio de [busqueda_clinica]; None si la
+    parrilla no tiene capas ocultas (no hay ejes de forma que mover)."""
+    capas = [c for c in b["capas_ocultas"] if c]
+    if not capas:
+        return None
+    return {k: v if v in b[k] else (capas if k == "capas_ocultas" else b[k])[0] for k, v in OCULTA_CENTRO.items()}
 
 
 def configuraciones_por_eje(b: dict) -> list[dict]:
     """Cribado reducido (pedido del usuario el 2026-11-30 para que quepa en una
-    sesion en CPU): desde el baseline de 0.1.0 se mueve un eje a la vez
-    (dropout, vistas, early_stopping, capas_ocultas); unidades y activacion
-    se mueven desde OCULTA_CENTRO, con el resto en el baseline. No explora
-    interacciones entre ejes: una combinacion que solo gana junta no aparece.
-    `configuraciones` (la completa, 656) sigue disponible con --cribado completo."""
-    oculta = {**BASELINE, **OCULTA_CENTRO}
+    sesion en CPU). SE DESVIA DE D1 (design.md de mejora-cabezal-cnn), que
+    cribaba la parrilla completa: no explora interacciones entre ejes, y una
+    combinacion que solo gana junta no aparece. Desde el baseline de 0.1.0 se
+    mueve un eje a la vez (dropout, vistas, early_stopping, capas_ocultas);
+    unidades y activacion se mueven desde oculta_centro, con el resto en el
+    baseline. Todo valor sale de las listas de config.toml, salvo el baseline,
+    que se incluye siempre (igual que en `configuraciones`, la completa, con
+    --cribado completo)."""
     salida = [BASELINE]
     salida += [{**BASELINE, "dropout": d} for d in b["dropout"]]
     salida += [{**BASELINE, "vistas": v} for v in b["vistas"]]
     salida += [{**BASELINE, "early_stopping": es} for es in b["early_stopping"]]
-    salida += [{**oculta, "capas_ocultas": c} for c in b["capas_ocultas"] if c]
-    salida += [{**oculta, "unidades": u} for u in b["unidades"]]
-    salida += [{**oculta, "activacion": a} for a in b["activacion"]]
+    centro = oculta_centro(b)
+    if centro:
+        oculta = {**BASELINE, **centro}
+        salida += [{**oculta, "capas_ocultas": c} for c in b["capas_ocultas"] if c]
+        salida += [{**oculta, "unidades": u} for u in b["unidades"]]
+        salida += [{**oculta, "activacion": a} for a in b["activacion"]]
     unicas = []
     for p in salida:
         if p not in unicas:
@@ -969,7 +984,8 @@ def main() -> None:
     parser.add_argument("--salida", type=Path, required=True, help="se escribe en <salida>/estado_clinico/")
     parser.add_argument("--config", type=Path, default=RUTA_POR_DEFECTO)
     parser.add_argument("--cribado", choices=["ejes", "completo"], default="ejes",
-                        help="solo parrilla: un eje a la vez desde el baseline (ejes) o la parrilla completa")
+                        help="solo parrilla: un eje a la vez desde el baseline (ejes; por defecto, se desvia de D1 "
+                             "de la spec, ~11 min) o la parrilla completa que pide D1 (completo, ~2,1 h)")
     args = parser.parse_args()
     exigir_fuera_del_repo(args.salida, "--salida")
 
