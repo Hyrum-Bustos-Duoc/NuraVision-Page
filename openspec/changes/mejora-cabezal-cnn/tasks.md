@@ -81,7 +81,7 @@ necesita Q4–Q6 resueltas y será un cambio propio.
 
 ## 3. Documentación
 
-- [ ] T6 **(nv-vision)** Registrar en la FICHA de `kaggle_nail` una sección
+- [x] T6 **(nv-vision)** Registrar en la FICHA de `kaggle_nail` una sección
   nueva con fecha: parrilla corrida, resumen de la tabla, veredicto con sus
   motivos y, si hubo, la tercera lectura de test.
   Criterio: la sección dice cuántas lecturas oficiales lleva test y, si no se
