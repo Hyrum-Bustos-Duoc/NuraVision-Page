@@ -68,7 +68,7 @@ necesita Q4–Q6 resueltas y será un cambio propio.
 
 ## 2. Verificación
 
-- [ ] T5 **(nv-qa)** Verificar T1, T2 y T4 contra los escenarios de la spec
+- [x] T5 **(nv-qa)** Verificar T1, T2 y T4 contra los escenarios de la spec
   con datos sintéticos: 0 capas idéntico a 0.1.0, conteos de parámetros,
   export por activación en `ai-edge-litert` 2.3.0, rechazo de configuración,
   test ilegible, salida dentro del repo, interrupción y los cinco casos de la
