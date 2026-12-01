@@ -228,6 +228,8 @@ def _validar_parrilla(b: dict, semilla: int) -> None:
         "capas_ocultas": (lambda v: _entero(v) and v >= 0, "enteros >= 0"),
         "unidades": (lambda v: _entero(v) and v > 0, "enteros > 0"),
         "activacion": (lambda v: v in ACTIVACIONES, f"valores de {list(ACTIVACIONES)}"),
+        # 0 = solo la vista limpia (sin aumento). Un str ("8") fallaria recien en range().
+        "vistas": (lambda v: _entero(v) and v >= 0, "enteros >= 0"),
         "dropout": (lambda v: _numero(v) and 0 <= v < 1, "numeros en [0, 1)"),
         "early_stopping": (lambda v: isinstance(v, bool), "booleanos"),
     }
@@ -238,6 +240,10 @@ def _validar_parrilla(b: dict, semilla: int) -> None:
         malos = [v for v in valores if not valido(v)]
         if malos:
             raise ValueError(f"busqueda_clinica.{clave} debe tener {que}; invalidos: {malos!r}")
+        # Un valor repetido duplicaria filas con el mismo config_id (QA 2026-11-30).
+        repetidos = sorted({repr(v) for v in valores if valores.count(v) > 1})
+        if repetidos:
+            raise ValueError(f"busqueda_clinica.{clave} no admite valores repetidos; repetidos: {repetidos}")
     s = b.get("semillas_confirmacion")
     # 3 semillas nuevas: la de la particion (y del cribado) ya participo en
     # elegir las candidatas, asi que no puede confirmarlas.
