@@ -15,12 +15,17 @@ necesita Q4–Q6 resueltas y será un cambio propio.
   Criterio: el `[aumento]` con traslación y brillo está en la base de esta rama.
   Bloquea: T1.
 
-- [ ] U.2 **(usuario)** Correr cribado y confirmación (T2) con el dataset
+- [x] U.2 **(usuario; corrido por nv-vision el 2026-11-30)** Correr cribado y confirmación (T2) con el dataset
   preparado de `kaggle_nail` y `series.csv` sha256 `5e450084…`, fuera del
   repositorio, y revisar la tabla y el veredicto (T4).
   Criterio: la fila baseline del cribado reproduce F1 OOF 0,66513; si no, se
   para y se reporta a nv-vision antes de mirar ninguna otra fila.
   Depende de: T5.
+  Resultado 2026-11-30: el baseline reproduce 0,66513 / 1,05775 / 38 épocas;
+  cribado **por ejes** (15 configuraciones, pedido del usuario para acelerar,
+  `--cribado ejes`) y confirmación: «ninguna supera a 0.1.0», 670,75 s.
+  La parrilla completa (`--cribado completo`, ~2,1 h) queda pendiente y
+  opcional. Detalle: `services/vision/docs/parrilla-cabezal.md`.
 
 - [ ] U.3 **(usuario)** Solo si el veredicto adopta una variante: correr
   `robustez` sobre ella y, según Q2, `final` una vez con `version = "0.2.0"`.
@@ -32,7 +37,7 @@ necesita Q4–Q6 resueltas y será un cambio propio.
 
 ## 1. Entrenamiento (`services/vision`)
 
-- [ ] T1 **(nv-vision)** Cabezal con capas ocultas y su configuración.
+- [x] T1 **(nv-vision)** Cabezal con capas ocultas y su configuración.
   Requisitos: «Cabezal con capas ocultas», «Activaciones exportables»,
   «Validación de la configuración del cabezal».
   Criterio adicional: los tests actuales de `services/vision/tests` siguen
@@ -40,12 +45,12 @@ necesita Q4–Q6 resueltas y será un cambio propio.
   activación no exporta, se informa a nv-pm antes de seguir con T2.
   Depende de: U.1.
 
-- [ ] T2 **(nv-vision)** Arnés de experimentos en dos fases y tabla
+- [x] T2 **(nv-vision)** Arnés de experimentos en dos fases y tabla
   comparativa, sin la dimensión `early_stopping` (fija en `true`).
   Requisitos: «Parrilla en dos fases», «Tabla comparativa».
   Depende de: T1.
 
-- [ ] T3 **(nv-vision)** `ready` (Q1 = a, resuelta 2026-11-30). Dimensión `early_stopping`
+- [x] T3 **(nv-vision)** `ready` (Q1 = a, resuelta 2026-11-30). Dimensión `early_stopping`
   con la lectura que se elija.
   Criterio: con Q1 = a, una fila con `early_stopping = false` informa 60
   épocas y su F1 sale de la última época; el cribado imprime 656
@@ -53,7 +58,7 @@ necesita Q4–Q6 resueltas y será un cambio propio.
   escenarios de la sub-partición interna.
   Depende de: T2, Q1.
 
-- [ ] T4 **(nv-vision)** Regla de adopción y veredicto; `robustez` y `final`
+- [x] T4 **(nv-vision)** Regla de adopción y veredicto; `robustez` y `final`
   aceptan la variante adoptada en lugar de la ganadora de `buscar`.
   Requisito: «Regla de adopción».
   Criterio adicional: `robustez` con un cabezal de 2 capas termina y escribe
@@ -70,6 +75,8 @@ necesita Q4–Q6 resueltas y será un cambio propio.
   regla de adopción.
   Criterio: informe con pasos de reproducción por fallo; ningún escenario sin
   ejecutar marcado como pasado.
+  Nota 2026-11-30: nv-vision cubrió estos escenarios con
+  `services/vision/tests/test_parrilla.py`; falta la pasada independiente de nv-qa.
   Depende de: T1, T2, T4.
 
 ## 3. Documentación
