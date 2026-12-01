@@ -1,8 +1,8 @@
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useAppState } from '@/shared/state/AppState'
 import { useEquipoConAgenda } from '@/modules/profesionales/ui/useEquipoConAgenda'
 import { getNextAvailableSlots } from '@/shared/lib/availability'
-import { AppImage, Button, Kicker } from '@/shared/ui/ui'
+import { AppImage, Kicker } from '@/shared/ui/ui'
 
 export default function Professionals() {
   // El equipo sale de la base. Antes venia de `useAppState`, que solo conoce
@@ -12,13 +12,7 @@ export default function Professionals() {
 
   // Las reservas siguen siendo locales: es lo que hay para marcar las horas ya
   // tomadas al calcular las proximas disponibles.
-  const { bookings, setBookingDraft } = useAppState()
-  const navigate = useNavigate()
-
-  function handleReservar(professionalId: string) {
-    setBookingDraft(() => ({ professionalId }))
-    navigate('/reservar')
-  }
+  const { bookings } = useAppState()
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-14">
@@ -76,8 +70,16 @@ export default function Professionals() {
                     )}
                   </div>
 
-                  <div className="mt-4 flex gap-3">
-                    <Button onClick={() => handleReservar(p.id)}>Reservar</Button>
+                  {/* Sin boton de reservar: los puntos de entrada al flujo son
+                      Servicios y /reservar. Aqui se elegia profesional antes de
+                      servicio, que es el camino largo —obliga a filtrar el
+                      catalogo por quien lo realiza— y duplicaba una entrada que
+                      ya existe en la ficha. */}
+                  {/* `flex` y no un bloque: con el contenedor en bloque, el
+                      enlace `inline-flex` se alinea a la linea base y añade el
+                      hueco del descendente —medido: 27,45 px bajo el enlace en
+                      vez de los 24 del padding de la tarjeta—. */}
+                  <div className="mt-4 flex">
                     <Link
                       to={`/profesionales/${p.id}`}
                       className="inline-flex items-center justify-center rounded-full border border-line px-6 py-3 text-sm font-medium text-ink hover:bg-ivory"

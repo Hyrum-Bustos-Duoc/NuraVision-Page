@@ -54,18 +54,61 @@ def _dataset(raiz: Path, archivos: list[str], etiquetas: list[int], lado: int) -
 
 
 def _aumento(cfg_aumento: dict, semilla: int) -> keras.Sequential:
-    a = cfg_aumento
+    """Solo con training=True; con training=False es la identidad, asi que val,
+    test y la inferencia ven exactamente datos.cargar_imagen. Entra y sale en
+    RGB 0-255: reescalar aqui desalinearia el entrenamiento de la inferencia
+    (lo prueba test_normalizacion.py).
+
+    Cada capa usa su propia semilla (semilla + i): con la misma, brillo y
+    contraste sacaban el mismo sorteo y salian correlacionados (QA 2026-11-30,
+    corr 0,99999). Usa semilla..semilla+5: quien encadene varios aumentos debe
+    separar sus semillas en mas de 5 (ver busqueda_clinica.embeddings).
+
+    fill_mode="nearest" (borde replicado) en las capas geometricas: es lo que
+    hace el warpAffine del servicio (BORDER_REPLICATE) y degradaciones.py. El
+    "reflect" por defecto de Keras crea bordes espejados que el servicio nunca
+    produce."""
+    a, s = cfg_aumento, semilla
     return keras.Sequential([
-        keras.layers.RandomFlip("horizontal", seed=semilla),
-        keras.layers.RandomRotation(a["rotacion"], seed=semilla),
-        keras.layers.RandomZoom(a["zoom"], seed=semilla),  # width_factor=None conserva la proporcion
-        keras.layers.RandomContrast(a["contraste"], value_range=(0, 255), seed=semilla),
+        keras.layers.RandomFlip("horizontal", seed=s),
+        keras.layers.RandomRotation(a["rotacion"], fill_mode="nearest", seed=s + 1),
+        # width_factor=None conserva la proporcion
+        keras.layers.RandomZoom(a["zoom"], fill_mode="nearest", seed=s + 2),
+        keras.layers.RandomTranslation(a["traslacion"], a["traslacion"], fill_mode="nearest", seed=s + 3),
+        keras.layers.RandomBrightness(a["brillo"], value_range=(0, 255), seed=s + 4),
+        keras.layers.RandomContrast(a["contraste"], value_range=(0, 255), seed=s + 5),
     ])
 
 
-def construir(arquitectura: str, n_clases: int, lado: int, dropout: float) -> tuple[keras.Model, keras.Model]:
-    """Base ImageNet sin cabeza + Dropout + Dense softmax. Entrada RGB 0-255:
-    las arquitecturas admitidas (config.ARQUITECTURAS) reescalan dentro."""
+def _datasets(raiz: Path, particion: dict, lado: int, lote: int, aumento, semilla: int) -> tuple:
+    """(train, {"val", "test"}). El aumento va solo en train: val y test son
+    exactamente datos.cargar_imagen (lo prueba test_normalizacion.py)."""
+    train = (_dataset(raiz, *particion["train"], lado)
+             .shuffle(len(particion["train"][0]), seed=semilla)
+             .batch(lote)
+             .map(lambda x, y: (aumento(x, training=True), y))
+             .prefetch(tf.data.AUTOTUNE))
+    evaluacion = {p: _dataset(raiz, *particion[p], lado).batch(lote) for p in ("val", "test")}
+    return train, evaluacion
+
+
+def cabeza(x, n_clases: int, dropout: float, capas_ocultas: int = 0, unidades: int = 128,
+           activacion: str = "relu"):
+    """Dropout + (Dense(unidades, activacion) + Dropout) x capas_ocultas + Dense
+    softmax. Con capas_ocultas = 0 es exactamente la cabeza original (Dropout +
+    Dense), en el mismo orden de capas: con la misma semilla da los mismos
+    pesos (test_cabeza.py). La usan construir y experimentos_cabeza.py (sobre
+    embeddings), para que lo medido sea la cabeza que se entrena aqui."""
+    x = keras.layers.Dropout(dropout)(x)
+    for _ in range(capas_ocultas):
+        x = keras.layers.Dropout(dropout)(keras.layers.Dense(unidades, activation=activacion)(x))
+    return keras.layers.Dense(n_clases, activation="softmax")(x)
+
+
+def construir(arquitectura: str, n_clases: int, lado: int, dropout: float, capas_ocultas: int = 0,
+              unidades: int = 128, activacion: str = "relu") -> tuple[keras.Model, keras.Model]:
+    """Base ImageNet sin cabeza + `cabeza`. Entrada RGB 0-255: las
+    arquitecturas admitidas (config.ARQUITECTURAS) reescalan dentro."""
     base = getattr(keras.applications, arquitectura)(
         include_top=False, weights="imagenet", input_shape=(lado, lado, 3), pooling="avg"
     )
@@ -75,8 +118,7 @@ def construir(arquitectura: str, n_clases: int, lado: int, dropout: float) -> tu
     # el fine-tuning: si no, sus estadisticas se reajustan a lotes pequenos y
     # el modelo se degrada.
     x = base(entrada, training=False)
-    x = keras.layers.Dropout(dropout)(x)
-    salida = keras.layers.Dense(n_clases, activation="softmax")(x)
+    salida = cabeza(x, n_clases, dropout, capas_ocultas, unidades, activacion)
     return keras.Model(entrada, salida, name=arquitectura), base
 
 
@@ -126,15 +168,11 @@ def _evaluar_arquitectura(arq, cfg, nombre_tarea, manifiesto, raiz, salida, subg
     clases = manifiesto["clases"]
     particion = {p: datos.de_particion(manifiesto, p) for p in datos.PARTICIONES}
     lote = ent["lote"]
-    aumento = _aumento(cfg["aumento"], semilla)
-    train = (_dataset(raiz, *particion["train"], lado)
-             .shuffle(len(particion["train"][0]), seed=semilla)
-             .batch(lote)
-             .map(lambda x, y: (aumento(x, training=True), y))
-             .prefetch(tf.data.AUTOTUNE))
-    evaluacion = {p: _dataset(raiz, *particion[p], lado).batch(lote) for p in ("val", "test")}
+    train, evaluacion = _datasets(raiz, particion, lado, lote, _aumento(cfg["aumento"], semilla), semilla)
 
-    modelo, base = construir(arq, len(clases), lado, ent["dropout"])
+    # unidades y activacion pueden faltar con capas_ocultas = 0 (config._validar_cabeza).
+    modelo, base = construir(arq, len(clases), lado, ent["dropout"], ent["capas_ocultas"],
+                             **{k: ent[k] for k in ("unidades", "activacion") if k in ent})
     epocas = entrenar(modelo, base, train, evaluacion["val"],
                       datos.pesos_de_clase(particion["train"][1], len(clases)), ent)
 

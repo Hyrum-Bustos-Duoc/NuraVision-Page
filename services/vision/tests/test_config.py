@@ -164,3 +164,150 @@ def test_exigir_fuera_del_repo(tmp_path):
     exigir_fuera_del_repo(tmp_path / "salida", "la salida")
     with pytest.raises(ValueError, match="fuera del repositorio"):
         exigir_fuera_del_repo(RAIZ_REPO / "services" / "vision" / "x", "la salida")
+
+
+@pytest.mark.parametrize("clave", ["rotacion", "zoom", "traslacion", "brillo", "contraste"])
+@pytest.mark.parametrize("valor", [None, 1.5, "0.1", 0, -0.1, True, False])
+def test_aumento_invalido_se_rechaza_al_cargar(cfg, clave, valor):
+    malo = copy.deepcopy(cfg)
+    if valor is None:
+        del malo["aumento"][clave]
+    else:
+        malo["aumento"][clave] = valor
+    with pytest.raises(ValueError, match=f"aumento.{clave}"):
+        _validar(malo)
+
+
+def test_brillo_1_se_rechaza(cfg):
+    # Keras lo acepta y puede dejar la foto completamente negra.
+    malo = copy.deepcopy(cfg)
+    malo["aumento"]["brillo"] = 1.0
+    with pytest.raises(ValueError, match=r"aumento.brillo .*\(0, 0.5\]"):
+        _validar(malo)
+
+
+def test_aumento_en_el_limite_se_acepta(cfg):
+    bueno = copy.deepcopy(cfg)
+    bueno["aumento"].update(rotacion=0.5, zoom=0.5, traslacion=0.5, brillo=0.5, contraste=0.5)
+    _validar(bueno)
+
+
+def test_aumento_clave_desconocida_se_rechaza(cfg):
+    malo = copy.deepcopy(cfg)
+    malo["aumento"]["rotation"] = 0.05
+    with pytest.raises(ValueError, match=r"'rotation'.*validas: .*'rotacion'.*'contraste'"):
+        _validar(malo)
+
+
+@pytest.mark.parametrize("valor", [3, [0.1, 0.2], "0.1"])
+def test_aumento_que_no_es_tabla_se_rechaza(cfg, valor):
+    malo = copy.deepcopy(cfg)
+    malo["aumento"] = valor
+    with pytest.raises(ValueError, match="aumento debe ser una tabla"):
+        _validar(malo)
+
+
+# --- cabeza: dropout, capas_ocultas, unidades, activacion ---------------------
+
+@pytest.mark.parametrize("clave,valor", [
+    ("dropout", None), ("dropout", 1.0), ("dropout", -0.1), ("dropout", "0.2"), ("dropout", True),
+    ("capas_ocultas", None), ("capas_ocultas", 3), ("capas_ocultas", -1), ("capas_ocultas", 1.0),
+    ("capas_ocultas", True), ("capas_ocultas", "1"),
+    ("unidades", None), ("unidades", 4), ("unidades", 2048), ("unidades", 128.0), ("unidades", True),
+    ("activacion", None), ("activacion", "sigmoid"), ("activacion", "ReLU"), ("activacion", 1),
+])
+def test_cabeza_invalida_se_rechaza_al_cargar(cfg, clave, valor):
+    malo = copy.deepcopy(cfg)
+    if clave in ("unidades", "activacion"):
+        # Con 0 capas no son obligatorias (ver el test siguiente): aqui se usan.
+        malo["entrenamiento"]["capas_ocultas"] = 1
+    if valor is None:
+        del malo["entrenamiento"][clave]
+    else:
+        malo["entrenamiento"][clave] = valor
+    with pytest.raises(ValueError, match=f"entrenamiento.{clave}"):
+        _validar(malo)
+
+
+@pytest.mark.parametrize("cambios", [
+    {"dropout": 0, "capas_ocultas": 0, "unidades": 8, "activacion": "relu"},
+    {"dropout": 0.5, "capas_ocultas": 2, "unidades": 1024, "activacion": "tanh"},
+])
+def test_cabeza_en_el_limite_se_acepta(cfg, cambios):
+    bueno = copy.deepcopy(cfg)
+    bueno["entrenamiento"].update(cambios)
+    _validar(bueno)
+
+
+def test_config_por_defecto_es_la_cabeza_original(cfg):
+    # capas_ocultas = 0 es Dropout + Dense, la cabeza de siempre.
+    assert cfg["entrenamiento"]["capas_ocultas"] == 0
+
+
+def test_sin_capa_oculta_unidades_y_activacion_no_son_obligatorias(cfg):
+    bueno = copy.deepcopy(cfg)
+    bueno["entrenamiento"]["capas_ocultas"] = 0
+    del bueno["entrenamiento"]["unidades"], bueno["entrenamiento"]["activacion"]
+    _validar(bueno)
+
+
+def test_sin_capa_oculta_unidades_presentes_se_validan_igual(cfg):
+    malo = copy.deepcopy(cfg)
+    malo["entrenamiento"].update(capas_ocultas=0, unidades=0)
+    with pytest.raises(ValueError, match="entrenamiento.unidades"):
+        _validar(malo)
+
+
+def test_entrenamiento_clave_desconocida_se_rechaza(cfg):
+    malo = copy.deepcopy(cfg)
+    malo["entrenamiento"]["activation"] = "relu"
+    with pytest.raises(ValueError, match=r"entrenamiento: claves desconocidas \['activation'\]"):
+        _validar(malo)
+
+
+# --- [busqueda_clinica]: dimensiones de la parrilla de cabezales --------------
+
+def test_parrilla_activacion_desconocida_nombra_clave_y_valor(cfg):
+    malo = copy.deepcopy(cfg)
+    malo["busqueda_clinica"]["activacion"].append("sigmoid")
+    with pytest.raises(ValueError, match=r"busqueda_clinica.activacion .*sigmoid"):
+        _validar(malo)
+
+
+@pytest.mark.parametrize("clave,valor", [
+    ("capas_ocultas", [0, -1]), ("capas_ocultas", [True]), ("unidades", [0]), ("unidades", [64.0]),
+    ("dropout", [0.2, 1.0]), ("dropout", [float("nan")]), ("early_stopping", [1]), ("early_stopping", []),
+    ("activacion", "relu"), ("margen_cabezal", 1.0), ("margen_cabezal", -0.01),
+])
+def test_parrilla_fuera_de_rango_nombra_la_clave(cfg, clave, valor):
+    malo = copy.deepcopy(cfg)
+    malo["busqueda_clinica"][clave] = valor
+    with pytest.raises(ValueError, match=f"busqueda_clinica.{clave}"):
+        _validar(malo)
+
+
+@pytest.mark.parametrize("semillas", [
+    [20261201, 20261201, 20261203], [20261027, 20261202, 20261203], [20261201, 20261202], [1, 2, "3"],
+])
+def test_parrilla_semillas_de_confirmacion_invalidas(cfg, semillas):
+    malo = copy.deepcopy(cfg)
+    malo["busqueda_clinica"]["semillas_confirmacion"] = semillas
+    with pytest.raises(ValueError, match="busqueda_clinica.semillas_confirmacion"):
+        _validar(malo)
+
+
+def test_parrilla_clave_desconocida_se_rechaza(cfg):
+    malo = copy.deepcopy(cfg)
+    malo["busqueda_clinica"]["activation"] = ["relu"]
+    with pytest.raises(ValueError, match=r"busqueda_clinica: claves desconocidas \['activation'\]"):
+        _validar(malo)
+
+
+def test_parrilla_del_repositorio(cfg):
+    b = cfg["busqueda_clinica"]
+    assert (b["capas_ocultas"], b["unidades"], b["dropout"], b["early_stopping"]) == \
+           ([0, 1, 2], [64, 128, 256, 512], [0.2, 0.3, 0.4, 0.5], [True, False])
+    assert b["activacion"] == ["relu", "gelu", "swish", "elu", "tanh"]
+    # Los defaults de [entrenamiento] (comparar: forma y estado) no cambian.
+    e = cfg["entrenamiento"]
+    assert (e["capas_ocultas"], e["dropout"], e["fase1_epocas"], e["paciencia"]) == (0, 0.2, 20, 5)

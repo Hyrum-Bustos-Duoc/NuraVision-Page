@@ -26,8 +26,22 @@ lado_minimo = 224
 # 0-255). Ver ARQUITECTURAS en config.py.
 arquitecturas = ["MobileNetV3Small", "EfficientNetB0"]
 lote = 32
-# 0.2 es el dropout de la cabeza original de ambas arquitecturas.
+# 0.2 es el dropout de la cabeza original de ambas arquitecturas. Entre 0.2 y
+# 0.5 la diferencia medida el 2026-11-30 cae en el ruido.
 dropout = 0.2
+# Cabeza: Dropout + (Dense(unidades, activacion) + Dropout) x capas_ocultas +
+# Dense softmax (modelo.cabeza). 0 = la cabeza original, sin capa oculta; con
+# 0, unidades y activacion no se usan. Medido el 2026-11-30 en estado_clinico
+# (docs/experimentos-cabeza.md, 5 semillas): 1 capa de 128 da +0,04 de F1
+# macro en val, dentro del ruido de las 55 fotos de val (desv. 0,06); 2 capas
+# y 64 unidades empeoran; la activacion no importa. Se queda en 0: la mejor
+# receta medida (1 x 128 relu, dropout 0.3, 60 epocas) aun no paso `robustez` ni
+# se midio con aumento y EfficientNetB0/forma/estado; estos defaults aplican a
+# todas las tareas.
+# Rango probado: capas 0-2, unidades 64-512, dropout 0,2-0,5.
+capas_ocultas = 0
+unidades = 128
+activacion = "relu"
 # Fase 1: base congelada, solo la cabeza. LR por defecto de Adam.
 fase1_epocas = 20
 fase1_lr = 1e-3
@@ -43,13 +57,27 @@ fase2_capas = 20
 paciencia = 5
 
 [aumento]
-# Solo aumentos geometricos y de contraste. Sin cambio de tono (hue) ni
-# saturacion: alterarian el color del esmalte y de la piel, que son
-# justamente senal (esmalte_deteriorado) o fuente de sesgo (tono de piel).
+# Solo aumentos geometricos, de brillo y de contraste. Sin cambio de tono (hue)
+# ni saturacion: alterarian el color del esmalte y de la piel, que son
+# justamente senal (esmalte_deteriorado) o fuente de sesgo (tono de piel). El
+# brillo sube o baja los tres canales por igual: no mueve el tono.
 # Sin volteo vertical: las fotos reales son con los dedos hacia arriba.
+# Se aplica solo en entrenamiento y sobre la salida de datos.cargar_imagen
+# (RGB 0-255): no es parte de la normalizacion, que es la misma en inferencia.
+# Rangos a validar con una ablacion (subcomando robustez); los dos ultimos se
+# agregaron el 2026-11-30 porque el modelo falla con fotos fuera de su
+# distribucion de entrenamiento.
 rotacion = 0.05   # fraccion de vuelta: +-18 grados
 zoom = 0.1        # +-10%
 contraste = 0.2   # +-20%
+# Recorte aleatorio = zoom (arriba) + desplazamiento: el recorte del servicio
+# no cae siempre centrado en la una. 0.1 = +-22 px en 224, del orden del error
+# de alineacion que ya cubre degradaciones.RANGOS["rotacion"].
+traslacion = 0.1
+# Suma +-20% de 255 (+-51) a los tres canales: luz de interior o de ventana.
+# Mismo margen que contraste; las fotos mas oscuras las cubre la degradacion
+# "brillo" de degradaciones.RANGOS y las corta brillo_minimo en el servicio.
+brillo = 0.2
 
 [umbral]
 # Precision minima exigida a las predicciones aceptadas en validacion. Por
@@ -109,8 +137,10 @@ vistas = [0, 8]
 # Etapa 2. El primer valor de cada lista es el de la etapa 1.
 # LR de Adam para la cabeza: 1e-3 es el valor por defecto; 3e-4, mas lento y estable.
 lr = [1e-3, 3e-4]
-# 0.2 es el de la cabeza original de ambas familias; 0.5 regulariza mas con pocas fotos.
-dropout = [0.2, 0.5]
+# 0.2 es el de la cabeza original de ambas familias; 0.5 regulariza mas con
+# pocas fotos (y es el de 0.1.0). 0.3 y 0.4, puntos intermedios para la
+# parrilla de cabezales; la etapa 2 de buscar tambien los recorre.
+dropout = [0.2, 0.3, 0.4, 0.5]
 # 0.1 es el valor de Szegedy et al. (Inception v3); 0 = sin suavizado.
 suavizado = [0.0, 0.1]
 # Pesos "balanced" (datos.pesos_de_clase) frente a sin pesos: linea_mees tiene
@@ -120,6 +150,27 @@ pesos_clase = [true, false]
 # de CV); 60 cubre de sobra la meseta observada con LR 3e-4.
 epocas_max_cabeza = 60
 lote = 64
+# --- parrilla de cabezales (subcomando parrilla; openspec/changes/mejora-cabezal-cnn).
+# Sobre la base de 0.1.0 (MobileNetV3Small) con lr, suavizado y pesos de clase
+# fijos en los de 0.1.0. Cruza capas_ocultas x unidades x activacion x dropout
+# x vistas x early_stopping; con 0 capas, unidades y activacion no se cruzan.
+# 0 = cabeza de 0.1.0 (Dropout + Dense); 2 es el tope medido en
+# docs/experimentos-cabeza.md (2 capas ya empeoraban en val).
+capas_ocultas = [0, 1, 2]
+# 64-512: el rango de docs/experimentos-cabeza.md. Con dos capas, ambas iguales.
+unidades = [64, 128, 256, 512]
+activacion = ["relu", "gelu", "swish", "elu", "tanh"]
+# true = epoca elegida con la curva media de log loss OOF (lo de buscar);
+# false = siempre epocas_max_cabeza. Q1 = a, resuelta el 2026-11-30. Las dos
+# opciones leen la misma curva: no duplican entrenamientos.
+early_stopping = [true, false]
+# Confirmacion de las 3 mejores del cribado con semillas que no participaron
+# en elegirlas. Fijadas en la spec el 2026-11-30, antes de correr nada.
+semillas_confirmacion = [20261201, 20261202, 20261203]
+# Ventaja minima de F1 macro OOF sobre 0.1.0, en CADA semilla de confirmacion.
+# Esta por debajo del error estandar (~0.03): la confirmacion pareada reduce,
+# no elimina, el riesgo de adoptar ruido (design.md, Q3 y riesgos).
+margen_cabezal = 0.01
 # Etapa 3: fine-tuning de la ganadora. 20 = valor de [entrenamiento]; 40 duplica.
 # LR 1e-5 es la de [entrenamiento]; 1e-4 el extremo superior de su rango.
 ft_capas = [20, 40]

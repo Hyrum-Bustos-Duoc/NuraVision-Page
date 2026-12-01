@@ -8,6 +8,8 @@ import { useServicios } from '@/modules/servicios/ui/useServicios'
 import { fotoDeServicio } from '@/modules/servicios/ui/servicio.imagenes'
 import { ServiceVariantStep } from '@/modules/servicios/ui/ServiceVariantStep'
 import { useProfesionalesPorServicio } from '@/modules/profesionales/ui/useProfesionalesPorServicio'
+import { useProfesionalesPorIds } from '@/modules/profesionales/ui/useProfesionalesPorIds'
+import { useServiciosDeProfesional } from '@/modules/servicios/ui/useServiciosDeProfesional'
 import { useDisponibilidad } from '@/modules/profesionales/ui/useDisponibilidad'
 import { getMonthDays, getSlotsForDate, minutesToTime, timeToMinutes } from '@/shared/lib/availability'
 import { useCrearReserva } from '@/modules/reservas/ui/useCrearReserva'
@@ -203,6 +205,32 @@ export default function BookingFlow() {
   const disponibilidad = useDisponibilidad(bookingDraft.professionalId)
 
   /**
+   * El profesional que llega preseleccionado, resuelto POR SU ID.
+   *
+   * Hace falta aparte porque `profesionalesState` lista a quienes realizan el
+   * servicio, y en el paso de servicio todavia no hay servicio: ese hook
+   * devuelve `[]` y el prop `preselectedProfessional` llegaba siempre
+   * `undefined`. El filtro del catalogo existia desde el principio y era
+   * inalcanzable.
+   *
+   * Solo se consulta cuando falta el servicio, que es cuando sirve para filtrar.
+   */
+  const idsPreseleccion = useMemo(
+    () =>
+      bookingDraft.professionalId && !bookingDraft.serviceId
+        ? [bookingDraft.professionalId]
+        : [],
+    [bookingDraft.professionalId, bookingDraft.serviceId],
+  )
+  const preseleccionState = useProfesionalesPorIds(idsPreseleccion)
+  // Los servicios que esa persona realiza: sin ellos el filtro no tiene con que
+  // comparar. Antes el `Professional` se armaba con `serviceIds: []`, asi que
+  // aun llegando definido habria vaciado la lista entera.
+  const serviciosDelPreseleccionado = useServiciosDeProfesional(
+    bookingDraft.serviceId ? undefined : bookingDraft.professionalId,
+  )
+
+  /**
    * El calculo de horas (getMonthDays, getSlotsForDate) espera el `Professional`
    * del prototipo. En vez de duplicar esa logica, se arma uno con los datos de
    * la base y el horario ya convertido: asi la agenda sigue siendo el mismo
@@ -224,6 +252,37 @@ export default function BookingFlow() {
   }, [profesionalesState.profesionales, bookingDraft.professionalId, disponibilidad.horario])
 
 
+  /**
+   * El preseleccionado, en la forma que espera `ServiceStep`, con sus servicios
+   * de verdad. `undefined` mientras se resuelve: filtrar con la lista a medias
+   * esconderia servicios que esa persona si realiza.
+   */
+  const preseleccionado: Professional | undefined = useMemo(() => {
+    const ficha = bookingDraft.professionalId
+      ? preseleccionState.porId.get(bookingDraft.professionalId)
+      : undefined
+    if (!ficha || preseleccionState.cargando || serviciosDelPreseleccionado.cargando) {
+      return undefined
+    }
+    return {
+      id: ficha.id,
+      name: ficha.nombre,
+      role: ficha.especialidad,
+      experienceYears: 0,
+      bio: '',
+      serviceIds: serviciosDelPreseleccionado.servicios.map((s) => s.id),
+      imageUrl: ficha.avatarUrl ?? undefined,
+      availability: disponibilidad.horario,
+    }
+  }, [
+    bookingDraft.professionalId,
+    preseleccionState.porId,
+    preseleccionState.cargando,
+    serviciosDelPreseleccionado.servicios,
+    serviciosDelPreseleccionado.cargando,
+    disponibilidad.horario,
+  ])
+
   const service = servicioState.estado === 'listo' ? toVista(servicioState.servicio) : undefined
 
   /**
@@ -236,17 +295,55 @@ export default function BookingFlow() {
    */
   const preguntaAlgo = service?.variantes != null
 
+  /**
+   * El profesional del borrador NO realiza el servicio elegido.
+   *
+   * Pasaba de verdad: entrando por "Ver agenda completa" el borrador trae solo
+   * `professionalId`, y al elegir despues un servicio que esa persona no hace,
+   * `step` valia 'date' —porque hay professionalId— pero `professional` quedaba
+   * `undefined` al no estar en la lista del servicio. Ningun bloque cumplia su
+   * condicion y la pantalla se quedaba con el indicador de pasos y NADA debajo.
+   *
+   * Se exige que la lista este resuelta (`!cargando` y sin error) antes de
+   * juzgar: mientras carga esta vacia, y darla por incompatible mandaria a todo
+   * el mundo al paso de profesional durante un render.
+   *
+   * Tambien cubre el caso de que el estudio desasigne el servicio con el
+   * asistente abierto, que es el mismo callejon por otra via.
+   */
+  const profesionalNoRealizaElServicio =
+    Boolean(bookingDraft.serviceId) &&
+    Boolean(bookingDraft.professionalId) &&
+    !profesionalesState.cargando &&
+    profesionalesState.error === null &&
+    !profesionalesState.profesionales.some((p) => p.id === bookingDraft.professionalId)
+
   const step: Step = !bookingDraft.serviceId
     ? 'service'
     : preguntaAlgo && !bookingDraft.varianteOpcionId
       ? 'variant'
-      : !bookingDraft.professionalId
+      : // Un profesional que no realiza el servicio se trata como si no
+        // estuviera elegido: asi el asistente vuelve a preguntar en vez de
+        // intentar pintar una agenda de alguien que no esta.
+        !bookingDraft.professionalId || profesionalNoRealizaElServicio
         ? 'professional'
         : !bookingDraft.dateISO
           ? 'date'
           : !bookingDraft.time
             ? 'time'
             : 'confirm'
+
+  /**
+   * Los pasos de agenda (fecha, hora, confirmacion) necesitan `professional`.
+   *
+   * Si no se resuelve y la incompatibilidad no se puede juzgar —la consulta
+   * fallo, o aun va en camino—, ningun bloque del render cumple su condicion y
+   * la pantalla se queda con el indicador de pasos y NADA debajo. Era el hueco
+   * original y tenia tres entradas, no una: la incompatibilidad la cierra
+   * `profesionalNoRealizaElServicio`, y estas dos las cubre el aviso de abajo.
+   */
+  const pasoDeAgenda = step === 'date' || step === 'time' || step === 'confirm'
+  const sinProfesionalQuePintar = pasoDeAgenda && professional === undefined
 
   /**
    * La opcion elegida, resuelta contra el servicio que hay AHORA.
@@ -537,10 +634,43 @@ export default function BookingFlow() {
         />
       )}
 
+      {/* La consulta de profesionales fallo. Antes esto dejaba la pantalla
+          muda; ahora se dice y se ofrece salida, igual que ya se hacia con el
+          servicio y con la agenda. */}
+      {sinProfesionalQuePintar && profesionalesState.error !== null && (
+        <Aviso
+          titulo="No pudimos cargar los profesionales"
+          descripcion={profesionalesState.error}
+          accion={{ label: 'Elegir otro servicio', onClick: () => clearFrom('service') }}
+        />
+      )}
+
+      {/* La consulta aun va en camino. Con red lenta son segundos, no un
+          parpadeo, y sin esto el hueco parece una pantalla rota. */}
+      {sinProfesionalQuePintar &&
+        profesionalesState.error === null &&
+        !profesionalNoRealizaElServicio && (
+          <Aviso
+            titulo="Cargando la agenda…"
+            descripcion="Estamos recuperando los datos de la profesional."
+          />
+        )}
+
       {step === 'service' && (
         <ServiceStep
-          preselectedProfessional={professional}
+          preselectedProfessional={preseleccionado}
           onSelect={(serviceId) => setBookingDraft((d) => ({ ...d, serviceId }))}
+          /* Soltar la preseleccion y ver el catalogo entero. Sin esto, una
+             ficha sin servicios asignados dejaba el catalogo vacio y sin
+             ninguna salida dentro de la aplicacion: el filtro es nuevo, y antes
+             el catalogo se veia completo porque el prop nunca llegaba. */
+          onVerTodos={() =>
+            setBookingDraft((d) => {
+              const siguiente = { ...d }
+              delete siguiente.professionalId
+              return siguiente
+            })
+          }
         />
       )}
 
@@ -564,6 +694,7 @@ export default function BookingFlow() {
           profesionales={profesionalesState.profesionales}
           cargando={profesionalesState.cargando}
           error={profesionalesState.error}
+          avisoIncompatible={profesionalNoRealizaElServicio}
           onBack={() => clearFrom('service')}
           onSelect={(professionalId) => setBookingDraft((d) => ({ ...d, professionalId }))}
         />
@@ -693,15 +824,19 @@ function BackLink({ label, onClick }: { label: string; onClick: () => void }) {
 function ServiceStep({
   preselectedProfessional,
   onSelect,
+  onVerTodos,
 }: {
   preselectedProfessional?: Professional
   onSelect: (serviceId: string) => void
+  /** Suelta la preseleccion para ver el catalogo sin filtrar. */
+  onVerTodos: () => void
 }) {
   const { servicios, cargando, error } = useServicios()
 
-  // Los profesionales siguen viniendo de los datos de ejemplo y referencian
-  // servicios por los ids del prototipo, que no coinciden con los de la base.
-  // Hasta que se migren, este filtro no cruza y la lista llega vacía.
+  // `preselectedProfessional.serviceIds` sale de `useServiciosDeProfesional`,
+  // asi que son ids de la base y el cruce funciona. Antes se armaba con
+  // `serviceIds: []` y este filtro vaciaba la lista; el comentario que habia
+  // aqui lo achacaba a los ids del prototipo, que no era la causa.
   const list = preselectedProfessional
     ? servicios.filter((s) => preselectedProfessional.serviceIds.includes(s.id))
     : servicios
@@ -712,7 +847,17 @@ function ServiceStep({
       <p className="mt-2 text-sm text-muted">
         {preselectedProfessional ? (
           <>
-            Servicios que realiza <strong className="text-ink">{preselectedProfessional.name}</strong>.
+            Servicios que realiza <strong className="text-ink">{preselectedProfessional.name}</strong>.{' '}
+            {/* La salida del filtro. Imprescindible: una ficha sin servicios
+                asignados deja esta lista vacia, y sin este boton no hay forma
+                de volver al catalogo completo sin recargar la pagina. */}
+            <button
+              type="button"
+              onClick={onVerTodos}
+              className="font-medium text-ink underline decoration-line underline-offset-4"
+            >
+              Ver todos los servicios
+            </button>
           </>
         ) : (
           'Explora el catálogo y elige el que prefieras.'
@@ -777,6 +922,7 @@ function ProfessionalStep({
   profesionales,
   cargando,
   error,
+  avisoIncompatible,
   onBack,
   onSelect,
 }: {
@@ -784,6 +930,11 @@ function ProfessionalStep({
   profesionales: Profesional[]
   cargando: boolean
   error: string | null
+  /**
+   * Se llego aqui porque el profesional que traia el borrador NO realiza este
+   * servicio. Sin decirlo, la pregunta parece un paso atras inexplicable.
+   */
+  avisoIncompatible: boolean
   onBack: () => void
   onSelect: (professionalId: string) => void
 }) {
@@ -794,6 +945,23 @@ function ProfessionalStep({
       <p className="mt-2 text-sm text-muted">
         Profesionales que realizan <strong className="text-ink">{service.nombre}</strong>.
       </p>
+
+      {/* Explica el salto. Quien venia con una profesional en mente necesita
+          saber que no se perdio su eleccion: es que no hace este servicio. */}
+      {avisoIncompatible && (
+        <p className="mt-4 rounded-xl border border-line bg-paper px-4 py-3 text-sm text-ink">
+          La profesional que tenías elegida no realiza {service.nombre}. Elige a alguien de esta
+          lista, o{' '}
+          <button
+            type="button"
+            onClick={onBack}
+            className="font-medium underline decoration-line underline-offset-4"
+          >
+            cambia de servicio
+          </button>
+          .
+        </p>
+      )}
 
       {cargando && (
         <p className="mt-8 rounded-2xl border border-dashed border-line p-10 text-center text-sm text-muted">

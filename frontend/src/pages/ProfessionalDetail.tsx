@@ -3,12 +3,12 @@ import { useAppState } from '@/shared/state/AppState'
 import { useProfesionalesPorIds } from '@/modules/profesionales/ui/useProfesionalesPorIds'
 import { useDisponibilidad } from '@/modules/profesionales/ui/useDisponibilidad'
 import { useServiciosDeProfesional } from '@/modules/servicios/ui/useServiciosDeProfesional'
-import { TODAY_ISO } from '@/shared/data/seed'
 import { getSlotsForDate } from '@/shared/lib/availability'
 import type { Professional } from '@/shared/types'
 import { AppImage, Kicker } from '@/shared/ui/ui'
 import { getWeekDates, parseISODate, WEEKDAYS_SHORT } from '@/shared/lib/format'
 import { etiquetaDePrecio } from '@/modules/servicios/ui/precio'
+import { hoyEnElEstudio } from '@/shared/lib/calendario'
 
 export default function ProfessionalDetail() {
   const { id } = useParams()
@@ -54,7 +54,9 @@ export default function ProfessionalDetail() {
     availability: disponibilidad.horario,
   }
 
-  const weekDates = getWeekDates(TODAY_ISO)
+  // La semana real, no la del "hoy" de los datos de ejemplo: la ficha mostraba
+  // la semana del 1 de septiembre de 2026 para siempre.
+  const weekDates = getWeekDates(hoyEnElEstudio())
 
   function goToBooking(serviceId: string) {
     setBookingDraft(() => ({ serviceId, professionalId: professional.id }))
