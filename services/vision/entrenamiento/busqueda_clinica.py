@@ -834,6 +834,11 @@ def final(cfg: dict, manifiesto: dict, motivos: dict, raiz: Path, salida: Path) 
         if rob["particion_huella"] != manifiesto["huella"] or rob["arquitectura"] != arq or con_ft:
             raise ValueError("robustez.json no corresponde a la ganadora de busqueda.json")
         exigir_mismo_aumento(rob.get("aumento_cfg"), cfg["aumento"], "robustez.json")
+        # Misma arquitectura no basta: el aumento elegido y las epocas son de
+        # la cabeza con que corrio robustez (QA 2026-11-30).
+        if rob.get("cabeza") != {k: v for k, v in p.items() if k != "vistas"}:
+            raise ValueError(f"robustez.json se corrio con la cabeza {rob.get('cabeza')} y la elegida es "
+                             f"{ {k: v for k, v in p.items() if k != 'vistas'} }: repite robustez")
         aumento = rob["elegido"]
         p["vistas"] = _vistas(aumento, b)
         # El modelo final usa el sorteo 0 de vistas: sus epocas y metricas OOF
