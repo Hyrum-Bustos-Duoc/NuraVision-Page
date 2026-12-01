@@ -581,6 +581,15 @@ def _coma(x: float, formato: str) -> str:
     return format(x, formato).replace(".", ",")
 
 
+def _delta(d: float, margen: float) -> str:
+    """3 decimales, o los que hagan falta para que el texto no diga que una
+    delta rechazada llega al margen (0,0096 se leeria «+0,010 < 0,01»)."""
+    decimales = 3
+    while round(d, decimales) >= margen - 1e-12 and decimales < 12:
+        decimales += 1
+    return _coma(d, f"+.{decimales}f")
+
+
 def veredicto(filas: list[dict], revision: list[str], margen: float, semillas: list[int]) -> dict:
     """Regla D3, pasos 1 a 3, sobre las filas de confirmacion (design.md de
     mejora-cabezal-cnn). Una candidata se adopta si supera al baseline por >=
@@ -598,7 +607,7 @@ def veredicto(filas: list[dict], revision: list[str], margen: float, semillas: l
     for cid in dict.fromkeys(f["config_id"] for f in conf if not f["es_baseline"]):
         por_semilla = {f["semilla"]: f for f in conf if f["config_id"] == cid}
         deltas = {s: por_semilla[s]["f1_macro"] - base[s]["f1_macro"] for s in semillas}
-        motivos = [f"semilla {s}: {_coma(d, '+.3f')} < {_coma(margen, 'g')}"
+        motivos = [f"semilla {s}: {_delta(d, margen)} < {_coma(margen, 'g')}"
                    for s, d in deltas.items() if d < margen - 1e-9]
         for c in revision:
             r = statistics.mean(por_semilla[s]["recall_por_clase"][c] for s in semillas)
