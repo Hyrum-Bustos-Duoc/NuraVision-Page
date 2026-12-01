@@ -1,7 +1,7 @@
 """Pasada independiente de nv-qa (T5, 2026-11-30) sobre la parrilla de
 cabezales (openspec/changes/mejora-cabezal-cnn). Casos que test_parrilla.py
-no cubre. Los xfail(strict=True) documentan fallos reportados: cuando se
-arreglen, pasan a XPASS y la suite falla, para quitar la marca.
+no cubre. Los 6 fallos que reporto se arreglaron el mismo dia; sus tests
+quedan como regresion.
 """
 
 import copy

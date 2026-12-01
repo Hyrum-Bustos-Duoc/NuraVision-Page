@@ -13,9 +13,18 @@ python -m entrenamiento.busqueda_clinica parrilla --cribado ejes \
   --dataset DIR --series series.csv --salida DIR_FUERA_DEL_REPO
 ```
 
-**Veredicto (regla D3, sin test): ninguna supera a 0.1.0.** 0.1.0 sigue
-siendo el modelo de referencia; no hay variante que llevar a `robustez` ni a
-`final`, y test no se leyo (sigue con dos lecturas oficiales).
+**Veredicto (regla D3, sin test, con cribado por ejes): ninguna supera a
+0.1.0.** El cribado por ejes se desvia de D1 («Dos fases: cribado y
+confirmacion», `design.md`), que criba la parrilla completa: ver «Limites».
+0.1.0 sigue siendo el modelo de referencia; no hay variante que llevar a
+`robustez` ni a `final`.
+
+Test no entro en ninguna decision ni metrica: ni sus fotos ni sus etiquetas
+llegan a la CV, a la tabla ni al veredicto. Lo unico que toca sus archivos: para
+particionar, `dividir` (`datos.inventariar`) abre y hashea **todas** las
+fotos, test incluido, para medir el lado minimo y detectar duplicados, igual
+que en toda corrida desde 2026-11-17. No es una lectura de test en el sentido
+de la FICHA: sigue con dos lecturas oficiales.
 
 ## Montaje
 
@@ -25,7 +34,7 @@ siendo el modelo de referencia; no hay variante que llevar a `robustez` ni a
 | Particion | huella `b91057db6870…` (la de 0.1.0); CV de 5 pliegues por serie sobre train+val (279 fotos). Test no se carga |
 | Base | MobileNetV3Small congelada, embeddings cacheados una vez por semilla (vista limpia + 8 aumentadas); solo se entrena la cabeza |
 | Fijos (0.1.0) | Adam 1e-3, suavizado 0,1, pesos de clase |
-| Cribado | **por ejes** (pedido del usuario el 2026-11-30, para que quepa en una sesion): desde el baseline se mueve un eje a la vez (dropout, vistas, early_stopping, capas); unidades y activacion desde 1 capa de 128 relu. 15 configuraciones, semilla 20261027 |
+| Cribado | **por ejes** (pedido del usuario el 2026-11-30, para que quepa en una sesion): desde el baseline se mueve un eje a la vez (dropout, vistas, early_stopping, capas); unidades y activacion desde 1 capa de 128 relu (o, si config.toml no los tiene, el primer valor de su lista). 15 configuraciones, semilla 20261027. **Se desvia de D1**, que criba la parrilla completa (`--cribado completo`) |
 | Confirmacion | top 3 del cribado sin el baseline, mas el baseline, con las semillas 20261201-20261203, pareadas (mismos pliegues por semilla) |
 | Reproduccion de 0.1.0 | fila baseline del cribado: F1 OOF 0,66513, log loss 1,05775, 38 epocas, 944.313 parametros (identico a `metadatos.json`; el codigo para si no) |
 | Tiempo real | 670,75 s (11,2 min) en CPU, 8 nucleos y 8 GB, un proceso |
