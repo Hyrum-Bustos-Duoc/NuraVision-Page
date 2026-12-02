@@ -23,7 +23,7 @@ El repositorio SHALL ignorar la carpeta `datasets/` de la raíz, todo archivo `*
 - **THEN** ninguno sale ignorado, y `git status` no muestra ningún archivo ya versionado como borrado
 
 ### Requirement: Muestra reproducible
-La extracción de la muestra SHALL elegir 100 imágenes distintas por sha256 con la semilla `20261117`, SHALL escribirlas en un directorio nuevo y vacío fuera del repositorio con el nombre `<sha256>.<extension original>`, y SHALL registrar la lista de los 100 sha256 en la ficha del dataset. MUST negarse a escribir dentro del repositorio o en un directorio no vacío, MUST rechazar entradas del zip con ruta absoluta o con `..`, y MUST comprobar el tamaño descomprimido declarado antes de escribir. No SHALL ejecutar nada de lo que contiene el zip.
+La extracción de la muestra SHALL elegir 100 imágenes distintas por sha256 con la semilla `20261201`, SHALL escribirlas en un directorio nuevo y vacío fuera del repositorio con el nombre `<sha256>.<extension original>`, y SHALL registrar la lista de los 100 sha256 en la ficha del dataset. MUST negarse a escribir dentro del repositorio o en un directorio no vacío, MUST rechazar entradas del zip con ruta absoluta o con `..`, y MUST comprobar el tamaño descomprimido declarado antes de escribir. No SHALL ejecutar nada de lo que contiene el zip.
 
 #### Scenario: Determinista
 - **WHEN** se ejecuta dos veces la extracción sobre el mismo zip en dos directorios nuevos

@@ -325,7 +325,7 @@ CategoriaVista {
    los dos casos estamos. Se descartó pedirle a la clienta que elija su forma.
 4. **Valores fijos**: hasta 3 recomendaciones, `n ≥ 5`, `N(f) ≥ 20`, hasta 3
    fotos por recomendación, hasta 3 servicios por categoría, muestra de 100
-   con semilla `20261117`, copias de lado mayor ≤ 1080 px, JPEG calidad 80,
+   con semilla `20261201`, copias de lado mayor ≤ 1080 px, JPEG calidad 80,
    1 MB por objeto, `max-age=3600`, tope de 500 MB para el bucket privado.
    Cambiar uno es un diff revisado de esta spec, no una opción.
 5. **Etiquetas con clave sha256 y sin texto libre.**
