@@ -74,7 +74,7 @@ Al etiquetar la muestra:
 
 | `motivo_no_apta` | Imagenes |
 |---|---|
-| `duplicada` | 1 |
+| `duplicada` | 0 (la unica fue reclasificada como apta por el usuario el 2026-12-02) |
 | `sin_unas_visibles` | 0 |
 | `collage` | 0 |
 | `no_es_foto_de_unas` | 0 |
@@ -270,7 +270,7 @@ Se aplicaron igual en las 100; U.3 decide si se mantienen.
 | `ca634d53a805c351470c6f912c53c4199fec50818f220ec0978e19d73353d8c9` | 4 categorias aplicables; se omitio `pedreria_3d` |
 | `d3f226a64ed3899515b5fa0d8ec25236a6e1bd4448ca1b8daeb9804b7bde32ef` | 5 categorias aplicables; se omitieron `degradado` y `pedreria_3d` |
 | `d5c80a36c30a5a75a9a02c354a9d458410ded68326add1076b8903020901d9b3` | Rosa con brillo leve: `color_solido` o `cromado` (perlado) |
-| `d8ef93a1661fbfa0865b40b7b256313925e8bfb5d56ff6d42d3afb334d65e3e3` | Marcada `duplicada`: mismo set que `a6d0880a…`, otra foto del mismo carrusel (no otro recorte de la misma foto). Si U.3 lo ve como publicacion distinta, pasa a apta |
+| `d8ef93a1661fbfa0865b40b7b256313925e8bfb5d56ff6d42d3afb334d65e3e3` | Reclasificada como apta por el usuario (2026-12-02); estaba `duplicada`: mismo set que `a6d0880a…`, otra foto del mismo carrusel (no otro recorte de la misma foto). Si U.3 lo ve como publicacion distinta, pasa a apta |
 | `eea2b787e9127ef2b2c409c924099c23eeef01334e52f7e690d31d652fb871e7` | Esmalte gastado con una rota: `color_solido` con calidad `false` |
 | `ef10f1378628b54309ffa7acf94573341f3c6b43bc6c03fbea5005a17337d84b` | `sin_diseno` con borde libre blanco natural, o francesa |
 | `f13ccb0a1b3875defe686ae4bb8e1891b9053e391ca001b20d9bee0eda90b342` | Una sola una con lamina dorada sobre unas naturales: `cromado` |
@@ -309,3 +309,9 @@ No contiene datos biometricos de clientas del estudio.
   `diseno`).
 - **U.6**: citar la constancia de la ampliacion para publicar.
 - **U.7**: sacar el zip del directorio del repositorio.
+
+## 8. Resultado de U.3 (2026-12-02)
+
+El usuario reviso las 100 etiquetas: 95 confirmadas y 5 corregidas. Correcciones
+de `forma`: 4. Correcciones de `diseno`: 0. Una imagen paso de `duplicada` a
+apta. Ambos campos superan 85/100 sin correccion: se autoriza escalar al resto.
