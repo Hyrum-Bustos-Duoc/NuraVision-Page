@@ -3,9 +3,13 @@
 // reemplaza los mismos nombres.
 //
 // Uso (desde frontend/):  npm run carrusel:subir
-// Necesita en frontend/.env.local (archivo ignorado por git):
-//   VITE_SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY
-// La service role salta la RLS: no la pongas en variables VITE_ ni la compartas.
+// Necesita:
+//   - VITE_SUPABASE_URL en frontend/.env.local (archivo ignorado por git).
+//   - SUPABASE_SERVICE_ROLE_KEY en la terminal, solo para esta corrida:
+//       read -rs SUPABASE_SERVICE_ROLE_KEY && export SUPABASE_SERVICE_ROLE_KEY
+//     (pega la llave y Enter; no se ve ni queda en el historial).
+// La service role salta la RLS: NO la guardes en .env.local ni en variables
+// VITE_ (irian al bundle del navegador) y no la compartas.
 import { createClient } from '@supabase/supabase-js'
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -13,7 +17,10 @@ import { join } from 'node:path'
 const url = process.env.VITE_SUPABASE_URL
 const clave = process.env.SUPABASE_SERVICE_ROLE_KEY
 if (!url || !clave) {
-  console.error('Falta VITE_SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY en frontend/.env.local')
+  console.error(
+    'Falta VITE_SUPABASE_URL (en frontend/.env.local) o SUPABASE_SERVICE_ROLE_KEY ' +
+      '(exportala en la terminal: read -rs SUPABASE_SERVICE_ROLE_KEY && export SUPABASE_SERVICE_ROLE_KEY)',
+  )
   process.exit(1)
 }
 
