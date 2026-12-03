@@ -9,6 +9,7 @@ import { NuriaLauncher } from '@/modules/nuria/ui/NuriaLauncher'
 import { NuriaPanel } from '@/modules/nuria/ui/NuriaPanel'
 import { useNuria } from '@/modules/nuria/ui/useNuria'
 import { PREGUNTAS_AYUDA } from '@/modules/nuria/domain/nuria.motor'
+import { RamaOlivo } from '@/shared/ui/RamaOlivo'
 import { NewsletterForm } from '@/modules/newsletter/ui/NewsletterForm'
 import { boton } from '@/shared/ui/nv-estilos'
 import { useContenido } from '@/modules/contenido/ui/useContenido'
@@ -501,7 +502,11 @@ export function ClientLayout() {
       <BarraAnuncios />
       <ClientHeader />
       {/* La clave por ruta reinicia la animación de entrada en cada página. */}
-      <main key={pathname} className="animate-fade-up flex-1">
+      <main key={pathname} className="animate-fade-up relative isolate flex-1 overflow-x-clip">
+        {/* Hojas de olivo en todas las plantillas del cliente (2026-12-03). */}
+        <RamaOlivo variante={3} className="-right-4 top-8 w-20 rotate-[10deg] sm:w-28 lg:right-2 lg:w-36" />
+        <RamaOlivo variante={1} className="-left-4 bottom-10 w-20 rotate-[-8deg] sm:w-28 lg:left-2 lg:w-36" />
+        <RamaOlivo variante={2} className="right-0 bottom-1/3 hidden w-40 rotate-[6deg] lg:block" />
         <Outlet />
       </main>
       <ClientFooter />
