@@ -316,7 +316,8 @@ test.describe('Hojas de olivo', () => {
         }, HOJA)
         expect(resumen.todasOcultasAT, ruta).toBe(true)
         expect(resumen.todasSinPuntero, ruta).toBe(true)
-        expect(resumen.maxPorSeccion, ruta).toBeLessThanOrEqual(ancho < 640 ? 1 : 2)
+        // La clienta pidio (2026-12-03) mas hojas al entrar al inicio: 2 en movil, 3 en escritorio.
+        expect(resumen.maxPorSeccion, ruta).toBeLessThanOrEqual(ancho < 640 ? 2 : 3)
 
         // El centro de cada control cercano a una hoja es el propio control.
         const tapados = await page.evaluate((sel) => {
