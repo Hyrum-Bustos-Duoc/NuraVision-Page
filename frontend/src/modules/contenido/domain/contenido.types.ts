@@ -1,3 +1,5 @@
+import type { Encuadre } from '@/shared/types'
+
 /**
  * Contenido editable del sitio (Panel -> Contenido).
  *
@@ -51,6 +53,13 @@ export interface OpcionAnalisisEditable {
 export interface ContenidoSitio {
   anuncios: string[]
   imagenes: ImagenesSitio
+  /**
+   * Encuadre de cada foto de `imagenes`; `null` = centrado. Va aparte y no
+   * dentro de `imagenes` (como proponia design.md §1) para que las claves de
+   * `imagenes` sigan siendo solo fotos: `ClaveImagen` y el filtro de origenes
+   * recorren esas claves.
+   */
+  encuadres: Record<ClaveImagen, Encuadre | null>
   carruseles: CarruselesSitio
   portada: {
     etiqueta: string

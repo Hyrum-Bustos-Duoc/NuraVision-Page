@@ -1,20 +1,24 @@
-import { etiquetaImagen } from '../domain/producto.reglas'
+import { estiloEncuadre } from '@/shared/lib/encuadre'
 import type { Producto } from '../domain/producto.types'
 
 /**
- * Foto del producto o, mientras no exista, el rayado diagonal con su etiqueta
- * (spec §2.3). La proporcion la pone quien lo usa: 1:1 en tarjeta, 4:5 en el
- * detalle.
+ * Foto del producto. La proporcion la pone quien lo usa: 1:1 en tarjeta, 4:5
+ * en el detalle.
+ *
+ * Sin foto, en el sitio de clientas no se pinta nada (design.md §3 de
+ * mejoras-visuales-cliente-2026-12, 2026-12-03): un cuadro vacio o con el
+ * nombre en mono se leia como "imagen pendiente". Quien envuelve la imagen en
+ * un enlace o boton debe comprobar `imagenUrl` antes, para no dejar un control
+ * vacio. `marcador` es solo para el panel, donde el hueco a rayas si informa.
  */
 export function ProductoImagen({
   producto,
   className = '',
-  conEtiqueta = true,
+  marcador = false,
 }: {
-  producto: Pick<Producto, 'nombre' | 'imagenUrl'>
+  producto: Pick<Producto, 'nombre' | 'imagenUrl' | 'imagenEncuadre'>
   className?: string
-  /** Las miniaturas del carrito no tienen espacio para la etiqueta. */
-  conEtiqueta?: boolean
+  marcador?: boolean
 }) {
   if (producto.imagenUrl) {
     return (
@@ -23,23 +27,14 @@ export function ProductoImagen({
           src={producto.imagenUrl}
           alt={producto.nombre}
           loading="lazy"
+          style={estiloEncuadre(producto.imagenEncuadre)}
           className="h-full w-full object-cover"
         />
       </div>
     )
   }
 
-  return (
-    <div
-      role="img"
-      aria-label={producto.nombre}
-      className={`placeholder-stripes flex items-center justify-center ${className}`}
-    >
-      {conEtiqueta && (
-        <span className="px-3 text-center font-mono text-[9.5px] uppercase tracking-[0.1em] text-nv-soft3">
-          {etiquetaImagen(producto)}
-        </span>
-      )}
-    </div>
-  )
+  if (!marcador) return null
+
+  return <div role="img" aria-label={`${producto.nombre}: sin foto`} className={`placeholder-stripes ${className}`} />
 }

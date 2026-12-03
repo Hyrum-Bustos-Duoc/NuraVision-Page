@@ -28,6 +28,7 @@ export const CONTENIDO_POR_DEFECTO: ContenidoSitio = {
     bandaIA: CONTENIDO_SITIO.aiTeaserImage ?? null,
     login: CONTENIDO_SITIO.loginImage ?? null,
   },
+  encuadres: { bandaIA: null, login: null },
   // Fotos propias del estudio, servidas desde el bucket `contenido`.
   carruseles: {
     estudio: fotosCarrusel('inicio', 6),

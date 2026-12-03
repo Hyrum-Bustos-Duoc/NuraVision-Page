@@ -3,6 +3,7 @@ import type { Json, Tables, TablesInsert } from '@/shared/types/supabase'
 import { serviceCategories } from '../domain/serviceCategories'
 import { normalizarTexto } from '@/shared/lib/texto'
 import { aAbono } from '@/shared/lib/abono'
+import { aEncuadre } from '@/shared/lib/encuadre'
 import type {
   DatosServicio,
   OpcionVariante,
@@ -74,6 +75,8 @@ export function toServicio(row: ServicioRow): Servicio {
     precioBase: row.precio_base,
     activo: row.activo,
     imagenUrl: row.imagen_url?.trim() ? row.imagen_url : null,
+    // `undefined` (base sin 0024) e invalido caen a null: centrado.
+    imagenEncuadre: aEncuadre(row.imagen_encuadre),
     descripcionLarga: row.descripcion_larga ?? '',
     incluye: aListaDeTextos(row.incluye),
     variantes: aVariante(row.variantes),
@@ -175,6 +178,9 @@ export function fromDatosServicio(datos: DatosServicio): ServicioInsert {
     precio_base: datos.precioBase,
     activo: datos.activo,
     imagen_url: datos.imagenUrl?.trim() ? datos.imagenUrl.trim() : null,
+    // Sin la clave si el formulario no lo trae: no se pisa el guardado. Si la
+    // trae, invalido -> null (JSON null, no el texto 'null'), que el check acepta.
+    ...(datos.imagenEncuadre !== undefined && { imagen_encuadre: aEncuadre(datos.imagenEncuadre) }),
     descripcion_larga:
       datos.descripcionLarga.trim() === '' ? null : datos.descripcionLarga.trim(),
     incluye: datos.incluye.map((i) => i.trim()).filter((i) => i !== ''),

@@ -101,6 +101,7 @@ function servicioCon(abono: number): Servicio {
     precioBase: 18000,
     activo: true,
     imagenUrl: null,
+    imagenEncuadre: null,
     descripcionLarga: '',
     incluye: [],
     variantes: null,

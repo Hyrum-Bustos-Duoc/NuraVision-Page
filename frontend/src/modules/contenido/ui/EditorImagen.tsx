@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react'
 import { ImagePlus, Loader2, RotateCcw, Trash2 } from 'lucide-react'
+import { ControlesEncuadre, FotoEncuadrable } from '@/shared/components/EditorEncuadre'
 import { ImageError } from '@/shared/lib/image'
+import type { Encuadre } from '@/shared/types'
 
 /**
  * Una foto del sitio: vista previa en su proporcion real, subir, volver a la
@@ -8,6 +10,10 @@ import { ImageError } from '@/shared/lib/image'
  *
  * La subida va directo al bucket y devuelve una URL; el contenido solo guarda
  * esa URL. Hasta que se pulsa "Guardar cambios" la foto nueva no se publica.
+ *
+ * La vista previa se arrastra para elegir el encuadre. Quien la usa debe
+ * devolverlo a `null` cuando cambia la foto (`onChange`), tambien al volver a
+ * la original: design.md §1, ciclo de vida.
  */
 export function EditorImagen({
   titulo,
@@ -18,6 +24,8 @@ export function EditorImagen({
   deshabilitado,
   onSubir,
   onChange,
+  encuadre,
+  onEncuadre,
 }: {
   titulo: string
   detalle: string
@@ -28,6 +36,8 @@ export function EditorImagen({
   deshabilitado?: boolean
   onSubir: (archivo: File) => Promise<string>
   onChange: (url: string | null) => void
+  encuadre: Encuadre | null
+  onEncuadre: (encuadre: Encuadre | null) => void
 }) {
   const input = useRef<HTMLInputElement>(null)
   const [subiendo, setSubiendo] = useState(false)
@@ -53,7 +63,7 @@ export function EditorImagen({
     <div className="flex flex-col">
       <div className={`relative w-full overflow-hidden rounded-xl border border-line-soft bg-ivory ${proporcion}`}>
         {valor ? (
-          <img src={valor} alt={titulo} className="absolute inset-0 h-full w-full object-cover" />
+          <FotoEncuadrable src={valor} alt={titulo} encuadre={encuadre} onChange={onEncuadre} deshabilitado={deshabilitado} />
         ) : (
           <div className="placeholder-stripes absolute inset-0 flex items-center justify-center">
             <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-light">Sin foto</span>
@@ -68,6 +78,11 @@ export function EditorImagen({
 
       <p className="mt-3 text-sm font-medium text-ink">{titulo}</p>
       <p className="text-xs text-muted">{detalle}</p>
+      {valor && (
+        <div className="mt-3">
+          <ControlesEncuadre foto={titulo} encuadre={encuadre} onChange={onEncuadre} deshabilitado={deshabilitado} />
+        </div>
+      )}
 
       <div className="mt-3 flex flex-wrap gap-2">
         <input
