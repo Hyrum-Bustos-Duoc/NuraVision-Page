@@ -77,6 +77,16 @@ export function moverEncuadre(
   })
 }
 
+/** Toque en el editor: el punto tocado (0..100 de la caja) pasa a ser el punto focal. */
+export function puntoFocal(base: Encuadre | null, x: number, y: number): Encuadre {
+  const actual = base ?? CENTRADO
+  return redondear({
+    x: Number.isFinite(x) ? acotar(x, 0, 100) : actual.x,
+    y: Number.isFinite(y) ? acotar(y, 0, 100) : actual.y,
+    zoom: actual.zoom,
+  })
+}
+
 /** Cambia el zoom conservando el punto focal; acotado a 1..3. */
 export function conZoom(base: Encuadre | null, zoom: number): Encuadre {
   const actual = base ?? CENTRADO

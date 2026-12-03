@@ -1,10 +1,10 @@
 import { useId, useRef, type PointerEvent } from 'react'
 import { Crosshair } from 'lucide-react'
-import { conZoom, estiloEncuadre, moverEncuadre } from '@/shared/lib/encuadre'
+import { conZoom, estiloEncuadre, moverEncuadre, puntoFocal } from '@/shared/lib/encuadre'
 import type { Encuadre } from '@/shared/types'
 
 /**
- * La foto del editor, que se arrastra para elegir el punto focal.
+ * La foto del editor: se toca o se arrastra para elegir el punto focal.
  *
  * Se pinta con `estiloEncuadre`, el mismo que usa el sitio: lo que se ve aqui
  * es lo que se publica. Va dentro de una caja `relative overflow-hidden` con la
@@ -29,10 +29,29 @@ export function FotoEncuadrable({
 }) {
   // El encuadre de partida se congela al empezar: sumar cada movimiento al
   // valor ya movido aceleraria el arrastre.
-  const arrastre = useRef<{ id: number; x: number; y: number; base: Encuadre | null } | null>(null)
+  const arrastre = useRef<{
+    id: number
+    x: number
+    y: number
+    base: Encuadre | null
+    movido: boolean
+  } | null>(null)
 
   function soltar(e: PointerEvent<HTMLImageElement>) {
-    if (arrastre.current?.id === e.pointerId) arrastre.current = null
+    arrastre.current = arrastre.current?.id === e.pointerId ? null : arrastre.current
+  }
+
+  // Un toque (sin arrastre) fija el punto focal donde se toco. Se mide contra
+  // la caja contenedora y no contra la foto: la foto ya viene escalada por el
+  // zoom y su rect no es el hueco que ve la clienta.
+  function tocar(e: PointerEvent<HTMLImageElement>) {
+    const inicio = arrastre.current
+    if (!inicio || inicio.id !== e.pointerId || inicio.movido || e.type === 'pointercancel') return
+    const caja = e.currentTarget.parentElement?.getBoundingClientRect()
+    if (!caja || caja.width <= 0 || caja.height <= 0) return
+    const x = ((e.clientX - caja.left) / caja.width) * 100
+    const y = ((e.clientY - caja.top) / caja.height) * 100
+    onChange(puntoFocal(inicio.base, x, y))
   }
 
   return (
@@ -47,17 +66,23 @@ export function FotoEncuadrable({
       onPointerDown={(e) => {
         if (deshabilitado || (e.pointerType === 'mouse' && e.button !== 0)) return
         e.currentTarget.setPointerCapture(e.pointerId)
-        arrastre.current = { id: e.pointerId, x: e.clientX, y: e.clientY, base: encuadre }
+        arrastre.current = { id: e.pointerId, x: e.clientX, y: e.clientY, base: encuadre, movido: false }
       }}
       onPointerMove={(e) => {
         const inicio = arrastre.current
         if (!inicio || inicio.id !== e.pointerId) return
+        // Menos de 4 px es el temblor de un toque, no un arrastre.
+        if (!inicio.movido && Math.hypot(e.clientX - inicio.x, e.clientY - inicio.y) < 4) return
+        inicio.movido = true
         // offsetWidth y no getBoundingClientRect: este mide la foto ya escalada
         // por el zoom, y el arrastre se haria mas lento cuanto mas zoom.
         const { offsetWidth, offsetHeight } = e.currentTarget
         onChange(moverEncuadre(inicio.base, e.clientX - inicio.x, e.clientY - inicio.y, offsetWidth, offsetHeight))
       }}
-      onPointerUp={soltar}
+      onPointerUp={(e) => {
+        tocar(e)
+        soltar(e)
+      }}
       onPointerCancel={soltar}
     />
   )
@@ -84,7 +109,7 @@ export function ControlesEncuadre({
 
   return (
     <div className="space-y-2">
-      <p className="text-xs text-muted">Arrastra la foto para elegir qué parte se ve.</p>
+      <p className="text-xs text-muted">Toca o arrastra la foto para elegir qué parte se ve.</p>
       <div className="flex flex-wrap items-center gap-3">
         <label htmlFor={id} className="text-xs font-medium text-ink">
           Zoom<span className="sr-only"> de {foto}</span>

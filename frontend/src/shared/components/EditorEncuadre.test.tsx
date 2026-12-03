@@ -33,9 +33,59 @@ describe('FotoEncuadrable', () => {
   it('tras soltar, mover el puntero ya no cambia nada', () => {
     const { img, onChange } = pintar()
     fireEvent.pointerDown(img, { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 0, clientY: 0 })
-    fireEvent.pointerUp(img, { pointerId: 1 })
+    fireEvent.pointerMove(img, { pointerId: 1, clientX: 40, clientY: 0 })
+    fireEvent.pointerUp(img, { pointerId: 1, clientX: 40, clientY: 0 })
+    onChange.mockClear()
     fireEvent.pointerMove(img, { pointerId: 1, clientX: 80, clientY: 0 })
     expect(onChange).not.toHaveBeenCalled()
+  })
+
+  describe('toque', () => {
+    beforeAll(() => {
+      HTMLElement.prototype.getBoundingClientRect = () =>
+        ({ left: 10, top: 20, width: 200, height: 100, right: 210, bottom: 120, x: 10, y: 20, toJSON: () => ({}) }) as DOMRect
+    })
+
+    it('un toque fija el punto focal donde se toco y conserva el zoom', () => {
+      const { img, onChange } = pintar({ encuadre: { x: 50, y: 50, zoom: 2 } })
+      fireEvent.pointerDown(img, { pointerId: 1, pointerType: 'touch', clientX: 60, clientY: 40 })
+      fireEvent.pointerUp(img, { pointerId: 1, clientX: 60, clientY: 40 })
+      // (60-10)/200 = 25 %; (40-20)/100 = 20 %.
+      expect(onChange).toHaveBeenCalledTimes(1)
+      expect(onChange).toHaveBeenCalledWith({ x: 25, y: 20, zoom: 2 })
+    })
+
+    it('un temblor de 2 px sigue siendo un toque', () => {
+      const { img, onChange } = pintar()
+      fireEvent.pointerDown(img, { pointerId: 1, pointerType: 'touch', clientX: 110, clientY: 70 })
+      fireEvent.pointerMove(img, { pointerId: 1, clientX: 112, clientY: 70 })
+      fireEvent.pointerUp(img, { pointerId: 1, clientX: 112, clientY: 70 })
+      expect(onChange).toHaveBeenCalledTimes(1)
+      expect(onChange).toHaveBeenCalledWith({ x: 51, y: 50, zoom: 1 })
+    })
+
+    it('un arrastre no cuenta ademas como toque', () => {
+      const { img, onChange } = pintar()
+      fireEvent.pointerDown(img, { pointerId: 1, pointerType: 'touch', clientX: 100, clientY: 50 })
+      fireEvent.pointerMove(img, { pointerId: 1, clientX: 140, clientY: 50 })
+      onChange.mockClear()
+      fireEvent.pointerUp(img, { pointerId: 1, clientX: 140, clientY: 50 })
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('un toque fuera de la caja queda acotado a 0..100', () => {
+      const { img, onChange } = pintar()
+      fireEvent.pointerDown(img, { pointerId: 1, pointerType: 'touch', clientX: 500, clientY: -50 })
+      fireEvent.pointerUp(img, { pointerId: 1, clientX: 500, clientY: -50 })
+      expect(onChange).toHaveBeenCalledWith({ x: 100, y: 0, zoom: 1 })
+    })
+
+    it('cancelado o deshabilitado no fija nada', () => {
+      const a = pintar()
+      fireEvent.pointerDown(a.img, { pointerId: 1, pointerType: 'touch', clientX: 60, clientY: 40 })
+      fireEvent.pointerCancel(a.img, { pointerId: 1 })
+      expect(a.onChange).not.toHaveBeenCalled()
+    })
   })
 
   it('un segundo dedo no secuestra el arrastre del primero', () => {
