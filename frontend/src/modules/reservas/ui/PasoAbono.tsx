@@ -103,7 +103,7 @@ export function PasoAbono({
           onClick={onPagar}
           disabled={ocupado}
           aria-busy={ocupado}
-          className={`${boton.acento} mt-8 inline-flex w-full items-center justify-center gap-2 px-8 py-[15px] text-[14.5px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nv-accent active:scale-[0.98] sm:w-auto`}
+          className={`${boton.acento} mt-8 w-full px-8 py-[15px] text-[14.5px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nv-accent active:scale-[0.98] sm:w-auto`}
         >
           <Lock aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />
           {abriendoPago

@@ -41,7 +41,7 @@ export default function ProProfile() {
 
       <div className="mt-6 flex items-center gap-4">
         {professional.imageUrl ? (
-          <AppImage src={professional.imageUrl} alt={professional.name} className="h-14 w-14 rounded-full" />
+          <AppImage src={professional.imageUrl} encuadre={professional.imageEncuadre} alt={professional.name} className="h-14 w-14 rounded-full" />
         ) : (
           <div className="flex h-14 w-14 items-center justify-center rounded-full bg-ink text-sm text-white">
             {professional.name.slice(0, 2).toUpperCase()}

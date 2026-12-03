@@ -32,19 +32,3 @@ export function productosRelacionados(
 export function productosDeServicio(catalogo: Producto[], servicioId: string): Producto[] {
   return catalogo.filter((p) => p.servicioId === servicioId)
 }
-
-/** Palabras que no aportan a la etiqueta de una imagen pendiente. */
-const RELLENO = new Set(['de', 'del', 'la', 'el', 'en', 'para', 'y', 'nura', 'estudio'])
-
-/**
- * Etiqueta del marcador a rayas mientras el producto no tenga foto:
- * "Aceite de cutícula Nura" -> "aceite cutícula".
- */
-export function etiquetaImagen(producto: Pick<Producto, 'nombre'>): string {
-  return producto.nombre
-    .toLowerCase()
-    .split(/\s+/)
-    .filter((palabra) => palabra && !RELLENO.has(palabra))
-    .slice(0, 2)
-    .join(' ')
-}

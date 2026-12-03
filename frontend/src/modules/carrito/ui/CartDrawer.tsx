@@ -82,19 +82,18 @@ export function CartDrawer() {
             <ul className="flex-1 overflow-y-auto px-5 sm:px-[26px]">
               {items.map(({ producto, cantidad, total }) => (
                 <li key={producto.slug} className="flex gap-4 border-b border-nv-line1 py-[18px]">
-                  <Link
-                    to={`/tienda/${producto.slug}`}
-                    onClick={cerrar}
-                    className="block shrink-0"
-                    tabIndex={-1}
-                    aria-hidden="true"
-                  >
-                    <ProductoImagen
-                      producto={producto}
-                      conEtiqueta={false}
-                      className="h-[76px] w-[76px] rounded-md"
-                    />
-                  </Link>
+                  {/* Sin foto no hay miniatura: un enlace vacio dejaria un hueco. */}
+                  {producto.imagenUrl && (
+                    <Link
+                      to={`/tienda/${producto.slug}`}
+                      onClick={cerrar}
+                      className="block shrink-0"
+                      tabIndex={-1}
+                      aria-hidden="true"
+                    >
+                      <ProductoImagen producto={producto} className="h-[76px] w-[76px] rounded-md" />
+                    </Link>
+                  )}
                   <div className="flex min-w-0 flex-1 flex-col">
                     <div className="flex items-start justify-between gap-3">
                       <Link

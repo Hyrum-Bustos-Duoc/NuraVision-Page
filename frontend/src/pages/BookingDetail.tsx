@@ -122,6 +122,7 @@ export default function BookingDetail() {
         bio: '',
         serviceIds: [],
         imageUrl: profesionalDeLaBase.avatarUrl ?? undefined,
+        imageEncuadre: profesionalDeLaBase.avatarEncuadre,
         availability: disponibilidad.horario,
       }
     : undefined

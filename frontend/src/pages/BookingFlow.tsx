@@ -31,7 +31,7 @@ import { AppImage, Avatar, Button, Kicker } from '@/shared/ui/ui'
 import { formatLongDate, formatPrice, formatWeekdayLong, monthLabel } from '@/shared/lib/format'
 import { TextField } from '@/shared/ui/form'
 import { pointsForPrice } from '@/shared/lib/loyalty'
-import type { Booking, Professional, ServiceCategoryId } from '@/shared/types'
+import type { Booking, Encuadre, Professional, ServiceCategoryId } from '@/shared/types'
 import type { Profesional } from '@/modules/profesionales/domain/profesional.types'
 import { etiquetaDePrecio } from '@/modules/servicios/ui/precio'
 
@@ -70,6 +70,8 @@ interface ServicioReservaVista {
    * tarjeta nunca cae en el marcador a rayas.
    */
   imagenUrl: string
+  /** Encuadre guardado con la foto; `null` = centrado. */
+  imagenEncuadre: Encuadre | null
   /**
    * CLP; > 0 agrega el paso «Abono» tras «Confirmar», que se paga con Webpay
    * sin alternativa. Con 0 la clienta elige entre pagar todo con Webpay o en el
@@ -87,6 +89,7 @@ function toVista(servicio: Servicio): ServicioReservaVista {
     precioBase: servicio.precioBase,
     variantes: servicio.variantes,
     imagenUrl: fotoDeServicio(servicio),
+    imagenEncuadre: servicio.imagenEncuadre,
     abono: servicio.abono,
   }
 }
@@ -247,6 +250,7 @@ export default function BookingFlow() {
       bio: '',
       serviceIds: [],
       imageUrl: elegido.avatarUrl ?? undefined,
+      imageEncuadre: elegido.avatarEncuadre,
       availability: disponibilidad.horario,
     }
   }, [profesionalesState.profesionales, bookingDraft.professionalId, disponibilidad.horario])
@@ -272,6 +276,7 @@ export default function BookingFlow() {
       bio: '',
       serviceIds: serviciosDelPreseleccionado.servicios.map((s) => s.id),
       imageUrl: ficha.avatarUrl ?? undefined,
+      imageEncuadre: ficha.avatarEncuadre,
       availability: disponibilidad.horario,
     }
   }, [
@@ -890,6 +895,7 @@ function ServiceStep({
                     asi no quedan esquinas dobles. */}
                 <AppImage
                   src={fotoDeServicio(s)}
+                  encuadre={s.imagenEncuadre}
                   label={s.nombre.split(' ')[0].toUpperCase()}
                   alt={s.nombre}
                   className="aspect-[4/3] w-full"
@@ -987,6 +993,7 @@ function ProfessionalStep({
                 {p.avatarUrl ? (
                   <AppImage
                     src={p.avatarUrl}
+                    encuadre={p.avatarEncuadre}
                     alt={p.nombre}
                     className="h-12 w-12 shrink-0 rounded-full"
                   />
@@ -1240,6 +1247,7 @@ function ConfirmStep({
           <div className="flex items-center gap-4 p-6">
             <AppImage
               src={service.imagenUrl}
+              encuadre={service.imagenEncuadre}
               label={service.nombre.split(' ')[0].toUpperCase()}
               alt={service.nombre}
               className="h-16 w-16 shrink-0 rounded-xl"

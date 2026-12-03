@@ -69,7 +69,7 @@ export class ErrorBoundary extends Component<Props, Estado> {
           >
             Volver a intentar
           </button>
-          <Link to="/" className={`${boton.secundario} ${tamanoBoton.medio} inline-block`}>
+          <Link to="/" className={`${boton.secundario} ${tamanoBoton.medio}`}>
             Ir al inicio
           </Link>
         </div>

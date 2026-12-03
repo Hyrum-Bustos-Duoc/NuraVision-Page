@@ -2,8 +2,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAppState } from '@/shared/state/AppState'
 import { categoryLabel } from '@/modules/servicios/domain/serviceCategories'
 import { useProfesionalesPorServicio } from '@/modules/profesionales/ui/useProfesionalesPorServicio'
-import { AppImage, Avatar, Button, Kicker, Placeholder } from '@/shared/ui/ui'
-import type { ServiceCategoryId } from '@/shared/types'
+import { AppImage, Avatar, Button, Kicker } from '@/shared/ui/ui'
+import type { Encuadre, ServiceCategoryId } from '@/shared/types'
 import type { Servicio } from '../domain/servicio.types'
 import { useServicioDetalle } from './useServicioDetalle'
 import { fotoDeServicio } from './servicio.imagenes'
@@ -30,6 +30,8 @@ interface ServicioDetalleVista {
    * tarjeta nunca cae en el marcador a rayas.
    */
   imagenUrl: string
+  /** Encuadre guardado con la foto; `null` = centrado. */
+  imagenEncuadre: Encuadre | null
   /** Un servicio dado de baja se sigue pudiendo ver, pero no reservar. */
   activo: boolean
 }
@@ -46,6 +48,7 @@ function toVista(servicio: Servicio): ServicioDetalleVista {
     precioBase: servicio.precioBase,
     variantes: servicio.variantes,
     imagenUrl: fotoDeServicio(servicio),
+    imagenEncuadre: servicio.imagenEncuadre,
     activo: servicio.activo,
   }
 }
@@ -101,15 +104,11 @@ export default function ServiceDetail() {
         <div>
           <AppImage
             src={service.imagenUrl}
+            encuadre={service.imagenEncuadre}
             label={service.nombre.split(' ')[0].toUpperCase()}
             alt={service.nombre}
             className="aspect-[4/3] w-full rounded-2xl"
           />
-          <div className="mt-3 grid grid-cols-4 gap-3">
-            {[0, 1, 2, 3].map((i) => (
-              <Placeholder key={i} className="aspect-square w-full rounded-xl" />
-            ))}
-          </div>
 
           <Kicker className="mt-8">{categoryLabel(service.categoria)}</Kicker>
           <h1 className="mt-1 font-serif-display text-4xl text-ink">{service.nombre}</h1>
@@ -157,6 +156,7 @@ export default function ServiceDetail() {
                     {p.avatarUrl ? (
                       <AppImage
                         src={p.avatarUrl}
+                        encuadre={p.avatarEncuadre}
                         alt={p.nombre}
                         className="h-9 w-9 shrink-0 rounded-full"
                       />
