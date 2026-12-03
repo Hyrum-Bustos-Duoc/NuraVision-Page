@@ -274,6 +274,54 @@ con `VITE_` termina dentro del bundle). Es solo para backend.
 `.env.local` está cubierto por `*.local` en `frontend/.gitignore`. El archivo
 versionado es `.env.example`, y va con los valores vacíos.
 
+## Datasets de visión (0025)
+
+Las fotos de manos etiquetadas (`etiquetas.rar` y sucesores) son **datos
+biométricos**. No van en el repo (`*.rar` está en `.gitignore`) y viven en el
+bucket **privado** `datasets`: sin URL pública, nunca.
+
+**Acceso solo con la `service_role`** (el script de abajo). El bucket no tiene
+políticas: ni anon ni ninguna sesión —tampoco el personal— lo lee ni escribe.
+Una política para `es_staff` permitiría firmar URLs de hasta 10 años, y el
+panel no lo usa. Si algún día el panel necesita leerlo, que sea con una Edge
+Function que compruebe `es_staff` y devuelva una URL firmada corta (minutos),
+no abriendo políticas.
+
+1. **Antes y después de aplicar**, comprueba que ninguna política de Storage
+   ignora `bucket_id`. Se suman por OR: una así abriría el dataset a cualquier
+   cuenta. **Debe dar 0 filas**; si da alguna, corrígela o bórrala primero.
+
+   ```sql
+   select policyname, cmd, roles, qual, with_check
+     from pg_policies
+    where schemaname = 'storage' and tablename = 'objects'
+      and coalesce(qual, '') not like '%bucket_id%'
+      and coalesce(with_check, '') not like '%bucket_id%';
+   ```
+
+2. SQL Editor: pega `migrations/0025_bucket_datasets_privado.sql` y **Run**.
+   Comprueba `public = false` y que no quede ninguna política del bucket
+   (0 filas):
+
+   ```sql
+   select id, public, file_size_limit from storage.buckets where id = 'datasets';
+   select policyname from pg_policies
+    where schemaname = 'storage' and tablename = 'objects'
+      and (qual like '%datasets%' or with_check like '%datasets%');
+   ```
+
+3. Sube o descarga desde la raíz del repo. La clave es la `service_role`
+   (Settings → API): solo en tu terminal, nunca en un archivo versionado.
+
+   ```bash
+   export SUPABASE_URL="https://<proyecto>.supabase.co"
+   read -rs SUPABASE_SERVICE_ROLE_KEY && export SUPABASE_SERVICE_ROLE_KEY
+   scripts/subir-dataset.sh                       # etiquetas.rar -> datasets/etiquetas/etiquetas.rar
+   scripts/subir-dataset.sh --upsert              # reemplaza si ya existe
+   scripts/subir-dataset.sh otro.rar v2/otro.rar  # archivo y destino propios
+   scripts/subir-dataset.sh --descargar           # baja etiquetas/etiquetas.rar a ./etiquetas.rar
+   ```
+
 ## El esquema
 
 ```
