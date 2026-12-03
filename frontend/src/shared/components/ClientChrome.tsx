@@ -14,6 +14,7 @@ import { boton } from '@/shared/ui/nv-estilos'
 import { useContenido } from '@/modules/contenido/ui/useContenido'
 import { CONTENIDO_POR_DEFECTO, esCorreoSimple } from '@/modules/contenido/application'
 import { DialogoCerrarSesion } from '@/shared/ui/DialogoCerrarSesion'
+import { REDES_ESTUDIO } from '@/shared/content/sitio'
 
 
 /**
@@ -235,7 +236,7 @@ export function ClientHeader() {
               >
                 Iniciar sesión
               </NavLink>
-              <Link to="/reservar" className={`${boton.primario} hidden px-5 py-2.5 text-[13.5px] sm:inline-block`}>
+              <Link to="/reservar" className={`${boton.primario} px-5 py-2.5 text-[13.5px] max-sm:hidden`}>
                 Reservar
               </Link>
             </>
@@ -325,6 +326,10 @@ function ColumnaFooter({ titulo, children }: { titulo: string; children: ReactNo
 
 const claseLinkFooter = 'text-nv-tint3 transition-colors hover:text-nv-accent-mid'
 
+/** 44px de alto para el dedo; el contorno claro se ve sobre el fondo oscuro. */
+const claseRedFooter =
+  'inline-flex min-h-11 items-center rounded-full border border-nv-ink4 px-4 text-nv-tint3 transition-colors hover:border-nv-soft2 hover:text-nv-accent-mid focus-visible:outline-nv-accent-mid'
+
 /** Footer global oscuro (spec §6.2). */
 export function ClientFooter() {
   const { enviar } = useNuria()
@@ -335,7 +340,11 @@ export function ClientFooter() {
 
   return (
     <footer className="overflow-hidden bg-nv-ink text-nv-tint3">
-      <div className="mx-auto max-w-[1240px] px-4 pb-9 pt-14 sm:px-6 sm:pt-20 lg:px-10">
+      {/* pb-24 (96px): el boton flotante de Nuria ocupa hasta 72px desde el
+          borde inferior y la fila de redes va abajo a la derecha. Con la pagina
+          al final no queda scroll para destaparla, asi que el pie deja ese
+          hueco libre para que el clic llegue a Instagram. */}
+      <div className="mx-auto max-w-[1240px] px-4 pb-24 pt-14 sm:px-6 sm:pt-20 lg:px-10">
         <div className="grid gap-12 border-b border-nv-ink3 pb-12 sm:grid-cols-3 sm:pb-[60px] lg:grid-cols-[1.4fr_1fr_1fr_1fr] lg:gap-10">
           <div className="sm:col-span-3 lg:col-span-1">
             {/* El dorado del logo se oscurece hacia el cafe; sobre el fondo
@@ -449,7 +458,34 @@ export function ClientFooter() {
 
         <div className="flex flex-wrap justify-between gap-x-6 gap-y-2 pt-6 text-xs text-nv-soft2">
           <span>© 2026 Estudio Nura · Limache</span>
-          <span>Instagram · TikTok · WhatsApp</span>
+          <ul aria-label="Redes del estudio" className="flex items-center gap-2">
+            <li>
+              <a
+                href={REDES_ESTUDIO.instagram}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Instagram de Estudio Nura (se abre en otra pestaña)"
+                className={claseRedFooter}
+              >
+                Instagram
+              </a>
+            </li>
+            {/* Si la constante se vacia no hay enlace: uno roto o a un numero
+                supuesto es peor que no ofrecerlo (ver REDES_ESTUDIO). */}
+            {REDES_ESTUDIO.whatsapp && (
+              <li>
+                <a
+                  href={`https://wa.me/${REDES_ESTUDIO.whatsapp.replace(/\D/g, '')}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="WhatsApp de Estudio Nura (se abre en otra pestaña)"
+                  className={claseRedFooter}
+                >
+                  WhatsApp
+                </a>
+              </li>
+            )}
+          </ul>
         </div>
       </div>
     </footer>
