@@ -24,6 +24,12 @@ import { boton, contenedor, linkSubrayado } from '@/shared/ui/nv-estilos'
 
 
 /** Los cuatro de la seccion "Tienda Nura" (spec §6), por slug de 0013. */
+/**
+ * Las fotos del carrusel de la tienda (16:9) dejan el producto hacia el 67 % del
+ * ancho. Zoom 1.35 con origen a la derecha lo lleva cerca del centro.
+ */
+const ENCUADRE_FOTOS_TIENDA: Encuadre = { x: 100, y: 50, zoom: 1.35 }
+
 const DESTACADOS_TIENDA = [
   'aceite-de-cuticula-nura',
   'champu-reconstructor',
@@ -115,6 +121,7 @@ export default function Landing() {
             to="/tienda"
             fotos={c.carruseles.tienda}
             completas
+            encuadre={ENCUADRE_FOTOS_TIENDA}
             eyebrow={c.portada.tarjetaTienda.eyebrow}
             titulo={c.portada.tarjetaTienda.titulo}
             link={c.portada.tarjetaTienda.enlace}
@@ -332,6 +339,7 @@ function TileHero({
   titulo,
   link,
   completas = false,
+  encuadre,
 }: {
   to: string
   fotos: string[]
@@ -340,11 +348,14 @@ function TileHero({
   link: string
   /** Fotos enteras sin recortar (las de producto pueden venir en cualquier proporcion). */
   completas?: boolean
+  /** Encuadre de todas las fotos (ver `Carrusel`). */
+  encuadre?: Encuadre
 }) {
   return (
     <Carrusel
       fotos={fotos}
       completas={completas}
+      encuadre={encuadre}
       alt={titulo}
       etiqueta={`Fotos: ${eyebrow}`}
       className="aspect-[16/9] rounded-md transition-transform duration-300 hover:-translate-y-1"
