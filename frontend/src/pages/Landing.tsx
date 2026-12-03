@@ -13,9 +13,13 @@ import { useCatalogo } from '@/modules/tienda/ui/useCatalogo'
 import { ProductGrid, ProductGridSkeleton } from '@/modules/tienda/ui/ProductGrid'
 import { BandaNuria, TarjetaNuriaHero } from '@/modules/nuria/ui/NuriaPortada'
 import { AppImage } from '@/shared/ui/ui'
+import { initialsFromName } from '@/shared/lib/format'
+import { estiloEncuadre } from '@/shared/lib/encuadre'
+import type { Encuadre } from '@/shared/types'
 import { Carrusel } from '@/shared/ui/Carrusel'
 import { Eyebrow } from '@/shared/ui/Eyebrow'
 import { Reveal } from '@/shared/ui/Reveal'
+import { RamaOlivo } from '@/shared/ui/RamaOlivo'
 import { boton, contenedor, linkSubrayado } from '@/shared/ui/nv-estilos'
 
 
@@ -52,8 +56,12 @@ export default function Landing() {
     <div>
       {/* ---------------------------------------------------------------- Hero */}
       <section
-        className={`${contenedor} grid gap-12 pb-16 pt-10 sm:pt-16 lg:grid-cols-[1.02fr_0.98fr] lg:items-center lg:gap-14 lg:pb-[88px]`}
+        className={`${contenedor} relative isolate overflow-x-clip grid gap-12 pb-16 pt-10 sm:pt-16 lg:grid-cols-[1.02fr_0.98fr] lg:items-center lg:gap-14 lg:pb-[88px]`}
       >
+        {/* Ramas decorativas: el primer pantallazo quedaba vacio en los costados. */}
+        <RamaOlivo variante={1} className="left-0 top-2 w-24 rotate-[-10deg] sm:w-32 lg:-left-10 lg:w-40" />
+        <RamaOlivo variante={3} className="right-0 top-24 w-20 rotate-[8deg] sm:w-28 lg:right-0 lg:top-4 lg:w-36" />
+        <RamaOlivo variante={2} className="bottom-4 left-1/3 hidden w-44 rotate-[6deg] lg:block" />
         <div className="animate-fade-up">
           <span className="inline-flex items-center gap-2 rounded-full border border-nv-accent-line px-3.5 py-1.5 text-[10.5px] uppercase tracking-[0.13em] text-nv-accent sm:text-[11px]">
             <span className="h-[5px] w-[5px] rounded-full bg-nv-accent" />
@@ -99,7 +107,6 @@ export default function Landing() {
           <TileHero
             to="/servicios"
             fotos={c.carruseles.estudio}
-            etiquetaImagen="Fotografía · Estudio"
             eyebrow={c.portada.tarjetaEstudio.eyebrow}
             titulo={c.portada.tarjetaEstudio.titulo}
             link={c.portada.tarjetaEstudio.enlace}
@@ -108,7 +115,6 @@ export default function Landing() {
             to="/tienda"
             fotos={c.carruseles.tienda}
             completas
-            etiquetaImagen="Fotografía · Productos"
             eyebrow={c.portada.tarjetaTienda.eyebrow}
             titulo={c.portada.tarjetaTienda.titulo}
             link={c.portada.tarjetaTienda.enlace}
@@ -123,7 +129,8 @@ export default function Landing() {
 
       {/* ----------------------------------------------- Servicios destacados */}
       <Reveal>
-        <section className="bg-nv-paper2 py-16 lg:py-[84px]">
+        <section className="relative isolate overflow-hidden bg-nv-paper2 py-16 lg:py-[84px]">
+          <RamaOlivo variante={3} className="-right-6 -top-6 w-36 rotate-[-8deg] sm:w-48" />
           <div className={contenedor}>
             <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
               <div>
@@ -160,6 +167,7 @@ export default function Landing() {
                 >
                   <AppImage
                     src={fotoDeServicio(s)}
+                    encuadre={s.imagenEncuadre}
                     label={s.nombre.split(' ')[0].toUpperCase()}
                     alt={s.nombre}
                     className="aspect-square w-full"
@@ -210,7 +218,7 @@ export default function Landing() {
       )}
 
       {/* ------------------------------------------------------- NuraVision IA */}
-      <BandaAnalisis imagen={c.imagenes.bandaIA ?? undefined} textos={c.bandaIA} />
+      <BandaAnalisis imagen={c.imagenes.bandaIA ?? undefined} encuadre={c.encuadres.bandaIA} textos={c.bandaIA} />
 
       {/* -------------------------------------------------------- Como funciona */}
       <section className="border-t border-nv-ink3 bg-nv-ink py-16">
@@ -271,7 +279,7 @@ export default function Landing() {
             <div className="stagger grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
               {professionals.map((p) => (
                 <Link key={p.id} to={`/profesionales/${p.id}`} className="zoom-media group">
-                  <AppImage src={p.imageUrl} label="Retrato" alt={p.name} className="aspect-[3/4] w-full rounded-md" />
+                  <AppImage src={p.imageUrl} encuadre={p.imageEncuadre} label={initialsFromName(p.name)} alt={p.name} className="aspect-[3/4] w-full rounded-md" />
                   <p className="mt-3 font-serif text-lg text-nv-ink">{p.name}</p>
                   <p className="text-sm text-nv-soft1">{p.role}</p>
                 </Link>
@@ -283,7 +291,8 @@ export default function Landing() {
 
       {/* ------------------------------------------------------------ CTA final */}
       <Reveal>
-        <section className="mx-auto max-w-3xl px-4 pb-20 pt-6 text-center sm:px-6">
+        <section className="relative isolate mx-auto max-w-3xl px-4 pb-20 pt-6 text-center sm:px-6">
+          <RamaOlivo className="-left-24 bottom-6 hidden w-52 -scale-x-100 rotate-[12deg] lg:block" />
           <h2 className="font-serif text-4xl font-light text-nv-ink sm:text-5xl">
             <TextoConEnfasis texto={c.ctaFinal.titulo} claseEnfasis="text-nv-accent" />
           </h2>
@@ -319,7 +328,6 @@ function Stat({ value, label }: { value: string; label: string }) {
 function TileHero({
   to,
   fotos,
-  etiquetaImagen,
   eyebrow,
   titulo,
   link,
@@ -327,7 +335,6 @@ function TileHero({
 }: {
   to: string
   fotos: string[]
-  etiquetaImagen: string
   eyebrow: string
   titulo: string
   link: string
@@ -343,11 +350,9 @@ function TileHero({
       className="aspect-[16/9] rounded-md transition-transform duration-300 hover:-translate-y-1"
     >
       <Link to={to} className="absolute inset-0 block rounded-md">
-        {fotos.length === 0 && (
-          <div className="placeholder-stripes absolute inset-0 flex justify-end p-4">
-            <span className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-nv-soft3">{etiquetaImagen}</span>
-          </div>
-        )}
+        {/* Sin fotos queda un fondo liso: el titulo y el enlace siguen
+            funcionando, sin un rotulo de "foto pendiente". */}
+        {fotos.length === 0 && <div className="absolute inset-0 rounded-md bg-nv-tint5" />}
         {/* Texto directo sobre la foto, sin caja (2026-10-07). El velo solo
             oscurece la esquina del texto: las fotos de productos dejan el
             producto a la derecha y debe verse limpio. */}
@@ -371,7 +376,15 @@ function numeroPaso(i: number): string {
   return String(i + 1).padStart(2, '0')
 }
 
-function BandaAnalisis({ imagen, textos }: { imagen?: string; textos: ContenidoSitio['bandaIA'] }) {
+function BandaAnalisis({
+  imagen,
+  encuadre,
+  textos,
+}: {
+  imagen?: string
+  encuadre: Encuadre | null
+  textos: ContenidoSitio['bandaIA']
+}) {
   const pasoActivo = usePasoCiclico(textos.pasos.length, 2400)
 
   return (
@@ -410,18 +423,17 @@ function BandaAnalisis({ imagen, textos }: { imagen?: string; textos: ContenidoS
           </div>
         </div>
 
-        <div className="placeholder-stripes-dark relative aspect-[4/5] w-full overflow-hidden rounded-md">
-          {imagen ? (
+        {/* Sin foto el panel queda liso: el escaneo y los hallazgos ya
+            cuentan lo que hace el analisis sin un rotulo de "foto pendiente". */}
+        <div className="relative aspect-[4/5] w-full overflow-hidden rounded-md bg-nv-ink2">
+          {imagen && (
             <img
               src={imagen}
               alt="Mano con manicura natural, como la que analiza NuraVision IA"
               loading="lazy"
+              style={estiloEncuadre(encuadre)}
               className="absolute inset-0 h-full w-full object-cover"
             />
-          ) : (
-            <span className="absolute inset-0 flex items-center justify-center font-mono text-[9.5px] uppercase tracking-[0.1em] text-nv-soft2">
-              foto · manos
-            </span>
           )}
           <span
             aria-hidden="true"
