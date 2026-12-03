@@ -187,7 +187,9 @@ export type SlotStatus = 'disponible' | 'reservado' | 'bloqueado' | 'fuera_horar
 export interface DayStatus {
   dateISO: string
   day: number
-  status: 'con_cupos' | 'sin_cupos' | 'cerrado'
+  status: 'con_cupos' | 'sin_cupos' | 'cerrado' | 'pasado'
+  /** Es el dia de hoy en el estudio. */
+  esHoy?: boolean
 }
 
 /** Datos editables del prototipo, persistidos en el navegador. */

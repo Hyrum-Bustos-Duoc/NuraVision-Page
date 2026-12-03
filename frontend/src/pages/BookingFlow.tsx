@@ -11,7 +11,7 @@ import { useProfesionalesPorServicio } from '@/modules/profesionales/ui/useProfe
 import { useProfesionalesPorIds } from '@/modules/profesionales/ui/useProfesionalesPorIds'
 import { useServiciosDeProfesional } from '@/modules/servicios/ui/useServiciosDeProfesional'
 import { useDisponibilidad } from '@/modules/profesionales/ui/useDisponibilidad'
-import { getMonthDays, getSlotsForDate, minutesToTime, timeToMinutes } from '@/shared/lib/availability'
+import { getMonthDays, mesActualEnElEstudio, esMesActual, getSlotsForDate, minutesToTime, timeToMinutes } from '@/shared/lib/availability'
 import { useCrearReserva } from '@/modules/reservas/ui/useCrearReserva'
 import { PasoAbono } from '@/modules/reservas/ui/PasoAbono'
 import { usePagoWebpay } from '@/modules/pagos/ui/usePagoWebpay'
@@ -145,7 +145,7 @@ export default function BookingFlow() {
       : null
   const reserva = useCrearReserva()
   const webpay = usePagoWebpay()
-  const [calendarView, setCalendarView] = useState({ year: 2026, month: 8 })
+  const [calendarView, setCalendarView] = useState(() => mesActualEnElEstudio())
   // Los nombres se guardan junto a la reserva porque la pantalla final ya no
   // puede resolverlos: la reserva referencia ids de la base y los datos de
   // ejemplo no los conocen.
@@ -1061,6 +1061,7 @@ function DateStep({
           monthLabel={monthLabel(calendarView.year, calendarView.month)}
           days={days}
           onSelectDate={onSelect}
+          prevDisabled={esMesActual(calendarView)}
           onPrevMonth={() =>
             onChangeView(
               calendarView.month === 0
