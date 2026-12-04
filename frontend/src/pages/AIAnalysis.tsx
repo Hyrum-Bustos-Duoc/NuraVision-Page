@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, Trash2, Upload } from 'lucide-react'
+import { AlertTriangle, Camera, Trash2, Upload } from 'lucide-react'
 import { useAppState } from '@/shared/state/AppState'
 import { AppImage, Button, FilterPills, Kicker } from '@/shared/ui/ui'
 import { useScrollToTopOnChange } from '@/shared/components/ScrollToTop'
@@ -44,7 +44,6 @@ export default function AIAnalysis() {
               id: o.tips[i]?.id ?? `${o.id}-${i}`,
               title: t.titulo,
               description: t.detalle,
-              imageUrl: o.tips[i]?.imageUrl,
             })),
         }
       }),
@@ -60,6 +59,7 @@ export default function AIAnalysis() {
   const [errorAnalisis, setErrorAnalisis] = useState<string | null>(null)
   const [arrastrando, setArrastrando] = useState(false)
   const inputFoto = useRef<HTMLInputElement>(null)
+  const inputCamara = useRef<HTMLInputElement>(null)
   const peticion = useRef<AbortController | null>(null)
   const urlActual = useRef<string | null>(null)
 
@@ -102,12 +102,14 @@ export default function AIAnalysis() {
     elegirFoto(undefined)
     // Sin esto, volver a elegir el mismo archivo no dispara onChange.
     if (inputFoto.current) inputFoto.current.value = ''
+    if (inputCamara.current) inputCamara.current.value = ''
   }
 
   function soltarFoto(archivo: File | undefined) {
     if (!archivo) return
     // Venga del arrastre o del selector, el input no debe conservar un archivo que ya no es la foto elegida.
     if (inputFoto.current) inputFoto.current.value = ''
+    if (inputCamara.current) inputCamara.current.value = ''
     if (!esFotoValida(archivo)) {
       elegirFoto(undefined)
       setErrorAnalisis('Ese archivo no es una foto válida. Usa una imagen JPG, PNG o WebP.')
@@ -206,20 +208,48 @@ export default function AIAnalysis() {
             />
           </div>
 
-          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {focus.tips.map((tip) => (
-              <div
-                key={tip.id}
-                className="overflow-hidden rounded-2xl border border-line-soft bg-paper"
-              >
-                <AppImage src={tip.imageUrl} alt={tip.title} className="aspect-square w-full" />
-                <div className="p-4">
+          {focus.fotoReferencia ? (
+            // Una foto de ejemplo y las condiciones numeradas al lado (debajo en
+            // movil): se leen como texto, no encima de la imagen, para que
+            // sigan legibles a 360 px y las lea un lector de pantalla.
+            <div className="mt-8 grid items-center gap-6 rounded-2xl border border-line-soft bg-paper p-5 sm:grid-cols-[minmax(0,14rem)_1fr] sm:gap-8">
+              <img
+                src={focus.fotoReferencia.src}
+                alt={focus.fotoReferencia.alt}
+                width={616}
+                height={900}
+                className="mx-auto aspect-[616/900] w-40 rounded-xl object-cover sm:w-full"
+              />
+              <div>
+                <p className="text-sm text-muted">Así debe verse tu foto:</p>
+                <ol className="mt-4 space-y-4">
+                  {focus.tips.map((tip, i) => (
+                    <li key={tip.id} className="flex gap-3">
+                      <span
+                        aria-hidden="true"
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-olive-600 text-sm font-medium text-white"
+                      >
+                        {i + 1}
+                      </span>
+                      <div>
+                        <p className="font-medium text-ink">{tip.title}</p>
+                        <p className="mt-0.5 text-sm text-muted">{tip.description}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            </div>
+          ) : (
+            <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {focus.tips.map((tip) => (
+                <div key={tip.id} className="rounded-2xl border border-line-soft bg-paper p-4">
                   <p className="font-medium text-ink">{tip.title}</p>
                   <p className="mt-1 text-sm text-muted">{tip.description}</p>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
 
           <div className="mt-8 rounded-xl bg-line-soft/60 px-5 py-4 text-sm text-muted">
             Tu imagen es privada y solo tú puedes verla. La forma de tus uñas es una{' '}
@@ -302,6 +332,31 @@ export default function AIAnalysis() {
             />
           </label>
 
+          {/* Fuera del <label>: dentro abriria el selector de archivos. `capture` abre la camara
+              trasera en moviles; el selector con tipos MIME explicitos no la ofrece en Android. */}
+          <button
+            type="button"
+            onClick={() => inputCamara.current?.click()}
+            className="mt-3 inline-flex items-center gap-2 rounded-full border border-line bg-paper px-5 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-ivory sm:hidden"
+          >
+            <Camera className="h-4 w-4" />
+            Tomar foto con la cámara
+          </button>
+          <input
+            ref={inputCamara}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="hidden"
+            data-testid="input-camara"
+            onChange={(e) => {
+              const archivo = e.target.files?.[0]
+              if (!archivo) return
+              if (esFotoValida(archivo)) elegirFoto(archivo)
+              else soltarFoto(archivo)
+            }}
+          />
+
           {foto && (
             <div className="mt-4 flex flex-wrap items-end gap-4">
               <img
@@ -354,14 +409,10 @@ export default function AIAnalysis() {
 
           {resultado && foto && <ResultadoUnas resultado={resultado} fotoUrl={foto.url} />}
 
-          <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_1.2fr]">
-            <AppImage
-              src={focus.imageUrl}
-              variant="lavender"
-              label={focus.label}
-              alt={focus.label}
-              className="aspect-square w-full rounded-2xl"
-            />
+          <div className={`mt-8 grid gap-8 ${focus.imageUrl ? 'lg:grid-cols-[1fr_1.2fr]' : ''}`}>
+            {focus.imageUrl && (
+              <AppImage src={focus.imageUrl} alt={focus.label} className="aspect-square w-full rounded-2xl" />
+            )}
             <div>
               <Kicker>Servicios recomendados</Kicker>
               <div className="mt-3 space-y-3">

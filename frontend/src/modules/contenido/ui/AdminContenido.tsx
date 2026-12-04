@@ -249,7 +249,14 @@ function Editor({
                   original={CONTENIDO_POR_DEFECTO.imagenes[f.clave]}
                   deshabilitado={!editable}
                   onSubir={(archivo) => subirImagen(f.clave, archivo)}
-                  onChange={(url) => editar((b) => void (b.imagenes[f.clave] = url))}
+                  onChange={(url) =>
+                    editar((b) => {
+                      b.imagenes[f.clave] = url
+                      b.encuadres[f.clave] = null
+                    })
+                  }
+                  encuadre={c.encuadres[f.clave]}
+                  onEncuadre={(e) => editar((b) => void (b.encuadres[f.clave] = e))}
                 />
               ))}
             </div>

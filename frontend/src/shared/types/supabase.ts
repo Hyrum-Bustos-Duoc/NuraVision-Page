@@ -57,6 +57,12 @@ export interface Database {
           descripcion: string | null
           /** text, nullable (0010). Foto propia; si falta, se deduce del nombre. */
           imagen_url: string | null
+          /**
+           * jsonb nullable, sin default (0024). `{x: 0..100, y: 0..100, zoom: 1..3}`
+           * exactos (check `es_encuadre_valido`) o null = centrado. Se lee con
+           * `aEncuadre` y se tipa `Json` como lo haria el generador.
+           */
+          imagen_encuadre: Json | null
           /** text, nullable (0010). Texto de la pagina de detalle. */
           descripcion_larga: string | null
           /** jsonb, siempre lista (0010 lo exige con un check). */
@@ -88,6 +94,7 @@ export interface Database {
           categoria?: string | null
           descripcion?: string | null
           imagen_url?: string | null
+          imagen_encuadre?: Json | null
           descripcion_larga?: string | null
           incluye?: Json
           variantes?: Json | null
@@ -102,6 +109,7 @@ export interface Database {
           categoria?: string | null
           descripcion?: string | null
           imagen_url?: string | null
+          imagen_encuadre?: Json | null
           descripcion_larga?: string | null
           incluye?: Json
           variantes?: Json | null
@@ -180,6 +188,8 @@ export interface Database {
           especialidad: string
           /** text, nullable */
           avatar_url: string | null
+          /** jsonb nullable (0024). Encuadre de avatar_url; misma forma que servicios.imagen_encuadre. */
+          avatar_encuadre: Json | null
           /** boolean */
           activo: boolean
           /** integer, 0..70 (0010). 0 = sin declarar. */
@@ -194,6 +204,7 @@ export interface Database {
           nombre: string
           especialidad: string
           avatar_url?: string | null
+          avatar_encuadre?: Json | null
           activo?: boolean
           experiencia_anios?: number
           biografia?: string | null
@@ -204,6 +215,7 @@ export interface Database {
           nombre?: string
           especialidad?: string
           avatar_url?: string | null
+          avatar_encuadre?: Json | null
           activo?: boolean
           experiencia_anios?: number
           biografia?: string | null
@@ -373,6 +385,8 @@ export interface Database {
           precio: number
           precio_anterior: number | null
           imagen_url: string | null
+          /** jsonb nullable (0024). Encuadre de imagen_url; misma forma que servicios.imagen_encuadre. */
+          imagen_encuadre: Json | null
           /** 'mas_vendido' | 'nuevo' | 'kit' | null (check). */
           insignia: string | null
           /** bigint, FK -> servicios.id */
@@ -395,6 +409,7 @@ export interface Database {
           precio: number
           precio_anterior?: number | null
           imagen_url?: string | null
+          imagen_encuadre?: Json | null
           insignia?: string | null
           servicio_id?: number | null
           descripcion?: string

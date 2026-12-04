@@ -20,6 +20,22 @@ function fotoUnsplash(id: string, ancho: number): string {
   return `${UNSPLASH}/${id}?auto=format&fit=crop&w=${ancho}&q=80`
 }
 
+/**
+ * Redes del estudio para el pie de pagina. Una sola fuente: cambiar el numero
+ * o la cuenta es tocar esta constante, no buscar enlaces por el codigo.
+ */
+export const REDES_ESTUDIO: { instagram: string; whatsapp: string } = {
+  instagram: 'https://www.instagram.com/estudionura.1/',
+  /**
+   * Numero de WhatsApp en formato internacional sin "+" ni espacios
+   * (ej. 569XXXXXXXX), que es lo que pide wa.me.
+   *
+   * Numero oficial confirmado por el estudio el 2026-12-03: +56 9 7743 2183.
+   * Si se vacia, el footer deja de mostrar el enlace en vez de pintar uno roto.
+   */
+  whatsapp: '56977432183',
+}
+
 export const CONTENIDO_SITIO: SiteContent = {
   // Mano con manicura nude: la foto de ejemplo de la banda de NuraVision IA.
   aiTeaserImage: fotoUnsplash('photo-1610992015762-45dca7fa3a85', 1000),
@@ -35,6 +51,12 @@ export const CONTENIDO_SITIO: SiteContent = {
       analysisLabel: 'manos y uñas',
       recommendedServiceIds: ['manicure-ritual-nura', 'unas-esculpidas', 'pedicure-spa'],
       productosRecomendados: ['aceite-de-cuticula-nura', 'crema-de-manos-reparadora', 'kit-ritual-manos'],
+      // Foto entregada por el estudio el 2026-12-03: una sola referencia con
+      // las cuatro condiciones numeradas al lado, en vez de una foto por consejo.
+      fotoReferencia: {
+        src: '/tutorial-foto-mano.webp',
+        alt: 'Ejemplo de foto bien tomada: dorso de una mano abierta, centrada y completa, sobre fondo blanco, con uñas sin esmalte.',
+      },
       tips: [
         {
           id: 'manos-luz',
@@ -49,11 +71,11 @@ export const CONTENIDO_SITIO: SiteContent = {
         {
           id: 'manos-encuadre',
           title: 'Encuadre completo',
-          description: 'Que se vean las cuatro uñas y el borde libre.',
+          description: 'La mano centrada y completa, con todas las uñas a la vista.',
         },
         {
           id: 'manos-esmalte',
-          title: 'Sin esmalte',
+          title: 'Uñas sin esmalte',
           description: 'Si es posible, retíralo antes de fotografiar.',
         },
       ],

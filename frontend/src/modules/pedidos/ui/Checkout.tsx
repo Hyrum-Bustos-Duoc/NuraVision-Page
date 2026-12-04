@@ -119,7 +119,7 @@ export default function Checkout() {
       <div className="mx-auto max-w-[560px] px-4 py-24 text-center">
         <h1 className="font-serif text-4xl font-light text-nv-ink">Tu carrito está vacío</h1>
         <p className="mt-3 text-sm text-nv-muted1">Agrega productos para continuar con la compra.</p>
-        <Link to="/tienda" className={`${boton.primario} mt-8 inline-block px-6 py-3 text-[13.5px]`}>
+        <Link to="/tienda" className={`${boton.primario} mt-8 px-6 py-3 text-[13.5px]`}>
           Ir a la tienda
         </Link>
       </div>
@@ -539,7 +539,7 @@ function ResumenPedido({
       <ul className="mt-4 space-y-3 border-b border-nv-line1 pb-4">
         {items.map(({ producto, cantidad, total: totalLinea }) => (
           <li key={producto.slug} className="flex items-center gap-3.5">
-            <ProductoImagen producto={producto} conEtiqueta={false} className="h-[52px] w-[52px] shrink-0 rounded-md" />
+            <ProductoImagen producto={producto} className="h-[52px] w-[52px] shrink-0 rounded-md" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-[13.5px] text-nv-ink">{producto.nombre}</p>
               <p className="text-xs text-nv-soft1">Cantidad {cantidad}</p>

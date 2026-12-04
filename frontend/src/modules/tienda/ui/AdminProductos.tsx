@@ -4,6 +4,7 @@ import { Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useAuth } from '@/modules/auth/ui/useAuth'
 import type { Servicio } from '@/modules/servicios/application'
 import { ImageUploader } from '@/shared/components/ImageUploader'
+import { encuadreSiCambio } from '@/shared/lib/encuadre'
 import { formatPrice } from '@/shared/lib/format'
 import { useToast } from '@/shared/state/Toast'
 import { ConfirmDialog, Modal } from '@/shared/ui/Modal'
@@ -62,6 +63,7 @@ function aBorrador(p: ProductoAdmin): DatosProducto {
     precio: p.precio,
     precioAnterior: p.precioAnterior,
     imagenUrl: p.imagenUrl,
+    imagenEncuadre: p.imagenEncuadre,
     insignia: p.insignia,
     servicioId: p.servicioId,
     descripcion: p.descripcion,
@@ -112,7 +114,8 @@ export default function AdminProductos() {
   }
 
   async function alternarActivo(p: ProductoAdmin) {
-    const motivo = await gestion.actualizar(p.id, { ...aBorrador(p), activo: !p.activo })
+    // Sin tocar la columna del encuadre: ver `encuadreSiCambio`.
+    const motivo = await gestion.actualizar(p.id, { ...aBorrador(p), activo: !p.activo, imagenEncuadre: undefined })
     if (motivo !== null) {
       toast({ title: 'No se pudo cambiar el estado', description: motivo, tone: 'error' })
       return
@@ -217,7 +220,7 @@ export default function AdminProductos() {
                 <tr key={p.id} className={`transition-colors hover:bg-ivory/70 ${p.activo ? '' : 'opacity-55'}`}>
                   <td className={`${tabla.td} max-w-[280px]`}>
                     <div className="flex items-center gap-3">
-                      <ProductoImagen producto={p} conEtiqueta={false} className="h-11 w-11 shrink-0 rounded-lg" />
+                      <ProductoImagen producto={p} marcador className="h-11 w-11 shrink-0 rounded-lg" />
                       <div className="min-w-0">
                         <p className="font-medium text-ink">{p.nombre}</p>
                         <p className="truncate font-mono text-[11px] text-muted">/tienda/{p.slug}</p>
@@ -387,7 +390,7 @@ function ModalProducto({
                 setMostrarErrores(true)
                 return
               }
-              onSave(borrador)
+              onSave({ ...borrador, imagenEncuadre: encuadreSiCambio(borrador.imagenEncuadre, inicial.imagenEncuadre) })
             }}
           >
             {guardando ? 'Guardando…' : esNuevo ? 'Crear producto' : 'Guardar cambios'}
@@ -408,6 +411,8 @@ function ModalProducto({
           label="Fotografía"
           value={borrador.imagenUrl ?? undefined}
           onChange={(url) => set('imagenUrl', url ?? null)}
+          encuadre={borrador.imagenEncuadre ?? null}
+          onEncuadreChange={(e) => set('imagenEncuadre', e)}
           aspectClass="aspect-square max-w-[220px]"
           hint="Sin foto, la tienda muestra un rayado con el nombre del producto."
         />

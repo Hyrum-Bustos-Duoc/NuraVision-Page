@@ -10,6 +10,7 @@ import type { Servicio } from '@/modules/servicios/application'
 import { serviceCategories } from '@/modules/servicios/domain/serviceCategories'
 import { ConfirmDialog, Modal } from '@/shared/ui/Modal'
 import { ImageUploader } from '@/shared/components/ImageUploader'
+import { encuadreSiCambio } from '@/shared/lib/encuadre'
 import { AvailabilityEditor } from '@/shared/components/AvailabilityEditor'
 import {
   ChipMultiSelect,
@@ -70,6 +71,7 @@ export default function AdminProfessionals() {
           nombre: profesional.nombre,
           especialidad: profesional.especialidad,
           avatarUrl: profesional.avatarUrl,
+          avatarEncuadre: profesional.avatarEncuadre,
           activo: profesional.activo,
           experienciaAnios: profesional.experienciaAnios,
           biografia: profesional.biografia,
@@ -174,7 +176,9 @@ export default function AdminProfessionals() {
               >
                 <AppImage
                   src={p.avatarUrl ?? undefined}
+                  encuadre={p.avatarEncuadre}
                   label="Retrato"
+                  rayado
                   alt={p.nombre}
                   className="aspect-[3/4] w-24 shrink-0 rounded-xl"
                 />
@@ -370,6 +374,7 @@ function ModalProfesional({
                 ...borrador,
                 datos: {
                   ...borrador.datos,
+                  avatarEncuadre: encuadreSiCambio(borrador.datos.avatarEncuadre, inicial.datos.avatarEncuadre),
                   nombre: borrador.datos.nombre.trim(),
                   especialidad: borrador.datos.especialidad.trim(),
                 },
@@ -388,6 +393,8 @@ function ModalProfesional({
             label="Fotografía"
             value={borrador.datos.avatarUrl ?? undefined}
             onChange={(avatarUrl) => setDatos('avatarUrl', avatarUrl ?? null)}
+            encuadre={borrador.datos.avatarEncuadre ?? null}
+            onEncuadreChange={(e) => setDatos('avatarEncuadre', e)}
             aspectClass="aspect-[3/4]"
             placeholderLabel="Retrato"
           />

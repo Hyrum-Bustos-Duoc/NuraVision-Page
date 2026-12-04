@@ -56,7 +56,7 @@ def _motivo_rechazo(ruta: Path, lado_minimo: int) -> str | None:
             # mitad de una epoca en Colab.
             img.load()
             formato, lado = img.format, min(img.size)
-    except (UnidentifiedImageError, OSError):
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
         return "formato_no_soportado"
     if formato not in FORMATOS:
         return "formato_no_soportado"

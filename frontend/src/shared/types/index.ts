@@ -1,5 +1,13 @@
 export type ServiceCategoryId = 'unas' | 'cabello' | 'piel' | 'diagnostico'
 
+/**
+ * Que parte de una foto se ve (0024, design.md §1). `x`, `y`: punto focal en %
+ * del ancho y alto de la foto original, 0..100, (0,0) arriba a la izquierda.
+ * `zoom`: 1..3. `null` donde se use = centrado sin zoom. Lo valida el `check`
+ * `es_encuadre_valido` en SQL y `aEncuadre` (@/shared/lib/encuadre) al leer.
+ */
+export type Encuadre = { x: number; y: number; zoom: number }
+
 export interface ServiceCategory {
   id: ServiceCategoryId
   label: string
@@ -50,6 +58,11 @@ export interface Professional {
   specialistBadge?: string
   serviceIds: string[]
   imageUrl?: string
+  /**
+   * Encuadre de `imageUrl`; ausente o `null` = centrado. Opcional para que los
+   * datos de ejemplo (seed) no tengan que declararlo.
+   */
+  imageEncuadre?: Encuadre | null
   availability: WeeklyAvailability
 }
 
@@ -86,7 +99,6 @@ export interface AiTip {
   id: string
   title: string
   description: string
-  imageUrl?: string
 }
 
 export interface AiFocusOption {
@@ -101,6 +113,11 @@ export interface AiFocusOption {
    */
   productosRecomendados?: string[]
   tips: AiTip[]
+  /**
+   * Foto de referencia del tutorial: un ejemplo de foto bien tomada, con los
+   * consejos numerados al lado. Sin ella, los consejos salen como tarjetas.
+   */
+  fotoReferencia?: { src: string; alt: string }
   /** Imagen de resultado del análisis. */
   imageUrl?: string
 }
@@ -170,7 +187,9 @@ export type SlotStatus = 'disponible' | 'reservado' | 'bloqueado' | 'fuera_horar
 export interface DayStatus {
   dateISO: string
   day: number
-  status: 'con_cupos' | 'sin_cupos' | 'cerrado'
+  status: 'con_cupos' | 'sin_cupos' | 'cerrado' | 'pasado'
+  /** Es el dia de hoy en el estudio. */
+  esHoy?: boolean
 }
 
 /** Datos editables del prototipo, persistidos en el navegador. */

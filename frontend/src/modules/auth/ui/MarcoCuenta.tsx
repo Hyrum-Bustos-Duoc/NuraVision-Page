@@ -27,6 +27,7 @@ export function MarcoCuenta({ children }: { children: ReactNode }) {
       <div className="relative hidden md:sticky md:top-0 md:block md:h-screen">
         <AppImage
           src={contenido.imagenes.login ?? undefined}
+          encuadre={contenido.encuadres.login}
           alt=""
           className="h-full w-full"
           imageClassName="object-[50%_70%]"

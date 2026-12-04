@@ -208,17 +208,19 @@ function Carrusel({ mensaje }: { mensaje: MensajeNuria }) {
         const agregado = agregados.has(slug)
         return (
           <div key={slug} className="w-[142px] shrink-0 overflow-hidden rounded-lg border border-nv-line1 bg-nv-surface">
-            <button
-              type="button"
-              onClick={() => {
-                cerrar()
-                navigate(`/tienda/${slug}`)
-              }}
-              className="block w-full"
-              aria-label={`Ver ${p.nombre}`}
-            >
-              <ProductoImagen producto={p} className="aspect-square w-full" />
-            </button>
+            {p.imagenUrl && (
+              <button
+                type="button"
+                onClick={() => {
+                  cerrar()
+                  navigate(`/tienda/${slug}`)
+                }}
+                className="block w-full"
+                aria-label={`Ver ${p.nombre}`}
+              >
+                <ProductoImagen producto={p} className="aspect-square w-full" />
+              </button>
+            )}
             <div className="p-2.5">
               <p className="line-clamp-2 min-h-[2.4em] text-[12.5px] leading-tight text-nv-ink">{p.nombre}</p>
               <p className="mt-1 text-xs text-nv-soft1">{formatPrice(p.precio)}</p>

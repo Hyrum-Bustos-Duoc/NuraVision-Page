@@ -2,6 +2,7 @@ import type { ServiceCategoryId } from '@/shared/types'
 import type { Tables, TablesInsert } from '@/shared/types/supabase'
 import { serviceCategories } from '@/modules/servicios/domain/serviceCategories'
 import { normalizarTexto } from '@/shared/lib/texto'
+import { aEncuadre } from '@/shared/lib/encuadre'
 import type { DatosProfesional, Profesional } from '../domain/profesional.types'
 
 export type ProfesionalRow = Tables<'profesionales'>
@@ -31,6 +32,7 @@ export function toProfesional(row: ProfesionalRow): Profesional {
     // Se normaliza la cadena vacia a null: para la vista son el mismo caso
     // (no hay foto) y asi no hay que comprobar los dos.
     avatarUrl: row.avatar_url?.trim() ? row.avatar_url : null,
+    avatarEncuadre: aEncuadre(row.avatar_encuadre),
     activo: row.activo,
     // `?? 0` y `?? null` cubren la base donde 0010 todavia no se aplico: las
     // columnas no existen, llegan como undefined, y sin esto la ficha publica
@@ -57,6 +59,8 @@ export function fromDatosProfesional(datos: DatosProfesional): ProfesionalInsert
     especialidad: datos.especialidad.trim(),
     // null y no cadena vacia, para que no haya dos formas de decir "sin foto".
     avatar_url: datos.avatarUrl?.trim() ? datos.avatarUrl.trim() : null,
+    // Ver fromDatosServicio: sin la clave = no tocar; invalido -> null.
+    ...(datos.avatarEncuadre !== undefined && { avatar_encuadre: aEncuadre(datos.avatarEncuadre) }),
     activo: datos.activo,
     experiencia_anios: datos.experienciaAnios,
     biografia: datos.biografia?.trim() ? datos.biografia.trim() : null,

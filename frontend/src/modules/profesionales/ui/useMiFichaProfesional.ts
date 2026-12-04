@@ -173,6 +173,7 @@ export function useMiFichaProfesional(): EstadoMiFicha {
       bio: profesional.biografia ?? '',
       serviceIds: [],
       imageUrl: profesional.avatarUrl ?? undefined,
+      imageEncuadre: profesional.avatarEncuadre,
       // Hasta que llegue su horario se usa el vacio, que `toWeeklyAvailability`
       // devuelve como semana cerrada: es preferible a mostrar el de otra ficha.
       availability: bloques.id === profesional.id ? bloques.horario : toWeeklyAvailability([]),

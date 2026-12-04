@@ -50,6 +50,23 @@ describe('contenidoDesdeGuardado', () => {
   })
 })
 
+describe('encuadres de las fotos', () => {
+  it('por defecto ambos centrados (null)', () => {
+    expect(contenidoDesdeGuardado(CONTENIDO_POR_DEFECTO, {}).encuadres).toEqual({ bandaIA: null, login: null })
+  })
+
+  it('respeta uno valido y convierte en null lo invalido o de otro tipo', () => {
+    const c = contenidoDesdeGuardado(CONTENIDO_POR_DEFECTO, {
+      encuadres: { bandaIA: { x: 10, y: 90, zoom: 1.5, extra: 1 }, login: { x: 500, y: 0, zoom: 1 } },
+    })
+    expect(c.encuadres).toEqual({ bandaIA: { x: 10, y: 90, zoom: 1.5 }, login: null })
+    expect(contenidoDesdeGuardado(CONTENIDO_POR_DEFECTO, { encuadres: 'x' }).encuadres).toEqual({
+      bandaIA: null,
+      login: null,
+    })
+  })
+})
+
 describe('fragmentosConEnfasis', () => {
   it('marca lo que va entre asteriscos', () => {
     expect(fragmentosConEnfasis('Belleza, *cuidado* en casa')).toEqual([

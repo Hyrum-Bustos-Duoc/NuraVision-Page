@@ -32,4 +32,8 @@ pnpm-debug.log*
 # "/" para no ignorar esa carpeta.
 /datasets/
 *.zip
+*.rar
 *.xlsx
+# Fotos de manos etiquetadas (biometrico): viven en el bucket privado
+# `datasets` de Supabase (0025, scripts/subir-dataset.sh), nunca en el repo.
+/etiquetas.rar

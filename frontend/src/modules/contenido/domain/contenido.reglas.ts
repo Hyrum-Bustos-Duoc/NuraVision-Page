@@ -1,3 +1,4 @@
+import { aEncuadre } from '@/shared/lib/encuadre'
 import type { CarruselesSitio, ContenidoSitio } from './contenido.types'
 
 /** Topes de largo: evitan que un texto pegado por error rompa el diseño. */
@@ -88,9 +89,18 @@ export function contenidoDesdeGuardado(
     const url = imagenes[clave]
     if (url !== null && !imagenPermitida(url)) imagenes[clave] = defecto.imagenes[clave]
   }
+  // La base no valida este JSON: cada encuadre pasa por `aEncuadre`, y uno
+  // invalido es `null` (centrado). `mezclarContenido` no sirve aqui: sus hojas
+  // `null` solo aceptan texto.
+  const encuadresGuardados = esObjeto(guardado) && esObjeto(guardado.encuadres) ? guardado.encuadres : {}
+  const encuadres = { ...base.encuadres }
+  for (const clave of Object.keys(encuadres) as (keyof typeof encuadres)[]) {
+    encuadres[clave] = aEncuadre(encuadresGuardados[clave])
+  }
   return {
     ...base,
     imagenes,
+    encuadres,
     carruseles: mezclarCarruseles(defecto.carruseles, esObjeto(guardado) ? guardado.carruseles : undefined, imagenPermitida),
     analisis: mezclarAnalisis(defecto.analisis, esObjeto(guardado) ? guardado.analisis : undefined),
   }

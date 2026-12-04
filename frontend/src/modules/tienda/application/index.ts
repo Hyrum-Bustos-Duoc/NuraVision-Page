@@ -8,7 +8,6 @@ export {
   muestraBannerCombo,
   productosRelacionados,
   productosDeServicio,
-  etiquetaImagen,
 } from '../domain/producto.reglas'
 export {
   CATEGORIAS_PRODUCTO,

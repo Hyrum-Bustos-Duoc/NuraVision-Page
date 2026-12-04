@@ -1,4 +1,5 @@
 import type { Tables, TablesInsert } from '@/shared/types/supabase'
+import { aEncuadre } from '@/shared/lib/encuadre'
 import { esCategoria } from '../domain/categorias'
 import type { DatosProducto, InsigniaProducto, Producto, ProductoAdmin } from '../domain/producto.types'
 
@@ -34,6 +35,7 @@ export function toProducto(row: ProductoRow): Producto | null {
     precioAnterior:
       row.precio_anterior !== null && row.precio_anterior > row.precio ? row.precio_anterior : null,
     imagenUrl: row.imagen_url?.trim() ? row.imagen_url : null,
+    imagenEncuadre: aEncuadre(row.imagen_encuadre),
     insignia: INSIGNIAS.includes(row.insignia as InsigniaProducto)
       ? (row.insignia as InsigniaProducto)
       : null,
@@ -61,6 +63,7 @@ export function toProductoAdmin(row: ProductoRow): ProductoAdmin {
     precio: row.precio,
     precioAnterior: row.precio_anterior,
     imagenUrl: row.imagen_url?.trim() ? row.imagen_url : null,
+    imagenEncuadre: aEncuadre(row.imagen_encuadre),
     insignia: INSIGNIAS.includes(row.insignia as InsigniaProducto)
       ? (row.insignia as InsigniaProducto)
       : null,
@@ -85,6 +88,8 @@ export function fromDatosProducto(datos: DatosProducto): TablesInsert<'productos
     precio: datos.precio,
     precio_anterior: datos.precioAnterior,
     imagen_url: datos.imagenUrl?.trim() ? datos.imagenUrl : null,
+    // Ver fromDatosServicio: sin la clave = no tocar; invalido -> null.
+    ...(datos.imagenEncuadre !== undefined && { imagen_encuadre: aEncuadre(datos.imagenEncuadre) }),
     insignia: datos.insignia,
     servicio_id: servicioId !== null && Number.isSafeInteger(servicioId) ? servicioId : null,
     descripcion: datos.descripcion.trim(),

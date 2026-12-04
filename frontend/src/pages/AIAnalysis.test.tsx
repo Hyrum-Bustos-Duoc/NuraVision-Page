@@ -73,6 +73,17 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks())
 
 describe('AIAnalysis: arrastrar y quitar foto', () => {
+  it('Tomar foto usa un input con capture=environment y carga la imagen', async () => {
+    pagina()
+    const user = await irASubir()
+    const camara = screen.getByTestId('input-camara') as HTMLInputElement
+    expect(camara.getAttribute('capture')).toBe('environment')
+    expect(camara.accept).toBe('image/*')
+    await user.upload(camara, foto('camara.jpg', 'image/jpeg'))
+    expect(vistaPrevia()).toBeTruthy()
+    expect(botonAnalizar()).toBeEnabled()
+  })
+
   it('al soltar una imagen la muestra, habilita Analizar y permite quitarla', async () => {
     pagina()
     const user = await irASubir()

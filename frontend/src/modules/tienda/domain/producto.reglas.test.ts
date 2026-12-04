@@ -1,6 +1,5 @@
 import type { Producto } from './producto.types'
 import {
-  etiquetaImagen,
   filtrarPorCategoria,
   muestraBannerCombo,
   productosDeServicio,
@@ -18,6 +17,7 @@ function producto(slug: string, categoria: Producto['categoria'], extra: Partial
     precio: 1000,
     precioAnterior: null,
     imagenUrl: null,
+    imagenEncuadre: null,
     insignia: null,
     servicioId: null,
     descripcion: '',
@@ -95,12 +95,5 @@ describe('productosRelacionados', () => {
 describe('productosDeServicio', () => {
   it('devuelve los productos vinculados al servicio', () => {
     expect(productosDeServicio(catalogo, '6').map((p) => p.slug)).toEqual(['aceite', 'crema', 'kit'])
-  })
-})
-
-describe('etiquetaImagen', () => {
-  it('quita palabras de relleno y deja dos', () => {
-    expect(etiquetaImagen({ nombre: 'Aceite de cutícula Nura' })).toBe('aceite cutícula')
-    expect(etiquetaImagen({ nombre: 'Gift card Estudio Nura' })).toBe('gift card')
   })
 })

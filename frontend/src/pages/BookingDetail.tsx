@@ -10,7 +10,7 @@ import { esCancelable, esReprogramable } from '@/modules/reservas/application'
 import type { Professional } from '@/shared/types'
 import { useToast } from '@/shared/state/Toast'
 import { ConfirmDialog } from '@/shared/ui/Modal'
-import { getMonthDays, getSlotsForDate, timeToMinutes } from '@/shared/lib/availability'
+import { getMonthDays, mesActualEnElEstudio, esMesActual, getSlotsForDate, timeToMinutes } from '@/shared/lib/availability'
 import { Calendar } from '@/shared/components/Calendar'
 import { TimeSlotGrid } from '@/shared/components/TimeSlotGrid'
 import { Button, StatusBadge, type BadgeStatus } from '@/shared/ui/ui'
@@ -53,7 +53,7 @@ export default function BookingDetail() {
   const [confirmingCancel, setConfirmingCancel] = useState(false)
   const [draftDate, setDraftDate] = useState<string | undefined>()
   const [draftTime, setDraftTime] = useState<string | undefined>()
-  const [calendarView, setCalendarView] = useState({ year: 2026, month: 8 })
+  const [calendarView, setCalendarView] = useState(() => mesActualEnElEstudio())
 
   const miReserva = useMiReserva(id, usuario?.id ?? null)
   const bookingLocal = bookings.find((b) => b.id === id)
@@ -122,6 +122,7 @@ export default function BookingDetail() {
         bio: '',
         serviceIds: [],
         imageUrl: profesionalDeLaBase.avatarUrl ?? undefined,
+        imageEncuadre: profesionalDeLaBase.avatarEncuadre,
         availability: disponibilidad.horario,
       }
     : undefined
@@ -309,6 +310,7 @@ export default function BookingDetail() {
               monthLabel={monthLabel(calendarView.year, calendarView.month)}
               days={getMonthDays(calendarView.year, calendarView.month, professional, bookings)}
               selectedDateISO={draftDate}
+              prevDisabled={esMesActual(calendarView)}
               onSelectDate={(d) => {
                 setDraftDate(d)
                 setDraftTime(undefined)

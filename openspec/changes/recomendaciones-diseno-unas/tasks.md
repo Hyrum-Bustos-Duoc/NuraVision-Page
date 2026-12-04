@@ -1,239 +1,293 @@
 # Tasks
 
-Orden por dependencia real: repositorio → contrato → datos → esquema →
-auditoría RLS → servicio → frontend → QA. Cada tarea tiene un solo dueño y toca
-una sola ruta. Los criterios detallados son los escenarios de `specs/`; aquí se
-indica qué requisitos cubre cada tarea. La verificación la hace nv-qa (9.1), no
-quien implementa.
+Versión del 2026-12-03 (Opción A), revisada el mismo día con Q6–Q10.
+Fecha límite: **defensa el 2026-12-11**. Rebanadas R1–R3, todas para la
+defensa; el lote B entra al entrenamiento (Q10). Fechas objetivo y
+contingencias en `design.md`, «Calendario y rebanadas».
 
-Las tareas marcadas **pending_decision** esperan una respuesta de
-`design.md` → Open Questions. Todo lo demás está listo para empezar.
+**Regla que manda sobre todas las tareas (Q6, 2026-12-03):** ningún fallo ni
+métrica de la CNN de forma deja a una clienta sin resultado ni sin
+recomendaciones. Ninguna tarea puede convertir una métrica en condición para
+instalar el modelo o para analizar.
+
+Orden por dependencia real: contrato → datos → modelo → esquema → auditoría
+RLS → API → frontend → QA. Cada tarea tiene un solo dueño y toca una sola
+ruta. Los criterios detallados son los escenarios de `specs/`. La verificación
+la hace nv-qa, no quien implementa.
+
+**Antes de empezar:** la rama `feature/etiquetado-muestra-disenos` (etiquetas
+de la muestra, validador y FICHA) no está en `main`. Las tareas 2.x parten de
+ella fusionada o rebasada (U.9).
 
 ## 0. Tareas del usuario (no las ejecuta ningún agente)
 
-- [x] U.1 **(usuario)** Conseguir la autorización escrita de la clienta, con
-  fecha, que cubra: guardar copias en Supabase en un bucket privado, procesar
-  las imágenes con un servicio de IA externo para etiquetarlas, y no
-  publicarlas. Registrar fecha y alcance en la ficha del dataset (sin datos
-  personales de la clienta).
-  Criterio: la ficha tiene la fecha y el alcance. Sin esto no se envía ninguna
-  imagen a Claude ni se sube ninguna a Storage.
-  Bloquea: 3.2, 3.5, U.5.
-  Registro 2026-11-17: el usuario autorizó explícitamente en la sesión manipular
-  las fotos de Instagram y declaró que las fotos de manos fueron autorizadas por
-  sus titulares y entregadas por la clienta. Falta adjuntar el documento de la
-  clienta a la ficha del dataset cuando exista.
-
-- [x] U.2 **(usuario)** Responder Q1–Q5 de `design.md`, con fecha.
-  Bloquea: Q1 → 4.2, 5.2, 6.1, 7.1, 8.2; Q5 → 3.5. Q2 y Q3 no bloquean (3.4
-  usa la recomendación y cambiar la respuesta es una regla y su test). Q4 →
-  U.5.
-  Respondido el 2026-11-17: Q1 = a (reglas en JSON versionado en el repo; la tabla
-  en la base queda como alternativa futura, descartada por ahora), Q2 = a, Q3 = a,
-  Q4 = a (retención hasta 2026-12-18), Q5 = a (≥85/100).
-
-- [ ] U.3 **(usuario)** Validar la muestra: revisar las 100 etiquetas, corregir
-  las que no comparta (cada corrección marca `etiquetado_por: "usuario"`) y
-  leer el informe de comparación con el pipeline.
-  Criterio: la ficha registra el acuerdo por campo (forma, diseño, cada
-  categoría, cada criterio de calidad) y la decisión de escalar según Q5. Si
-  la decisión es no escalar, se reconsidera el plan B de `proposal.md`.
-  Depende de: 3.2, 3.3.
-
-- [ ] U.4 **(usuario)** Revisar el artefacto de reglas completo antes de
-  publicarlo: las 3 categorías de cada forma, si difieren entre formas (riesgo
-  de Q3) y los textos `nombre`/`descripcion` de cada categoría.
-  Criterio: aprobado con fecha en la ficha, o Q3 cambiada.
-  Depende de: 3.4 ejecutada con las etiquetas de 3.5.
-
-- [ ] U.5 **(usuario)** Ejecutar la subida a Storage con la clave de servicio
-  en una variable de entorno, comprobar en el dashboard que el uso total del
-  proyecto queda bajo 1 GB y anotar en la ficha el total subido y la fecha de
-  borrado según Q4.
-  Depende de: U.1, U.2 (Q4), 3.6, 5.1.
+- [x] U.1 Autorización escrita de la clienta (registrada el 2026-11-17;
+  ampliación para publicar declarada el 2026-12-01).
+- [x] U.2 Q1–Q5 respondidas el 2026-11-17: Q1 = a, Q2 = a, Q3 = a, Q4 = a
+  (2026-12-18; reemplazada el 2026-12-04 por decisión del dueño: sin fecha
+  de borrado, ver decisión 15 de `design.md`), Q5 = a.
+- [x] U.3 Muestra validada el 2026-12-02: 95 confirmadas, 5 corregidas;
+  forma y diseño ≥ 85/100. Se autoriza escalar.
+- [x] U.8 Q6–Q10 respondidas el 2026-12-03: Q6 la CNN nunca bloquea
+  (instalar siempre, métricas informativas); Q7 las copias se mantienen sin
+  fecha de borrado; Q8 PR #59 cerrado el 2026-12-03; Q9 fotos de cada
+  categoría; Q10 muestra + A + B. `etiquetado_por` = `"claude"` en todos los
+  lotes.
+- [ ] U.9 **(dueño)** Entregar los archivos de etiquetas de los lotes A y B
+  (B lo entrega Oscar el 2026-12-03) y fusionar (o autorizar rebasar)
+  `feature/etiquetado-muestra-disenos`.
+  Criterio: ambos archivos están disponibles para 2.1 el 2026-12-04.
+  Bloquea: 2.1. Si el lote B no llega o no valida a las 23:59 del
+  2026-12-04, se aplica la contingencia de `design.md` (entrenar con muestra
+  + A); nunca se deja sin análisis.
+- [ ] U.4 **(dueño)** Revisar el artefacto de reglas: las 3 categorías de
+  cada forma, si difieren entre formas (riesgo de Q3), los textos
+  `nombre`/`descripcion` y, si quiere, las fotos elegidas (retirar con
+  `publicable: false` no bloquea).
+  Criterio: aprobado con fecha en la FICHA, o Q3 cambiada.
+  Depende de: 2.4.
+- [ ] U.5 **(dueño)** Ejecutar la subida (2.5) con la clave de servicio en
+  una variable de entorno local; comprobar en el dashboard que el uso total
+  del proyecto queda bajo 1 GB; anotar en la FICHA total y fecha.
+  Depende de: 2.5, 5.2 sin hallazgos.
+- [ ] U.6 **(dueño)** Añadir el modelo de forma a `modelos.tar.gz` junto a
+  los actuales y subirlo a la URL de `URL_MODELOS`. **Se instala siempre**
+  (Q6); las métricas de la FICHA no lo condicionan. Antes de subirlo,
+  confirmar o cambiar `confianza_minima_forma` (propuesta 0,60, a validar)
+  mirando la tabla de val de la FICHA; sin respuesta, queda 0,60.
+  Criterio: `/salud` de la API desplegada responde 200 e informa el modelo de
+  forma cargado; si el modelo aún no existe el 2026-12-09, se despliega sin
+  él (contingencia de `design.md`) y se añade después.
+  Depende de: 2.3, 3.1, U.7.
+- [ ] U.7 **(dueño)** Con consentimiento explícito en ese turno: fusionar la
+  rama de trabajo de la API en `feature/deploy-api-render` y configurar en
+  Render `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY`. Sin tocar `Dockerfile`
+  ni `arranque.sh`.
+  Criterio: en producción `GET /recomendaciones/diseno` responde 200 y
+  `POST /vision/analizar` trae `forma_unas`.
+  Depende de: 3.1, 4.1, 4.2, 7.1, 7.2, 7.3 sin hallazgos bloqueantes.
 
 ## 1. Contrato
 
-- [ ] 1.1 **(nv-contracts)** Revisar el contrato de `design.md`
-  (`EtiquetaImagen`, `ReglasDiseno`, `RecomendacionesDiseno`): nullability,
-  enums, invariantes de la regla de selección, compatibilidad con `Forma` del
-  análisis y error `forma_invalida` con el shape `{codigo, detalle}` existente.
-  Criterio: informe «aprobado» o lista de correcciones devuelta a nv-pm.
-  Ninguna de 3.4, 4.2, 6.1 ni 8.1 empieza con correcciones pendientes.
+- [ ] 1.1 **(nv-contracts)** Revisar el contrato de `design.md` antes de
+  implementar: `EtiquetaImagen` (nuevo sentido de `publicable`, `criterios`),
+  `FormaUnas` y los dos campos nuevos de `ResultadoAnalisis` (aditivos),
+  `ReglasDiseno` con `fotos`, `RecomendacionesDiseno` con `FotoDiseno`, y el
+  error `forma_invalida` con el shape `{codigo, detalle}` existente.
+  Criterio: informe «aprobado» o correcciones devueltas a nv-pm. Ninguna de
+  2.1, 2.4, 3.1, 4.1, 6.1 ni 6.2 empieza con correcciones pendientes.
   Depende de: nada.
 
-## 2. Repositorio
+- [ ] 1.2 **(nv-contracts)** Verificar que Pydantic (3.1, 4.1), la agregación
+  (2.4) y el TypeScript (6.1, 6.2) coinciden campo a campo con `design.md`.
+  Criterio: informe sin divergencias, o divergencias devueltas a su dueño.
+  Depende de: 2.4, 3.1, 4.1, 6.1, 6.2.
 
-- [ ] 2.1 **(nv-devops)** Ignorar `/datasets/` (anclado a la raíz), `*.zip` y
-  `*.xlsx`, con el comentario del motivo, igual que las demás entradas del
-  `.gitignore`.
-  Requisito: «Datos fuera del control de versiones».
-  Depende de: nada.
+## 2. Datos y modelo (`services/vision`, nv-vision)
 
-## 3. Datos (`services/vision`)
+- [ ] 2.1 **(nv-vision)** Incorporar los lotes A y B al archivo versionado
+  de etiquetas; ajustar el validador (`criterios` único `2026-12-01`,
+  `etiquetado_por` único `"claude"`, `publicable = false` obligatorio si no
+  apta, quitar la regla «`publicable` exige `usuario`», todas las formas
+  aceptadas); convertir la muestra (`publicable` al nuevo sentido y los 5
+  registros `"usuario"` a `"claude"`); actualizar en la FICHA los conteos por
+  lote y forma, y los registros de B corregidos o dejados fuera con su
+  motivo.
+  Requisito: «Registro de etiquetas».
+  Criterio adicional: el archivo versionado con muestra + A + B pasa el
+  validador oficial sin relajarlo; tests del validador con registros
+  sintéticos para cada escenario. Objetivo: 2026-12-04. Si B no valida a las
+  23:59 del 2026-12-04, se versionan muestra + A y B queda para después del
+  2026-12-11 (contingencia).
+  Depende de: 1.1, U.9.
 
-- [ ] 3.1 **(nv-vision)** Ficha del dataset `instagram_disenos` en el índice de
-  `services/vision/datasets` (origen, sha256 del zip, conteo, autorización
-  según U.1, derechos de terceros, política de datos de `design.md`) y la
-  extracción reproducible de la muestra.
-  Requisito: «Muestra reproducible».
-  Criterio adicional: la ficha lista los 100 sha256 y los rechazos por motivo,
-  sin nombres de archivo. Los tests usan un zip sintético con entradas
-  `../`, absolutas y duplicadas, nunca el zip real.
+- [ ] 2.2 **(nv-vision)** Preparación del dataset de forma desde zip +
+  etiquetas de muestra + A + B, solo si el archivo pasa el validador oficial,
+  con la **limpieza de clases raras** por umbral en `config.toml` (valor 30,
+  razón escrita al lado, comentario en el código que explique por qué se
+  excluye y no se fusiona), y `otra_forma` como clase entrenable.
+  Requisitos: «Preparación del dataset de forma», «Exclusión de clases
+  raras» y «Entrenamiento e instalación de la CNN de forma» (escenario
+  «Etiquetas que no validan»).
+  Criterio adicional: tests con zip y etiquetas sintéticos, nunca el zip
+  real; con las etiquetas reales, la salida lista cada forma con su conteo y
+  marca como excluida toda forma con menos de 30. Objetivo: 2026-12-05.
   Depende de: 2.1.
 
-- [ ] 3.2 **(nv-vision)** Etiquetar a ojo las 100 imágenes de la muestra con
-  las definiciones de `design.md` y el validador del registro.
-  Requisito: «Registro de etiquetas».
-  Criterio adicional: el archivo versionado pasa el validador; los tests del
-  validador cubren cada escenario del requisito con registros sintéticos.
-  Depende de: 1.1, 3.1, U.1.
+- [ ] 2.3 **(nv-vision)** Entrenar la CNN de forma con el pipeline existente
+  y la partición agrupada por casi-duplicados; leer test una vez; añadir
+  `confianza_minima_forma = 0.6` a `config.toml` con su razón y «a validar»
+  al lado, y copiarlo al `metadatos.json` al exportar; registrar en la FICHA
+  lo que exige el requisito; exportar en el mismo formato que
+  `estado_clinico`.
+  Requisito: «Entrenamiento e instalación de la CNN de forma».
+  Criterio adicional: la FICHA trae la tabla de val (0,50 / 0,60 / 0,70 /
+  calibrado), señala si a 0,60 la precisión en val queda bajo 0,80, dice que
+  las métricas no condicionan la instalación y que no miden fotos de
+  clientas. Ninguna métrica impide exportar. Objetivo: 2026-12-06.
+  Depende de: 2.2.
 
-- [ ] 3.3 **(nv-vision)** Ampliar el arnés existente con la anotación de forma
-  por sha256 y la matriz de acuerdo; ejecutarlo sobre la muestra y pasar los
-  conteos agregados a la ficha.
-  Requisito: «Comparación con el pipeline de forma».
-  Criterio adicional: los tests actuales del arnés siguen pasando sin cambios.
-  Depende de: 3.2.
-
-- [ ] 3.4 **(nv-vision)** Agregación de etiquetas en el artefacto
-  `ReglasDiseno`, con los textos de las 7 categorías recomendables. Primera
-  ejecución con las etiquetas de la muestra; se vuelve a ejecutar tras 3.5.
-  Requisito: «Agregación en reglas».
+- [ ] 2.4 **(nv-vision)** Agregación en `ReglasDiseno` con selección de fotos
+  y exclusión de clases raras (mismo umbral de `config.toml`), con los textos
+  de las 7 categorías recomendables.
+  Requisito: «Agregación en reglas» y «Exclusión de clases raras».
   Criterio adicional: tests con etiquetas sintéticas para cada escenario; la
-  salida pasa la misma validación que hará el consumidor (6.1 o 4.2).
-  Depende de: 1.1, 3.2. Q2 y Q3 con su recomendación.
+  salida con las etiquetas reales (muestra + A + B, o muestra + A en
+  contingencia) pasa la validación que hace 4.1 y tiene `general` con 1 a 3
+  recomendaciones. Objetivo: 2026-12-05.
+  Depende de: 1.1, 2.1.
 
-- [ ] 3.5 **(nv-vision)** **pending_decision (Q5, U.3)** Etiquetar el resto del
-  dataset con los mismos criterios (`lote: "resto"`), extrayendo en un
-  directorio nuevo fuera del repo.
-  Requisitos: «Muestra reproducible» (reglas de extracción) y «Registro de
-  etiquetas».
-  Criterio adicional: todo sha256 distinto del zip tiene un registro, y la
-  ficha da los conteos por forma, diseño, categoría y `bien_hecha`.
-  Depende de: U.3.
-
-- [ ] 3.6 **(nv-vision)** Copias comprimidas y subida idempotente al bucket,
-  solo de las imágenes aptas. Si para hablar con Storage hiciera falta una
-  dependencia nueva, se declara; la preferencia es la librería estándar.
+- [ ] 2.5 **(nv-vision)** Copias comprimidas y subida idempotente al bucket
+  de las aptas y publicables. Si hiciera falta una dependencia nueva, se
+  declara.
   Requisito: «Copias comprimidas».
-  Criterio adicional: los tests usan un Storage simulado; ninguno necesita la
-  clave real.
-  Depende de: 3.5, 4.1.
+  Criterio adicional: tests con Storage simulado; ninguno necesita la clave.
+  Depende de: 2.1, 5.1.
 
-## 4. Supabase (SQL: solo nv-supabase)
+## 3. Inferencia de forma (`services/api/app/vision`, nv-vision)
 
-- [ ] 4.1 **(nv-supabase)** Migración del bucket privado `referencias-diseno`
-  (1 MB, solo `image/jpeg`), sin políticas para `anon` ni `authenticated`, con
-  rollback y el comentario de por qué no tiene ninguna política.
+- [ ] 3.1 **(nv-vision)** Carga opcional del modelo de forma al arrancar
+  (como `estado_clinico`), decisión con `confianza_minima_forma` de sus
+  metadatos, `forma_unas` y `modelo_forma` en el análisis, aislamiento de
+  todo fallo de la CNN (excepción, NaN, > 2 s, modelo corrupto), modelo de
+  forma en `/salud` sin afectar a su estado, y el contrato actualizado en el
+  README de la API.
+  Requisitos: «Forma en el análisis» y «Garantía de resultado ante fallos de
+  la CNN de forma».
+  Criterio adicional: los tests actuales de `POST /vision/analizar` pasan sin
+  cambios; tests con clasificador simulado para cada escenario, incluido el
+  barrido de la suite actual con el modelo ausente, lanzando, con NaN y
+  lento, sin ningún 5xx.
+  Depende de: 1.1. Puede empezar con un modelo simulado; el real sale de 2.3.
+
+## 4. API de recomendaciones (`services/api/app`, fuera de `vision/`, nv-fastapi)
+
+- [ ] 4.1 **(nv-fastapi)** Cargar el artefacto de reglas al arrancar (su
+  fallo no tumba el servicio) y servir `GET /recomendaciones/diseno`, con
+  `fotos: []` mientras no exista 4.2. README de la API actualizado.
+  Requisitos: «Contrato de recomendaciones», «Degradación sin reglas» y
+  «Recomendación general siempre disponible en el despliegue».
+  Criterio adicional: los tests de `POST /vision/analizar` pasan sin cambios;
+  el test del artefacto versionado (`general` de 1 a 3) forma parte de la
+  suite de la API.
+  Depende de: 1.1, 2.4.
+
+- [ ] 4.2 **(nv-fastapi)** Firma de fotos con la clave de servicio leída de
+  variables de entorno. Si hace falta un cliente HTTP nuevo, se declara; la
+  preferencia es la librería estándar.
+  Requisito: «Firma de fotos».
+  Criterio adicional: tests con Storage simulado; ninguno necesita la clave
+  real; un test comprueba que la clave no aparece en logs ni respuestas.
+  Depende de: 4.1.
+
+## 5. Supabase
+
+- [ ] 5.1 **(nv-supabase)** Migración del bucket privado `referencias-diseno`
+  (1 MB, solo `image/jpeg`), sin políticas, con rollback y el comentario de
+  por qué no tiene ninguna y de que solo la clave de servicio firma. Numerar
+  sin chocar con la 0024 de `feature/bucket-datasets-privados`.
   Requisito: «Bucket privado de referencias».
   Depende de: nada.
 
-- [ ] 4.2 **(nv-supabase)** **pending_decision (Q1 = b)** Tabla de reglas con
-  lectura anónima, función que aplica la regla de selección de `design.md` y
-  devuelve `RecomendacionesDiseno`, y la migración de datos desde el artefacto
-  de 3.4, con rollback.
-  Requisitos: «Contrato de recomendaciones» y «Degradación sin reglas».
-  Depende de: 1.1, 3.4, U.2.
-
-## 5. Auditoría RLS (solo lectura)
-
-- [ ] 5.1 **(nv-rls-auditor)** Auditar el bucket contra el proyecto real,
+- [ ] 5.2 **(nv-rls-auditor)** Auditar el bucket contra el proyecto real,
   incluidas las políticas de `storage.objects` creadas desde el dashboard sin
-  filtrar por bucket (advertencia de la migración 0014).
-  Requisito: escenarios «Cliente anónimo» y «Personal autenticado».
-  Criterio: informe con la lista de políticas de `storage.objects` y el
-  resultado de cada operación con la clave anónima y con una cuenta de
-  personal. Con un hallazgo, 3.6 no se ejecuta.
-  Depende de: 4.1.
+  filtrar por bucket (advertencia de 0014).
+  Criterio: informe con la lista de políticas y el resultado de listar, leer,
+  firmar y subir con la clave anónima y con una cuenta de personal. Con un
+  hallazgo, U.5 no se ejecuta.
+  Depende de: 5.1.
 
-- [ ] 5.2 **(nv-rls-auditor)** **pending_decision (Q1 = b)** Auditar la tabla
-  y la función de 4.2: lectura anónima solo de reglas, ninguna escritura desde
-  `anon` ni `authenticated`.
-  Depende de: 4.2.
+## 6. Frontend (`frontend/src/modules/analisis`, nv-frontend)
 
-## 6. Servicio (`services/api/app`, fuera de `vision/`)
-
-- [ ] 6.1 **(nv-fastapi)** **pending_decision (Q1 = a)** Cargar el artefacto
-  de reglas al arrancar (su fallo no tumba el servicio) y servir
-  `GET /recomendaciones/diseno`. Actualizar el contrato en el README del API.
-  Requisitos: «Contrato de recomendaciones» y «Degradación sin reglas».
-  Criterio adicional: los tests de `POST /vision/analizar` siguen pasando sin
-  cambios.
-  Depende de: 1.1, 3.4, U.2.
-
-## 7. Tipos de base
-
-- [ ] 7.1 **(nv-contracts)** **pending_decision (Q1 = b)** Regenerar los tipos
-  de `supabase.ts` con la tabla y la función de 4.2.
-  Depende de: 4.2.
-
-## 8. Frontend (`frontend/src/modules/analisis`)
-
-- [ ] 8.1 **(nv-frontend)** Tipos del contrato en el dominio de `analisis`
-  (unión discriminada de `design.md`) y el punto único que resuelve una
-  respuesta cruda en `RecomendacionesDiseno` válido o `sin_datos`, con tests
-  Vitest.
-  Requisito: «Contenido del bloque de recomendaciones» (escenarios «Respuesta
-  con forma rota» y «Aviso vacío»).
+- [ ] 6.1 **(nv-frontend)** Tipo `FormaUnas` y su resolución en el punto
+  único de resultados (ausente o roto → no concluyente), con tests Vitest.
+  Requisito: «Forma mostrada a la clienta» (escenario «Respuesta sin el
+  campo»).
   Depende de: 1.1.
 
-- [ ] 8.2 **(nv-frontend)** **pending_decision (Q1)** Obtener las
-  recomendaciones: del servicio de la API (Q1 = a) o de la función de Supabase
-  a través del cliente existente (Q1 = b), cancelable, con el error de red
-  distinguido de `sin_datos`, y tests.
-  Requisito: escenarios «La petición no lleva imagen» y «Error de red».
-  Depende de: 8.1, U.2 (y 7.1 si Q1 = b).
+- [ ] 6.2 **(nv-frontend)** Tipos de `RecomendacionesDiseno` y el punto único
+  de resolución, incluido el descarte de fotos inválidas, con tests Vitest.
+  Requisitos: «Contenido del bloque» (respuesta rota, aviso vacío) y «Galería
+  de fotos expandible» (foto inválida).
+  Depende de: 1.1.
 
-- [ ] 8.3 **(nv-frontend)** Botón «Ver recomendaciones de diseño» y bloque, con
-  el patrón accesible de `ReporteClinico`, y tests de componente.
-  Requisitos: «Botón de recomendaciones de diseño» y «Contenido del bloque de
-  recomendaciones».
-  Criterio adicional: los tests actuales de `ResultadoUnas` y
-  `ReporteClinico` siguen pasando sin cambios.
-  Depende de: 8.1. Puede empezar con 8.2 simulado.
+- [ ] 6.3 **(nv-frontend)** Resumen de forma desde `forma_unas`; quitar de la
+  pantalla la forma geométrica por uña, la marca «estimación poco fiable» y la
+  explicación del contorno.
+  Requisito: «Forma mostrada a la clienta».
+  Criterio adicional: los tests actuales de `ReporteClinico` pasan sin
+  cambios; los de `ResultadoUnas` que afirmaban la forma por uña se
+  actualizan, no se borran sin reemplazo.
+  Depende de: 6.1.
 
-- [ ] 8.4 **(nv-frontend)** e2e de análisis con respuestas simuladas: base
-  forma, general por `sin_forma`, general por `pocos_datos_forma`,
-  `sin_datos`, error de red con reintento y análisis no concluyente sin botón.
-  Requisito: «Botón de recomendaciones de diseño».
-  Depende de: 8.2, 8.3.
+- [ ] 6.4 **(nv-frontend)** Petición cancelable de recomendaciones y bloque
+  principal con carga automática, estados de carga, error con «Reintentar»,
+  `sin_datos` y las líneas de base, antes del detalle de uñas y del botón
+  clínico.
+  Requisitos: «Recomendaciones como resultado principal» y «Contenido del
+  bloque de recomendaciones».
+  Depende de: 6.1, 6.2.
 
-## 9. Verificación
+- [ ] 6.5 **(nv-frontend)** Galería por categoría: 2 visibles, «Ver más
+  ejemplos (n)» / «Ver menos» con el patrón accesible de `ReporteClinico`,
+  imágenes ocultas fuera del DOM hasta expandir, imagen que no carga oculta.
+  Lo expandible son las fotos de cada categoría (Q9 = a, 2026-12-03).
+  Requisito: «Galería de fotos expandible».
+  Depende de: 6.4.
 
-- [ ] 9.1 **(nv-qa)** Cubrir cada escenario de
-  `specs/recomendaciones-diseno` y `specs/etiquetado-disenos`, con atención a:
-  - el DOM y la red antes de pulsar el botón;
-  - que la petición no lleve nada de la foto;
-  - los dos bloques abiertos y cerrados en todas las combinaciones, y con
-    teclado;
-  - una foto nueva con la petición en curso;
-  - artefactos de reglas vacíos, inválidos o con `otro`;
-  - `localStorage`, `sessionStorage` y cookies tras abrir el bloque;
-  - `git check-ignore` y `git status` tras 2.1;
-  - el validador de etiquetas con registros con campos extra o un sha256
-    repetido;
-  - el bucket con clave anónima y con cuenta de personal.
-  Depende de: 2.1, 3.3, 3.4, 5.1, 8.4, y 6.1 o 4.2 + 5.2.
+- [ ] 6.6 **(nv-frontend)** e2e con respuestas simuladas: base forma, general
+  por `sin_forma` y por `pocos_datos_forma`, `sin_datos`, error con
+  reintento, análisis no concluyente sin petición, análisis `ok` con
+  `forma_unas` `modelo_no_entrenado` y `clasificacion_fallida` (general sin
+  error), galería con 6, 2 y 0 fotos, imagen 403.
+  Depende de: 6.4, 6.5.
 
-- [ ] 9.2 **(nv-contracts)** Verificar que el productor (Pydantic si Q1 = a,
-  SQL si Q1 = b), la agregación y el TypeScript implementados coinciden campo
-  a campo con el contrato de `design.md`.
-  Criterio: informe sin divergencias, o divergencias devueltas a su dueño.
-  Depende de: 3.4, 8.1, y 6.1 o 4.2.
+## 7. Verificación (nv-qa, solo lectura)
+
+- [ ] 7.1 **(nv-qa)** R1: escenarios de `specs/forma-unas`, con atención a la
+  exclusión de clases raras con umbrales distintos, la **garantía de
+  resultado** (modelo ausente, corrupto, sin `confianza_minima_forma`,
+  lanzando, con NaN y lento: ningún 5xx, mismo reporte clínico, `/salud`
+  200, recomendaciones generales a continuación), la confianza en el límite,
+  `forma_unas` en no concluyente y la pantalla con una API antigua.
+  Depende de: 2.2, 2.3, 3.1, 6.3.
+
+- [ ] 7.2 **(nv-qa)** R2: escenarios de contrato, degradación y bloque
+  principal, con atención a: una sola petición por análisis, la red y el DOM
+  con análisis no concluyente, una foto nueva con la petición en curso, el
+  reporte clínico abierto y cerrado, artefactos vacíos, inválidos o con
+  `otro`, y `localStorage`/`sessionStorage`/cookies.
+  Depende de: 2.4, 4.1, 6.4.
+
+- [ ] 7.3 **(nv-qa)** R3: firma y galería, con atención a: parámetros extra
+  en la petición, Storage caído o lento, objetos borrados, URL caducada, la
+  clave de servicio ausente de respuestas, logs y bundle, el bucket con clave
+  anónima y con cuenta de personal, y la RAM de la API desplegada.
+  Depende de: 2.5, 4.2, 5.2, 6.5, 6.6.
 
 ## Fuera de alcance
 
-- Mostrar imágenes del dataset (completas o recortadas) a clientas o personal:
-  derechos de terceros sin resolver (decisión 6 de `design.md`).
-- Difuminar rostros y usernames: no cambia el riesgo si nada sale del bucket.
-- Elegir la forma a mano cuando el análisis no la reconoce: nadie lo pidió; el
-  respaldo general cubre el caso.
-- Mejorar la fiabilidad de almendra y stiletto: es trabajo de la forma, no de
-  este cambio (premisa 3 de `proposal.md`).
-- Enlazar categorías con servicios o productos del catálogo: nadie lo pidió.
-- `/salud` informando si hay reglas cargadas: el log ya dice por qué no se
-  cargaron, y `sin_datos` lo hace visible en la UI.
-- Detección automática de casi-duplicados: se marcan a ojo durante el
-  etiquetado.
-- Editar las reglas desde el panel: nadie lo pidió (relevante para Q1).
+- Clasificador de diseño y Opción B (similitud): ver «Alternativas
+  descartadas» de `proposal.md`.
+- Servicios del catálogo enlazados por categoría (PR #59, cerrado sin
+  fusionar el 2026-12-03): diferido a después del 2026-12-11 (Q8).
+- Umbral de adopción del modelo de forma: descartado el 2026-12-03 (Q6,
+  decisión 11 de `design.md`); las métricas solo se reportan.
+- Vaciar el bucket de copias el 2026-12-18: descartado (Q7); se mantienen.
+- Borrar el zip y sus extracciones el 2026-12-18 (Q4): reemplazado el
+  2026-12-04 por decisión del dueño; sin fecha de borrado, solo a petición
+  de la persona fotografiada (decisión 15 de `design.md`).
+- Comparar la regla geométrica con las etiquetas (antigua 3.3): la regla ya
+  no decide nada.
+- Quitar `forma_predominante`, `forma`, `forma_fiable` y `contorno` del
+  contrato del servicio: el frontend deja de usarlos; borrarlos es un cambio
+  de contrato que no aporta nada antes de la defensa.
+- Tabla de reglas en Supabase (antiguas 4.2, 5.2, 7.1): Q1 = a.
+- Recortar al área de la mano antes de la CNN: sin fotos de clienta
+  etiquetadas no se puede medir si mejora.
+- Revisión foto por foto antes de mostrar: el dueño no lo exige; queda la
+  retirada puntual.
+- Retirar fotos o editar reglas desde el panel: nadie lo pidió.
+- Elegir la forma a mano: el respaldo general cubre el caso.
+- Sacar el zip del directorio del repositorio (U.7 del PR #59): ya está
+  ignorado por Git y no afecta a la defensa.

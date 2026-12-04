@@ -1,7 +1,8 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { Link, type LinkProps } from 'react-router-dom'
 import type { LucideIcon } from 'lucide-react'
-import type { BookingStatus } from '@/shared/types'
+import { estiloEncuadre } from '@/shared/lib/encuadre'
+import type { BookingStatus, Encuadre } from '@/shared/types'
 
 type Variant = 'solid' | 'olive' | 'outline' | 'danger-outline'
 
@@ -13,7 +14,7 @@ const variantClasses: Record<Variant, string> = {
 }
 
 const baseButtonClasses =
-  'inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-medium transition-[background-color,border-color,color,transform,box-shadow] duration-200 active:scale-[0.98]'
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-medium transition-[background-color,border-color,color,transform,box-shadow] duration-200 active:scale-[0.98]'
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant
@@ -61,49 +62,46 @@ export function Kicker({ children, className = '' }: { children: ReactNode; clas
   )
 }
 
-export function Placeholder({
-  label,
-  variant = 'beige',
-  className = '',
-}: {
-  label?: string
-  variant?: 'beige' | 'lavender'
-  className?: string
-}) {
-  return (
-    <div
-      className={`flex items-center justify-center ${
-        variant === 'lavender' ? 'placeholder-stripes-lavender' : 'placeholder-stripes'
-      } ${className}`}
-    >
-      {label && (
-        <span className="text-xs font-medium uppercase tracking-[0.18em] text-muted-light">{label}</span>
-      )}
-    </div>
-  )
-}
-
 /**
- * Muestra una imagen cargada desde el panel de administración y, mientras no
- * exista, el marcador a rayas del diseño.
+ * Muestra una imagen cargada desde el panel de administración. Mientras no
+ * exista, un fondo liso con `label` (iniciales, nombre corto): el hueco
+ * conserva la proporcion para no descuadrar la grilla, pero ya no imita una
+ * foto pendiente con el rayado del diseño, que a la clienta se le leia como
+ * "aqui falta algo".
+ *
+ * `rayado` es para los paneles (design.md §3 de mejoras-visuales-cliente-2026-12):
+ * alli el marcador a rayas si informa, porque quien lo ve puede subir la foto.
+ *
+ * `encuadre` es el guardado con la foto (`null` = centrado). Su zoom se
+ * compone con el hover de `.zoom-media` en vez de pisarlo: ver `estiloEncuadre`.
  */
 export function AppImage({
   src,
   alt,
   label,
-  variant = 'beige',
+  rayado = false,
   className = '',
   imageClassName = '',
+  encuadre,
 }: {
   src?: string
   alt?: string
   label?: string
-  variant?: 'beige' | 'lavender'
+  rayado?: boolean
   className?: string
   imageClassName?: string
+  encuadre?: Encuadre | null
 }) {
   if (!src) {
-    return <Placeholder label={label} variant={variant} className={className} />
+    return (
+      <div
+        className={`flex items-center justify-center ${rayado ? 'placeholder-stripes' : 'bg-nv-tint2'} ${className}`}
+      >
+        {label && (
+          <span className="text-xs font-medium uppercase tracking-[0.18em] text-muted-light">{label}</span>
+        )}
+      </div>
+    )
   }
 
   return (
@@ -112,6 +110,7 @@ export function AppImage({
         src={src}
         alt={alt ?? label ?? ''}
         loading="lazy"
+        style={estiloEncuadre(encuadre)}
         className={`h-full w-full object-cover ${imageClassName}`}
       />
     </div>

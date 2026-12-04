@@ -20,6 +20,7 @@ import {
   TextField,
 } from '@/shared/ui/form'
 import { AppImage, Button } from '@/shared/ui/ui'
+import { encuadreSiCambio } from '@/shared/lib/encuadre'
 import { formatPrice } from '@/shared/lib/format'
 import { botonFila, contenedorPanel, tabla } from '@/shared/ui/nv-estilos'
 import type { ServiceCategoryId } from '@/shared/types'
@@ -53,6 +54,7 @@ function aBorrador(servicio: Servicio): DatosServicio {
     precioBase: servicio.precioBase,
     activo: servicio.activo,
     imagenUrl: servicio.imagenUrl,
+    imagenEncuadre: servicio.imagenEncuadre,
     incluye: servicio.incluye,
     // Se arrastran tal cual: el formulario todavia no las muestra, y perderlas
     // al guardar otro campo seria borrar la configuracion sin avisar.
@@ -80,6 +82,8 @@ export default function AdminServices() {
     const motivo = await gestion.actualizar(servicio.id, {
       ...aBorrador(servicio),
       activo: !servicio.activo,
+      // Sin tocar la columna: ver `encuadreSiCambio`.
+      imagenEncuadre: undefined,
     })
 
     if (motivo !== null) {
@@ -168,7 +172,9 @@ export default function AdminServices() {
                       <div className="flex items-center gap-3">
                         <AppImage
                           src={fotoDeServicio(s)}
+                          encuadre={s.imagenEncuadre}
                           label={s.nombre.slice(0, 1)}
+                          rayado
                           alt={s.nombre}
                           className="h-11 w-11 shrink-0 rounded-lg"
                         />
@@ -375,6 +381,7 @@ function ModalServicio({
               }
               onSave({
                 ...borrador,
+                imagenEncuadre: encuadreSiCambio(borrador.imagenEncuadre, inicial.imagenEncuadre),
                 nombre: borrador.nombre.trim(),
                 incluye: borrador.incluye.map((i) => i.trim()).filter(Boolean),
               })
@@ -391,6 +398,8 @@ function ModalServicio({
           label="Fotografía"
           value={borrador.imagenUrl ?? undefined}
           onChange={(imagenUrl) => set('imagenUrl', imagenUrl ?? null)}
+          encuadre={borrador.imagenEncuadre ?? null}
+          onEncuadreChange={(e) => set('imagenEncuadre', e)}
           hint="Si la dejas vacía, se usa una imagen elegida automáticamente según el nombre del servicio."
         />
 
