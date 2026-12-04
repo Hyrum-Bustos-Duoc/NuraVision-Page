@@ -146,3 +146,122 @@ def test_quitar_interfaz_recorta_bordes_laterales_e_inferior():
     img.save(buf, "PNG")
     with Image.open(io.BytesIO(li.quitar_interfaz(buf.getvalue()))) as r:
         assert r.size == (86, 94)
+
+
+# --- QA 2026-12-04 -----------------------------------------------------------
+# test pasara, strict lo marcara como XPASS y habra que quitar el marcador.
+
+
+def png_bytes(semilla: int, tamano=(300, 260)) -> bytes:
+    rng = np.random.default_rng(semilla)
+    buf = io.BytesIO()
+    Image.fromarray(rng.integers(0, 256, (6, 5, 3), dtype=np.uint8)).resize(
+        tamano, Image.Resampling.BICUBIC).save(buf, "PNG")
+    return buf.getvalue()
+
+
+def test_carpeta_vacia_no_rompe(tmp_path):
+    (tmp_path / "entrada").mkdir()
+    registros = li.limpiar(li.leer_entrada(tmp_path / "entrada"), LADO_MINIMO)
+    li.normalizar(li.leer_entrada(tmp_path / "entrada"), registros, 224, tmp_path / "salida" / "imagenes")
+    assert registros == [] and "Validas: 0 en 0 series" in li.informe(registros, 40)
+
+
+def test_nombres_maliciosos_del_zip_no_se_usan_como_ruta(tmp_path):
+    ruta_zip = tmp_path / "slip.zip"
+    with zipfile.ZipFile(ruta_zip, "w") as z:
+        z.writestr("../../fuera.png", png_bytes(1))
+        z.writestr("/absoluta.png", png_bytes(2))
+    salida = tmp_path / "a" / "b" / "imagenes"
+    registros = li.limpiar(li.leer_entrada(ruta_zip), LADO_MINIMO)
+    li.normalizar(li.leer_entrada(ruta_zip), registros, 224, salida)
+    assert sorted(p.name for p in salida.iterdir()) == sorted(f"{r['sha256']}.png" for r in registros)
+    assert not (tmp_path / "fuera.png").exists() and not (tmp_path / "a" / "fuera.png").exists()
+
+
+def test_recorte_va_despues_del_exif_y_antes_del_pad(tmp_path):
+    """Margenes rojos donde Instagram dibuja la interfaz (en la orientacion en
+    que se ve la foto): tras normalizar no queda rojo puro, y el pad es negro."""
+    ancho, alto = 400, 300  # como se ve
+    vista = np.full((alto, ancho, 3), 255, dtype=np.uint8)
+    vista[..., :2] = np.random.default_rng(0).integers(0, 200, (alto, ancho, 2))  # textura sin rojo puro
+    dx, dy = round(ancho * li.RECORTE_LATERAL), round(alto * li.RECORTE_INFERIOR)
+    vista[:, :dx - 1] = vista[:, ancho - dx + 1:] = vista[alto - dy + 1:] = (255, 0, 0)
+    exif = Image.Exif()
+    exif[0x0112] = 6  # se guarda girada; exif_transpose la devuelve a `vista`
+    foto = tmp_path / "entrada" / "captura.png"
+    foto.parent.mkdir()
+    Image.fromarray(vista).transpose(Image.Transpose.ROTATE_90).save(foto, "PNG", exif=exif)
+    registros = li.limpiar(li.leer_entrada(foto.parent), LADO_MINIMO)
+    li.normalizar(li.leer_entrada(foto.parent), registros, 224, tmp_path / "salida" / "imagenes")
+    with Image.open(tmp_path / "salida" / registros[0]["salida"]) as img:
+        px = np.asarray(img)
+    rojo = (px[..., 0] > 200) & (px[..., 1] < 30) & (px[..., 2] < 30)
+    assert rojo.sum() == 0
+    # Horizontal tras el EXIF: el pad (negro) va arriba y abajo.
+    assert px[0].max() == 0 and px[-1].max() == 0 and px[112].max() > 0
+
+
+def test_png_de_salida_es_identico_entre_corridas_y_sin_metadatos(tmp_path):
+    exif = Image.Exif()
+    exif[0x0112] = 1
+    exif[0x010F] = "Fabricante"  # Make
+    foto = tmp_path / "entrada" / "f.jpg"
+    foto.parent.mkdir()
+    Image.open(io.BytesIO(png_bytes(5))).save(foto, "JPEG", exif=exif)
+    salidas = []
+    for n in (1, 2):
+        registros = li.limpiar(li.leer_entrada(foto.parent), LADO_MINIMO)
+        li.normalizar(li.leer_entrada(foto.parent), registros, 224, tmp_path / f"s{n}" / "imagenes")
+        salidas.append((tmp_path / f"s{n}" / registros[0]["salida"]).read_bytes())
+    assert salidas[0] == salidas[1]
+    with Image.open(io.BytesIO(salidas[0])) as img:
+        assert not img.getexif() and "exif" not in img.info
+
+
+def test_bomba_de_descompresion_se_descarta_sin_tumbar_la_limpieza():
+    bomba = io.BytesIO()
+    Image.new("1", (15000, 15000)).save(bomba, "PNG")  # 27 KB, 225 Mpx
+    r = por_nombre(li.limpiar(iter([("ok.png", png_bytes(1)), ("bomba.png", bomba.getvalue())]), LADO_MINIMO))
+    assert r["ok.png"]["serie"] and r["bomba.png"]["motivo"] is not None
+
+
+def test_zip_con_miembro_corrupto_se_descarta_sin_tumbar_la_limpieza(tmp_path):
+    ruta_zip = tmp_path / "crc.zip"
+    with zipfile.ZipFile(ruta_zip, "w", zipfile.ZIP_STORED) as z:
+        z.writestr("maria_perez.png", png_bytes(2))
+        z.writestr("ok.png", png_bytes(3))
+    datos_zip = bytearray(ruta_zip.read_bytes())
+    datos_zip[datos_zip.find(b"IDAT") + 10] ^= 0xFF  # rompe el CRC del primer miembro
+    ruta_zip.write_bytes(bytes(datos_zip))
+    r = por_nombre(li.limpiar(li.leer_entrada(ruta_zip), LADO_MINIMO))
+    assert r["ok.png"]["serie"] and r["maria_perez.png"]["motivo"] == "formato_no_soportado"
+
+
+def test_zip_con_nombres_repetidos_no_deja_registros_contradictorios(tmp_path):
+    ruta_zip = tmp_path / "dup.zip"
+    with pytest.warns(UserWarning), zipfile.ZipFile(ruta_zip, "w") as z:
+        z.writestr("a.png", png_bytes(4))
+        z.writestr("a.png", png_bytes(5))
+    registros = li.limpiar(li.leer_entrada(ruta_zip), LADO_MINIMO)
+    assert not any(r["motivo"] and r["serie"] for r in registros)
+    assert len({r["sha256"] for r in registros}) == 2  # ninguna de las dos fotos se pierde
+
+
+def test_cli_escribe_donde_comprobo_y_donde_dice(carpeta, tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    trabajo = tmp_path / "cwd"
+    trabajo.mkdir()
+    r = subprocess.run([sys.executable, "-I", str(SCRIPT), str(carpeta), "--salida", "~/limpio"],
+                       capture_output=True, text=True, cwd=trabajo)
+    assert r.returncode == 0, r.stderr
+    assert not (trabajo / "~").exists()
+    assert (tmp_path / "home" / "limpio" / "manifiesto.json").exists()
+
+
+def test_recorte_no_deja_validas_bajo_el_lado_minimo(tmp_path):
+    (tmp_path / "e").mkdir()
+    (tmp_path / "e" / "justa.png").write_bytes(png_bytes(7, (224, 224)))
+    r = li.limpiar(li.leer_entrada(tmp_path / "e"), LADO_MINIMO)[0]
+    with Image.open(io.BytesIO(li.quitar_interfaz(png_bytes(7, (224, 224))))) as rec:
+        assert r["motivo"] == "resolucion_insuficiente" or min(rec.size) >= LADO_MINIMO

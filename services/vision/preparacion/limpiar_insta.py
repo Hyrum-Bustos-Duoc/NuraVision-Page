@@ -28,6 +28,7 @@ import argparse
 import hashlib
 import io
 import json
+import zlib
 import statistics
 import subprocess
 import sys
@@ -90,13 +91,31 @@ def leer_entrada(ruta: Path) -> Iterator[tuple[str, bytes]]:
         return
     with zipfile.ZipFile(ruta) as z:
         # __MACOSX/ y ._* son metadatos de Finder, no fotos.
-        nombres = sorted(i.filename for i in z.infolist() if not i.is_dir()
-                         and not i.filename.startswith("__MACOSX/") and not Path(i.filename).name.startswith("."))
-        for nombre in nombres:
-            yield nombre, z.read(nombre)
+        miembros = sorted((i for i in z.infolist() if not i.is_dir()
+                           and not i.filename.startswith("__MACOSX/") and not Path(i.filename).name.startswith(".")),
+                          key=lambda i: i.filename)
+        vistos: Counter = Counter()
+        for i in miembros:
+            vistos[i.filename] += 1
+            # Dos miembros con el mismo nombre: se leen por separado y el
+            # segundo lleva sufijo para que los registros no se pisen.
+            nombre = i.filename if vistos[i.filename] == 1 else f"{i.filename}#{vistos[i.filename]}"
+            try:
+                yield nombre, z.read(i)
+            except (zipfile.BadZipFile, OSError, EOFError, zlib.error):
+                # CRC roto: se descarta como ilegible y la corrida sigue.
+                yield nombre, b""
 
 
-def inspeccionar(nombre: str, contenido: bytes, lado_minimo: int) -> dict:
+def lado_tras_recorte(img: Image.Image) -> float:
+    """Lado menor que queda al quitar la interfaz, ya girada la foto segun su EXIF."""
+    ancho, alto = img.size
+    if img.getexif().get(0x0112) in (5, 6, 7, 8):
+        ancho, alto = alto, ancho
+    return min(ancho * (1 - 2 * RECORTE_LATERAL), alto * (1 - RECORTE_INFERIOR))
+
+
+def inspeccionar(nombre: str, contenido: bytes, lado_minimo: int, recortar: bool = True) -> dict:
     """Registro de una foto: sha256 siempre; medidas y dHash solo si es legible."""
     registro = {"archivo": nombre, "sha256": hashlib.sha256(contenido).hexdigest(),
                 "lado_menor": None, "desviacion": None, "motivo": None, "salida": None, "brillo": None}
@@ -106,6 +125,8 @@ def inspeccionar(nombre: str, contenido: bytes, lado_minimo: int) -> dict:
         return registro
     with Image.open(io.BytesIO(contenido)) as img:
         registro["lado_menor"] = min(img.size)
+        if registro["motivo"] is None and recortar and lado_tras_recorte(img) < lado_minimo:
+            registro["motivo"] = "resolucion_insuficiente"
         registro["desviacion"] = round(float(np.asarray(img.convert("L"), dtype=np.float32).std()), 2)
     if registro["motivo"] is None and registro["desviacion"] < DESVIACION_MINIMA:
         registro["motivo"] = "imagen_vacia"
@@ -114,11 +135,11 @@ def inspeccionar(nombre: str, contenido: bytes, lado_minimo: int) -> dict:
     return registro
 
 
-def limpiar(fotos: Iterator[tuple[str, bytes]], lado_minimo: int) -> list[dict]:
+def limpiar(fotos: Iterator[tuple[str, bytes]], lado_minimo: int, recortar: bool = True) -> list[dict]:
     """Registros de todas las fotos, ordenados por nombre. Las validas llevan
     `serie`; las descartadas, `motivo`. Determinista: no depende del orden de
     lectura."""
-    registros = [inspeccionar(n, c, lado_minimo) for n, c in fotos]
+    registros = [inspeccionar(n, c, lado_minimo, recortar) for n, c in fotos]
     candidatas = [{**r, "clase": CLASE} for r in registros if r["motivo"] is None]
     validas, duplicadas = datos._deduplicar(candidatas)
     motivo_de = {d["archivo"]: d["motivo"] for d in duplicadas}
@@ -204,6 +225,8 @@ def main() -> None:
                         help="no quita la interfaz de Instagram (flechas y puntos) de los bordes")
     parser.add_argument("--salida", type=Path, default=SALIDA_POR_DEFECTO, help="carpeta nueva")
     args = parser.parse_args()
+    # Con '~' entre comillas el shell no lo expande: se resuelve una vez y se usa la misma ruta en todo.
+    args.salida = args.salida.expanduser().resolve()
 
     exigir_salida_privada(args.salida)
     if args.salida.exists():
@@ -215,7 +238,7 @@ def main() -> None:
     entrada = ZIP_LOCAL if args.descargar else args.entrada.expanduser()
 
     cfg = cargar_config()
-    registros = limpiar(leer_entrada(entrada), cfg["imagen"]["lado_minimo"])
+    registros = limpiar(leer_entrada(entrada), cfg["imagen"]["lado_minimo"], recortar=not args.sin_recorte)
     normalizar(leer_entrada(entrada), registros, cfg["imagen"]["lado"], args.salida / "imagenes",
               recortar=not args.sin_recorte)
     manifiesto = {
@@ -231,7 +254,7 @@ def main() -> None:
     (args.salida / "informe.txt").write_text(texto)
     # Solo el resumen (conteos); el detalle con nombres queda en informe.txt.
     print(texto.split("\n\n")[0])
-    print(f"Salida: {args.salida.expanduser().resolve()}")
+    print(f"Salida: {args.salida}")
 
 
 if __name__ == "__main__":
