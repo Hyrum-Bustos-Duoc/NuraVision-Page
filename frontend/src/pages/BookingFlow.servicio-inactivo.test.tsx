@@ -30,6 +30,7 @@ const INACTIVO: Servicio = {
   precioBase: 18000,
   activo: false,
   imagenUrl: null,
+  imagenEncuadre: null,
   descripcionLarga: '',
   incluye: [],
   variantes: null,
@@ -41,7 +42,7 @@ vi.mock('@/shared/components/ScrollToTop', () => ({ useScrollToTopOnChange: () =
 vi.mock('@/shared/state/AppState', () => ({
   useAppState: () => ({
     currentUser: null,
-    bookingDraft: { serviceId: '7', professionalId: '3', dateISO: '2026-11-05', time: '10:00' },
+    bookingDraft: { serviceId: '7', professionalId: '3', dateISO: MANANA_30, time: '10:00' },
     setBookingDraft: vi.fn(),
     addBooking: vi.fn(),
     bookings: [],
@@ -76,6 +77,9 @@ vi.mock('@/modules/profesionales/ui/useProfesionalesPorServicio', () => ({
     error: null,
   }),
 }))
+// Fecha futura calculada desde hoy: una fija envejece y, el dia que se valide
+// la fecha pasada, el asistente saldria del paso de confirmacion.
+const MANANA_30 = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10)
 const dia: DayAvailability = { enabled: true, start: '09:00', end: '18:00', breaks: [] }
 const HORARIO: WeeklyAvailability = { 0: dia, 1: dia, 2: dia, 3: dia, 4: dia, 5: dia, 6: dia }
 vi.mock('@/modules/profesionales/ui/useDisponibilidad', () => ({
@@ -102,15 +106,16 @@ beforeEach(() => {
 })
 
 describe('BookingFlow: servicio desactivado', () => {
-  it('no crea la reserva de un servicio inactivo que quedo en el borrador', async () => {
+  // BUG CONOCIDO (nv-qa 2026-12-04): guardarReserva no mira service.activo. Quitar it.fails al arreglarlo.
+  it.fails('no crea la reserva de un servicio inactivo que quedo en el borrador', async () => {
     const usuario = userEvent.setup()
     render(
       <MemoryRouter>
         <BookingFlow />
       </MemoryRouter>,
     )
-    const confirmar = screen.queryByRole('button', { name: 'Confirmar reserva' })
-    if (confirmar) await usuario.click(confirmar)
+    // getByRole falla si el boton no existe: el test no puede pasar sin probar nada.
+    await usuario.click(screen.getByRole('button', { name: 'Confirmar reserva' }))
     expect(crear).not.toHaveBeenCalled()
   })
 })

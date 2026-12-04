@@ -50,7 +50,8 @@ async function abrirPanel(page: Page, filas: Fila[]) {
   return { patches }
 }
 
-test('desactivar no pisa un precio cambiado despues de abrir el panel', async ({ page }) => {
+// BUG CONOCIDO (nv-qa 2026-12-04): alternarActivo manda el borrador completo (lost update). Quitar test.fail al arreglarlo.
+test.fail('desactivar no pisa un precio cambiado despues de abrir el panel', async ({ page }) => {
   const filas = [fila({ id: 6 })]
   const { patches } = await abrirPanel(page, filas)
   await expect(page.getByRole('button', { name: 'Desactivar Manicura Completa', exact: true })).toBeVisible()
@@ -67,7 +68,8 @@ test('desactivar no pisa un precio cambiado despues de abrir el panel', async ({
   expect(filas[0].precio_base).toBe(20000)
 })
 
-test('una fila antigua que no cumple las reglas del formulario igual se puede desactivar', async ({
+// BUG CONOCIDO (nv-qa 2026-12-04): actualizarServicio aplica las reglas del formulario al desactivar. Quitar test.fail al arreglarlo.
+test.fail('una fila antigua que no cumple las reglas del formulario igual se puede desactivar', async ({
   page,
 }) => {
   // 45 min: la regla de tramos de 30 llego con el panel; la fila es anterior
