@@ -94,16 +94,24 @@ def leer_entrada(ruta: Path) -> Iterator[tuple[str, bytes]]:
         miembros = sorted((i for i in z.infolist() if not i.is_dir()
                            and not i.filename.startswith("__MACOSX/") and not Path(i.filename).name.startswith(".")),
                           key=lambda i: i.filename)
+        usados = {i.filename for i in miembros}
         vistos: Counter = Counter()
         for i in miembros:
             vistos[i.filename] += 1
-            # Dos miembros con el mismo nombre: se leen por separado y el
-            # segundo lleva sufijo para que los registros no se pisen.
-            nombre = i.filename if vistos[i.filename] == 1 else f"{i.filename}#{vistos[i.filename]}"
+            nombre = i.filename
+            if vistos[i.filename] > 1:
+                # Dos miembros con el mismo nombre: el segundo lleva un sufijo
+                # que no choque con ningun otro nombre del zip.
+                n = vistos[i.filename]
+                while f"{i.filename}#{n}" in usados:
+                    n += 1
+                nombre = f"{i.filename}#{n}"
+                usados.add(nombre)
             try:
                 yield nombre, z.read(i)
-            except (zipfile.BadZipFile, OSError, EOFError, zlib.error):
-                # CRC roto: se descarta como ilegible y la corrida sigue.
+            except (zipfile.BadZipFile, OSError, EOFError, zlib.error, RuntimeError, NotImplementedError):
+                # CRC roto, miembro cifrado o compresion no soportada: se
+                # descarta como ilegible y la corrida sigue.
                 yield nombre, b""
 
 
@@ -112,7 +120,8 @@ def lado_tras_recorte(img: Image.Image) -> float:
     ancho, alto = img.size
     if img.getexif().get(0x0112) in (5, 6, 7, 8):
         ancho, alto = alto, ancho
-    return min(ancho * (1 - 2 * RECORTE_LATERAL), alto * (1 - RECORTE_INFERIOR))
+    # Mismo redondeo que quitar_interfaz, para medir exactamente lo que queda.
+    return min(ancho - 2 * round(ancho * RECORTE_LATERAL), alto - round(alto * RECORTE_INFERIOR))
 
 
 def inspeccionar(nombre: str, contenido: bytes, lado_minimo: int, recortar: bool = True) -> dict:

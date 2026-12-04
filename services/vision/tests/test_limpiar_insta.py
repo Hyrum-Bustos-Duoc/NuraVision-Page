@@ -246,6 +246,22 @@ def test_zip_con_nombres_repetidos_no_deja_registros_contradictorios(tmp_path):
     registros = li.limpiar(li.leer_entrada(ruta_zip), LADO_MINIMO)
     assert not any(r["motivo"] and r["serie"] for r in registros)
     assert len({r["sha256"] for r in registros}) == 2  # ninguna de las dos fotos se pierde
+    assert len({r["archivo"] for r in registros}) == len(registros)  # nombres unicos
+
+
+def test_sufijo_de_repetido_no_choca_con_un_archivo_real(tmp_path):
+    ruta_zip = tmp_path / "dup.zip"
+    with pytest.warns(UserWarning), zipfile.ZipFile(ruta_zip, "w") as z:
+        z.writestr("a.png", png_bytes(4))
+        z.writestr("a.png", png_bytes(5))
+        z.writestr("a.png#2", png_bytes(6))
+    nombres = [n for n, _ in li.leer_entrada(ruta_zip)]
+    assert len(set(nombres)) == 3
+
+
+def test_recorte_mide_lo_que_queda_en_el_borde(tmp_path):
+    img = Image.new("RGB", (260, 300), (120, 90, 60))
+    assert li.lado_tras_recorte(img) == 224
 
 
 def test_cli_escribe_donde_comprobo_y_donde_dice(carpeta, tmp_path, monkeypatch):
