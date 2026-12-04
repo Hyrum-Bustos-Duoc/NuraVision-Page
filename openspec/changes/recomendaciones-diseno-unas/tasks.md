@@ -24,12 +24,13 @@ ella fusionada o rebasada (U.9).
 - [x] U.1 Autorización escrita de la clienta (registrada el 2026-11-17;
   ampliación para publicar declarada el 2026-12-01).
 - [x] U.2 Q1–Q5 respondidas el 2026-11-17: Q1 = a, Q2 = a, Q3 = a, Q4 = a
-  (2026-12-18), Q5 = a.
+  (2026-12-18; reemplazada el 2026-12-04 por decisión del dueño: sin fecha
+  de borrado, ver decisión 15 de `design.md`), Q5 = a.
 - [x] U.3 Muestra validada el 2026-12-02: 95 confirmadas, 5 corregidas;
   forma y diseño ≥ 85/100. Se autoriza escalar.
 - [x] U.8 Q6–Q10 respondidas el 2026-12-03: Q6 la CNN nunca bloquea
-  (instalar siempre, métricas informativas); Q7 las copias se mantienen tras
-  el 2026-12-18; Q8 PR #59 cerrado el 2026-12-03; Q9 fotos de cada
+  (instalar siempre, métricas informativas); Q7 las copias se mantienen sin
+  fecha de borrado; Q8 PR #59 cerrado el 2026-12-03; Q9 fotos de cada
   categoría; Q10 muestra + A + B. `etiquetado_por` = `"claude"` en todos los
   lotes.
 - [ ] U.9 **(dueño)** Entregar los archivos de etiquetas de los lotes A y B
@@ -273,6 +274,9 @@ ella fusionada o rebasada (U.9).
 - Umbral de adopción del modelo de forma: descartado el 2026-12-03 (Q6,
   decisión 11 de `design.md`); las métricas solo se reportan.
 - Vaciar el bucket de copias el 2026-12-18: descartado (Q7); se mantienen.
+- Borrar el zip y sus extracciones el 2026-12-18 (Q4): reemplazado el
+  2026-12-04 por decisión del dueño; sin fecha de borrado, solo a petición
+  de la persona fotografiada (decisión 15 de `design.md`).
 - Comparar la regla geométrica con las etiquetas (antigua 3.3): la regla ya
   no decide nada.
 - Quitar `forma_predominante`, `forma`, `forma_fiable` y `contorno` del

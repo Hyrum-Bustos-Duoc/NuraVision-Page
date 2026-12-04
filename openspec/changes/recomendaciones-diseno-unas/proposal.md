@@ -103,7 +103,11 @@ mecanismo; servicios enlazados quedan diferidos (Q8).
     culpa de la CNN de forma (Q6): se instala siempre, sus métricas se
     reportan, y la confianza mínima solo elige entre recomendación por forma
     o general.
-11. Las copias del bucket se mantienen después del 2026-12-18 (Q7).
+11. Las copias del bucket se mantienen sin fecha de borrado (Q7).
+12. **Las fotos y el dataset no tienen fecha de borrado** (decisión del dueño,
+    2026-12-04): el zip, sus extracciones y las copias se borran solo si la
+    persona fotografiada lo pide. Reemplaza Q4 (retención hasta el
+    2026-12-18, decidida el 2026-11-17). Ver decisión 15 de `design.md`.
 
 ## What Changes
 
@@ -198,6 +202,9 @@ mecanismo; servicios enlazados quedan diferidos (Q8).
   sin resultado. Las métricas se reportan (decisión 11 de `design.md`).
 - **Vaciar el bucket de copias el 2026-12-18** si no se renovaba la
   autorización. Descartado el 2026-12-03 (Q7): las copias se mantienen.
+- **Borrar el zip y sus extracciones el 2026-12-18** (Q4 = a, 2026-11-17).
+  Reemplazado el 2026-12-04 por decisión del dueño: no hay fecha de borrado;
+  se borran solo las fotos de quien lo pida.
 - **Entrenar para la defensa solo con muestra + lote A** y dejar el lote B
   para después. Descartado el 2026-12-03 (Q10); queda solo como contingencia
   si B no valida a tiempo.
