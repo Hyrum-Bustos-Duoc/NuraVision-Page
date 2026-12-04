@@ -11,7 +11,6 @@ contenido.
 """
 
 import argparse
-import datetime
 import json
 import re
 from collections import Counter
@@ -30,6 +29,10 @@ MOTIVOS_NO_APTA = ("sin_unas_visibles", "collage", "no_es_foto_de_unas", "duplic
 LOTES = ("muestra", "resto")
 DISENOS = ("con_diseno", "sin_diseno")
 ETIQUETADORES = ("claude", "usuario")
+# Version de las definiciones de design.md con la que se etiqueta. Es el unico
+# valor valido: un registro con otra fecha se etiqueto con definiciones que ya
+# no rigen (spec etiquetado-disenos, «Criterios antiguos»).
+CRITERIOS = "2026-12-01"
 CRITERIOS_CALIDAD = ("esmalte_parejo", "cuticula_limpia", "bordes_limpios", "forma_simetrica")
 CAMPOS = frozenset({
     "sha256", "lote", "apta", "motivo_no_apta", "forma", "diseno", "categorias",
@@ -52,16 +55,6 @@ def _es_bool(v) -> bool:
     return type(v) is bool
 
 
-def _es_fecha(v) -> bool:
-    if not isinstance(v, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", v):
-        return False
-    try:
-        datetime.date.fromisoformat(v)
-    except ValueError:
-        return False
-    return True
-
-
 def _errores_registro(r) -> list[str]:
     if not isinstance(r, dict):
         return ["no es un objeto"]
@@ -76,8 +69,8 @@ def _errores_registro(r) -> list[str]:
         errores.append(f"lote fuera de {LOTES}")
     if r["etiquetado_por"] not in ETIQUETADORES:
         errores.append(f"etiquetado_por fuera de {ETIQUETADORES}")
-    if not _es_fecha(r["criterios"]):
-        errores.append("criterios debe ser una fecha AAAA-MM-DD")
+    if r["criterios"] != CRITERIOS:
+        errores.append(f"criterios debe ser {CRITERIOS!r}")
     if not _es_bool(r["publicable"]):
         errores.append("publicable debe ser booleano")
     if not _es_bool(r["apta"]):
@@ -135,6 +128,9 @@ def validar(registros) -> None:
     """Rechaza el archivo entero si algun registro falla o un sha256 se repite."""
     if not isinstance(registros, list):
         raise ValueError("el archivo debe ser una lista JSON de registros")
+    if not registros:
+        # Una lista vacia pasaria todas las reglas y la agregacion daria reglas vacias.
+        raise ValueError("el archivo no tiene registros")
     errores = [f"registro {i}: {e}" for i, r in enumerate(registros) for e in _errores_registro(r)]
     vistos = Counter(r["sha256"] for r in registros if isinstance(r, dict) and isinstance(r.get("sha256"), str))
     repetidos = sum(n - 1 for n in vistos.values() if n > 1)
@@ -144,8 +140,17 @@ def validar(registros) -> None:
         raise ValueError("etiquetas invalidas:\n" + "\n".join(errores))
 
 
+def _sin_claves_repetidas(pares: list[tuple]) -> dict:
+    # json.loads se queda con el ultimo valor de una clave repetida sin avisar:
+    # un `"forma"` duplicado esconderia la etiqueta que se reviso. La clave no
+    # se muestra por la misma razon que los campos extra.
+    if len({k for k, _ in pares}) != len(pares):
+        raise ValueError("etiquetas invalidas: un objeto JSON repite una clave")
+    return dict(pares)
+
+
 def cargar(ruta: Path) -> list[dict]:
-    registros = json.loads(ruta.read_text())
+    registros = json.loads(ruta.read_text(), object_pairs_hook=_sin_claves_repetidas)
     validar(registros)
     return registros
 

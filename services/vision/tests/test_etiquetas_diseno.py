@@ -4,6 +4,7 @@ Registros sinteticos: ningun test abre el zip ni las capturas. El unico
 archivo real que se lee es el de etiquetas versionado, que no tiene imagenes.
 """
 
+import json
 from pathlib import Path
 
 import pytest
@@ -169,6 +170,7 @@ def test_sha256_repetido_rechaza_el_archivo():
     {"etiquetado_por": "modelo"},
     {"criterios": "2026-13-01"},
     {"criterios": "17/11/2026"},
+    {"criterios": "2026-11-17"},  # Criterios antiguos: fecha valida, version que ya no rige
 ])
 def test_valores_fuera_de_dominio_se_rechazan(cambio):
     with pytest.raises(ValueError, match="registro 0"):
@@ -178,6 +180,21 @@ def test_valores_fuera_de_dominio_se_rechazan(cambio):
 def test_archivo_que_no_es_lista_se_rechaza():
     with pytest.raises(ValueError, match="lista JSON"):
         validar({"registros": []})
+
+
+def test_archivo_vacio_se_rechaza():
+    with pytest.raises(ValueError, match="no tiene registros"):
+        validar([])
+
+
+def test_clave_repetida_rechaza_el_archivo_sin_mostrar_valores(tmp_path):
+    # Con json.loads normal ganaria el segundo "forma" y el primero se perderia en silencio.
+    texto = json.dumps([registro()]).replace('"forma": "ovalada"', '"forma": "ovalada", "forma": "@alguien_ig"')
+    ruta = tmp_path / "etiquetas.json"
+    ruta.write_text(texto)
+    with pytest.raises(ValueError, match="repite una clave") as e:
+        cargar(ruta)
+    assert "@alguien_ig" not in str(e.value)
 
 
 def test_archivo_versionado_pasa_el_validador():
