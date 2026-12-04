@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, Trash2, Upload } from 'lucide-react'
+import { AlertTriangle, Camera, Trash2, Upload } from 'lucide-react'
 import { useAppState } from '@/shared/state/AppState'
 import { AppImage, Button, FilterPills, Kicker } from '@/shared/ui/ui'
 import { useScrollToTopOnChange } from '@/shared/components/ScrollToTop'
@@ -59,6 +59,7 @@ export default function AIAnalysis() {
   const [errorAnalisis, setErrorAnalisis] = useState<string | null>(null)
   const [arrastrando, setArrastrando] = useState(false)
   const inputFoto = useRef<HTMLInputElement>(null)
+  const inputCamara = useRef<HTMLInputElement>(null)
   const peticion = useRef<AbortController | null>(null)
   const urlActual = useRef<string | null>(null)
 
@@ -101,12 +102,14 @@ export default function AIAnalysis() {
     elegirFoto(undefined)
     // Sin esto, volver a elegir el mismo archivo no dispara onChange.
     if (inputFoto.current) inputFoto.current.value = ''
+    if (inputCamara.current) inputCamara.current.value = ''
   }
 
   function soltarFoto(archivo: File | undefined) {
     if (!archivo) return
     // Venga del arrastre o del selector, el input no debe conservar un archivo que ya no es la foto elegida.
     if (inputFoto.current) inputFoto.current.value = ''
+    if (inputCamara.current) inputCamara.current.value = ''
     if (!esFotoValida(archivo)) {
       elegirFoto(undefined)
       setErrorAnalisis('Ese archivo no es una foto válida. Usa una imagen JPG, PNG o WebP.')
@@ -328,6 +331,31 @@ export default function AIAnalysis() {
               }}
             />
           </label>
+
+          {/* Fuera del <label>: dentro abriria el selector de archivos. `capture` abre la camara
+              trasera en moviles; el selector con tipos MIME explicitos no la ofrece en Android. */}
+          <button
+            type="button"
+            onClick={() => inputCamara.current?.click()}
+            className="mt-3 inline-flex items-center gap-2 rounded-full border border-line bg-paper px-5 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-ivory sm:hidden"
+          >
+            <Camera className="h-4 w-4" />
+            Tomar foto con la cámara
+          </button>
+          <input
+            ref={inputCamara}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="hidden"
+            data-testid="input-camara"
+            onChange={(e) => {
+              const archivo = e.target.files?.[0]
+              if (!archivo) return
+              if (esFotoValida(archivo)) elegirFoto(archivo)
+              else soltarFoto(archivo)
+            }}
+          />
 
           {foto && (
             <div className="mt-4 flex flex-wrap items-end gap-4">
