@@ -49,7 +49,9 @@ Comprobación rápida: `curl localhost:8000/salud` debe responder
 Si `segmentador_cargado` sale `false`, el servicio detecta uñas igual pero todas
 salen con `forma: null` (falta `models/segmentador_unas.xml`, ver más abajo).
 `clasificador_clinico_cargado` es `false` mientras no haya un modelo clínico
-entrenado (ver "Reporte clínico").
+entrenado (ver "Reporte clínico"). `/salud` trae además `primer_plano_activo` y
+`clasificador_forma_cargado` (ver "Forma de la foto"); ninguno cambia `ok`, que
+es siempre `true`.
 
 El frontend (`cd frontend && npm run dev`) lo busca en
 `http://localhost:8000`. Para otra dirección, define `VITE_VISION_API_URL` en
@@ -87,6 +89,63 @@ con el dedo hacia arriba), más la forma:
 
 `ResultadoAnalisis.forma_predominante` es la forma fiable más frecuente entre las
 uñas medidas; si hay empate o ninguna es fiable, es `null`.
+
+### Forma de la foto (CNN de forma)
+
+Contrato completo en `openspec/changes/recomendaciones-diseno-unas/design.md`.
+La respuesta trae dos campos aditivos (los consumidores antiguos los ignoran):
+
+| Campo | Valor |
+|---|---|
+| `forma_unas` | `{estado, motivo, forma, confianza}`; `null` solo si el análisis es `no_concluyente`. En un `ok` siempre viene |
+| `modelo_forma` | `{nombre, version}` del modelo de forma cargado, o `null` si no hay ninguno |
+
+| `forma_unas.estado` | `motivo` | `forma` | `confianza` |
+|---|---|---|---|
+| `ok` | `null` | una de las 5 formas | probabilidad bruta 0..1, 3 decimales |
+| `no_concluyente` | `modelo_no_entrenado`, `clasificacion_fallida`, `otra_forma`, `confianza_baja` o `clase_no_fiable` | `null` | `null` |
+
+Precedencia al clasificar: `clasificacion_fallida` (excepción, NaN, salida que
+no suma 1 o más de 2 s), `otra_forma`, `confianza_baja` (`round(p, 3)` bajo
+`confianza_minima_forma`), `clase_no_fiable`. `modelo_no_entrenado` se decide al
+arrancar. Ningún fallo del modelo de forma cambia `estado`, uñas ni reporte
+clínico, ni produce un 5xx. Decide solo si las recomendaciones de diseño van
+por forma o en general.
+
+El modelo se busca en `models/forma/` (`modelo.tflite`, `etiquetas.json`,
+`metadatos.json` con `tarea: "forma"` y `confianza_minima_forma`), o en
+`VISION_FORMA=/ruta/carpeta`. Sin él, `clasificador_forma_cargado` es `false`.
+
+### Recomendaciones de diseño
+
+`GET /recomendaciones/diseno?forma=<forma>`, con `forma` opcional. Solo lee
+`forma`; otros parámetros se ignoran. Nunca recibe imágenes.
+
+| Caso | HTTP | Cuerpo |
+|---|---|---|
+| `forma` con lista propia | 200 | `estado: "ok"`, `base: "forma"`, `motivo_general: null` |
+| `forma` con lista vacía | 200 | `estado: "ok"`, `base: "general"`, `motivo_general: "pocos_datos_forma"` |
+| Sin `forma` | 200 | `estado: "ok"`, `base: "general"`, `motivo_general: "sin_forma"` |
+| Sin reglas válidas, o `general` vacía | 200 | `estado: "sin_datos"`, `recomendaciones: []` |
+| `forma` fuera de las 5 (exacto, sensible a mayúsculas), vacía o repetida | 400 | `{codigo: "forma_invalida", detalle}` |
+
+Cada respuesta trae `forma` (eco), `aviso` (texto fijo), `version_reglas`
+(`null` sin reglas) y de 1 a 3 `recomendaciones` con `categoria`, `frecuencia`,
+`afinidad`, `imagenes`, `nombre`, `descripcion` y de 0 a 6 `fotos`
+(`{sha256, url}`). El shape está en `app/schemas/recomendaciones.py`.
+
+Las reglas se leen al arrancar de `app/vision/reglas_diseno.json` (lo genera la
+tarea 2.4 de esa propuesta). Si falta o no valida, el motivo va al log y todo
+sale `sin_datos`; la API arranca igual.
+
+**Fotos.** Se firman en una sola petición al bucket privado
+`referencias-diseno` (objetos `insta/<sha256>.jpg`, válidas 3600 s, espera
+máxima 3 s), con `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` del entorno.
+La `url` es `SUPABASE_URL + "/storage/v1" + signedURL`. Sin esas variables, con
+una `SUPABASE_URL` que no empieza por `https://`, o si Storage falla, todas las
+`fotos` salen `[]` y el resto de la respuesta no cambia. Un objeto borrado del
+bucket simplemente no aparece. La clave salta toda la RLS: solo va en el
+entorno del servidor, nunca en el repositorio, en logs ni en el frontend.
 
 ### Reporte clínico (orientativo)
 

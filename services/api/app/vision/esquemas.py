@@ -196,6 +196,38 @@ class Modelo(BaseModel):
     version: str
 
 
+MotivoForma = Literal[
+    "modelo_no_entrenado",  # no hay clasificador de forma cargado (ausente o fallo al cargar)
+    "confianza_baja",  # round(p, 3) bajo confianza_minima_forma del modelo
+    "clase_no_fiable",  # la clase predicha esta en clases_no_fiables del modelo
+    "otra_forma",  # la clase predicha es otra_forma (bailarina, squoval...), con cualquier confianza
+    "clasificacion_fallida",  # excepcion, mas de 2 s o salida que no es una distribucion
+]
+
+
+class FormaUnas(BaseModel):
+    """Forma de las unas de la foto entera segun la CNN de forma, o su abstencion.
+
+    Interpretacion de un modelo, no medicion. Decide solo si la recomendacion de
+    diseno va por forma o en general; nunca si se analiza la foto.
+    """
+
+    estado: Literal["ok", "no_concluyente"]
+    motivo: MotivoForma | None
+    # Forma (las 5) excluye otra_forma por tipo: otra_forma nunca sale como forma.
+    forma: Forma | None
+    # Probabilidad bruta del softmax, redondeada a 3 decimales: la misma cifra que
+    # se comparo con confianza_minima_forma.
+    confianza: float | None = Field(ge=0, le=1)
+
+    @model_validator(mode="after")
+    def _invariantes(self) -> "FormaUnas":
+        ok = self.estado == "ok"
+        if ok != (self.motivo is None) or ok != (self.forma is not None) or ok != (self.confianza is not None):
+            raise ValueError("ok lleva forma y confianza sin motivo; no_concluyente lleva motivo sin forma ni confianza")
+        return self
+
+
 class ResultadoAnalisis(BaseModel):
     # "ok": se detecto al menos una una. "no_concluyente": no se pudo, ver motivo.
     estado: Literal["ok", "no_concluyente"]
@@ -214,11 +246,21 @@ class ResultadoAnalisis(BaseModel):
     # None si no hay clasificador clinico cargado. Obligatorio (sin default) para
     # que ningun camino de analizar() se olvide de decirlo.
     modelo_clinico: Modelo | None
+    # Aditivos, con default None para no romper a quien construye un resultado sin
+    # ellos. analizar() siempre trae forma_unas en un ok (lo prueba test_forma_cnn.py);
+    # Pydantic solo impone la otra direccion: no_concluyente => forma_unas None.
+    forma_unas: FormaUnas | None = None
+    # El modelo de forma cargado, sea cual sea el estado. None si no hay ninguno.
+    modelo_forma: Modelo | None = None
 
     @model_validator(mode="after")
     def _invariantes(self) -> "ResultadoAnalisis":
         if (self.estado == "ok") != (self.modo is not None) or (self.estado == "ok") != bool(self.unas):
             raise ValueError("ok exige modo y unas; no_concluyente no lleva ninguno")
+        if self.estado == "no_concluyente" and self.forma_unas is not None:
+            raise ValueError("no_concluyente no lleva forma_unas")
+        if self.forma_unas is not None and (self.modelo_forma is None) != (self.forma_unas.motivo == "modelo_no_entrenado"):
+            raise ValueError("modelo_forma es None si y solo si forma_unas.motivo es modelo_no_entrenado")
         if self.modo == "primer_plano":
             # Una sola: el clasificador ve la foto entera, no sabe separar varias unas.
             if self.manos != 0 or len(self.unas) != 1:
@@ -234,5 +276,6 @@ class ResultadoAnalisis(BaseModel):
 class ErrorApi(BaseModel):
     # Codigo estable para que el frontend decida el mensaje; "detalle" es solo
     # para humanos y los logs.
-    codigo: Literal["imagen_invalida", "imagen_muy_grande", "modelo_no_disponible"]
+    # forma_invalida: GET /recomendaciones/diseno (app/routers/recomendaciones.py).
+    codigo: Literal["imagen_invalida", "imagen_muy_grande", "modelo_no_disponible", "forma_invalida"]
     detalle: str

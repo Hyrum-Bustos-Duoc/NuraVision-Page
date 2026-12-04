@@ -9,7 +9,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .vision import clinico
+from .routers.recomendaciones import router as recomendaciones_router
+from .services import firma_fotos, recomendaciones
+from .vision import clinico, forma_cnn
 from .vision.router import router as vision_router
 from .vision.unas import AnalizadorUnas, ModeloNoDisponible
 
@@ -18,6 +20,12 @@ RUTA_MODELO = Path(os.environ.get("VISION_MODELO", RAIZ / "models" / "hand_landm
 RUTA_SEGMENTADOR = Path(os.environ.get("VISION_SEGMENTADOR", RAIZ / "models" / "segmentador_unas.xml"))
 # Carpeta `exportado/` del entrenamiento de estado_clinico, copiada a mano (tarea U.5).
 RUTA_CLINICO = Path(os.environ.get("VISION_CLINICO", RAIZ / "models" / "estado_clinico"))
+# Carpeta exportada del entrenamiento de forma (tarea 2.3). Opcional: sin ella
+# forma_unas sale no_concluyente/modelo_no_entrenado.
+RUTA_FORMA = Path(os.environ.get("VISION_FORMA", RAIZ / "models" / "forma"))
+# Lo escribe la agregacion (tarea 2.4). Vive bajo app/ porque el Dockerfile de
+# Render solo copia app/; sin variable de entorno: tiene que ir dentro de la imagen.
+RUTA_REGLAS_DISENO = Path(__file__).resolve().parent / "vision" / "reglas_diseno.json"
 # Se versiona con el codigo: son textos, no datos de nadie.
 RUTA_TEXTOS_CLINICOS = Path(__file__).resolve().parent / "vision" / "textos_clinicos.toml"
 # Origenes del frontend en desarrollo. En produccion se fija con VISION_ORIGENES.
@@ -36,8 +44,9 @@ async def ciclo_de_vida(app: FastAPI):
     app.state.analizador = None
     app.state.motivo_sin_modelo = ""
     clasificador = clinico.cargar_opcional(RUTA_CLINICO, RUTA_TEXTOS_CLINICOS)
+    clasificador_forma = forma_cnn.cargar_opcional(RUTA_FORMA)
     try:
-        app.state.analizador = AnalizadorUnas(RUTA_MODELO, RUTA_SEGMENTADOR, clasificador)
+        app.state.analizador = AnalizadorUnas(RUTA_MODELO, RUTA_SEGMENTADOR, clasificador, clasificador_forma)
     except ModeloNoDisponible as exc:
         # La API arranca igual: /salud lo informa y /vision/analizar responde 503.
         log.error("Sin detector de manos: %s", exc)
@@ -54,6 +63,9 @@ async def ciclo_de_vida(app: FastAPI):
             RUTA_CLINICO / clinico.ARCHIVO_REFERENCIA,
         )
     app.state.primer_plano_activo = app.state.analizador is not None and con_puerta
+    # Ninguno de los dos tumba el arranque: sin reglas, sin_datos; sin Storage, fotos [].
+    app.state.reglas_diseno = recomendaciones.cargar_reglas(RUTA_REGLAS_DISENO)
+    app.state.storage_fotos = firma_fotos.desde_entorno()
     yield
 
 
@@ -65,6 +77,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(vision_router)
+app.include_router(recomendaciones_router)
 
 
 @app.exception_handler(StarletteHTTPException)
@@ -92,4 +105,5 @@ def salud(request: Request) -> dict:
         "segmentador_cargado": analizador is not None and analizador.mide_forma,
         "clasificador_clinico_cargado": analizador is not None and analizador.clasifica,
         "primer_plano_activo": request.app.state.primer_plano_activo,
+        "clasificador_forma_cargado": analizador is not None and analizador.clasifica_forma,
     }
