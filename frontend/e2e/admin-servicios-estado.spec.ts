@@ -83,13 +83,16 @@ test.fail('una fila antigua que no cumple las reglas del formulario igual se pue
   expect(patches).toHaveLength(1)
 })
 
-// Guarda: los dos test.fail de arriba dependen de estos botones. Si se renombran, esto se pone
-// en rojo en vez de que los test.fail sigan "esperadamente" en verde.
-test('guarda: el panel ofrece Desactivar con los nombres usados por los tests de bugs', async ({ page }) => {
+// Guarda: los dos test.fail de arriba dependen de los botones "Desactivar ..." y "Activar ...".
+// Si se renombra cualquiera de los dos, esto se pone en rojo en vez de que los test.fail sigan
+// "esperadamente" en verde por el timeout del locator.
+test('guarda: el panel ofrece Desactivar y Activar con los nombres usados por los tests de bugs', async ({ page }) => {
   await abrirPanel(page, [
     fila({ id: 6 }),
     fila({ id: 9, nombre: 'Esmaltado Express', duracion_minutos: 45, abono: 3000 }),
+    fila({ id: 11, nombre: 'Servicio Pausado', activo: false }),
   ])
   await expect(page.getByRole('button', { name: 'Desactivar Manicura Completa', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Desactivar Esmaltado Express', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Activar Servicio Pausado', exact: true })).toBeVisible()
 })

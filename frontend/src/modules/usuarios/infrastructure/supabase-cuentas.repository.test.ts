@@ -38,6 +38,7 @@ const ALTA = {
 describe('EdgeCuentasRepository: motivo del fallo', () => {
   // Guarda: fija el sintoma actual. Si el mock de fetch o el cliente se rompen, el error seria
   // otro y los it.fails de abajo pasarian en verde sin probar nada.
+  // Al arreglar motivo() este guarda pasa a rojo a proposito: actualizarlo o quitarlo junto con los it.fails.
   it('guarda: hoy un no-2xx llega con el mensaje generico de la libreria', async () => {
     respuesta.status = 422
     respuesta.cuerpo = { error: 'x' }

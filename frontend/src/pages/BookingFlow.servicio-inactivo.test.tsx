@@ -125,7 +125,8 @@ describe('BookingFlow: servicio desactivado', () => {
         <BookingFlow />
       </MemoryRouter>,
     )
-    // getByRole falla si el boton no existe: el test no puede pasar sin probar nada.
+    // Dentro de it.fails una excepcion de getByRole tambien cuenta como "fallo esperado":
+    // lo que impide que pase en vacio es el test guarda de arriba, no esta linea.
     await usuario.click(screen.getByRole('button', { name: 'Confirmar reserva' }))
     expect(crear).not.toHaveBeenCalled()
   })
