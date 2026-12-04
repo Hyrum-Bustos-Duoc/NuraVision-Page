@@ -242,11 +242,11 @@ repositorio. La consola solo muestra conteos y metricas.
 
 | Que | Donde | Retencion |
 |---|---|---|
-| Fotos y `subgrupos.csv` | Solo en el Drive del proyecto. Nunca en el repo, ni en logs, ni en el notebook | **Pendiente de confirmar por el responsable.** Propuesta: borrar al cierre del semestre (2026-12-18) salvo consentimiento escrito para un uso posterior |
+| Fotos y `subgrupos.csv` | Solo en el Drive del proyecto. Nunca en el repo, ni en logs, ni en el notebook | Se mantienen, sin fecha de borrado (decision del 2026-12-04). Se borran si la persona fotografiada lo pide |
 | `particion.json` (nombres de archivo y hash) | Drive, `artifacts/` | Igual que las fotos |
 | Modelos y reportes (sin imagenes) | Drive, `artifacts/` | Mientras el modelo este en uso |
 | Archivo de series y lista de casi-duplicados (nombres de archivo) | Drive o disco de quien los escribe, fuera del repo | Igual que las fotos |
-| Fotos del arnes, su anotacion (puede incluir tono de piel) y sus resultados | Disco de quien lo ejecuta, fuera del repo (el arnes se niega a usar el repo) | **Pendiente de confirmar** (U.8). Propuesta: 2026-12-18. Solo con consentimiento escrito de cada persona |
+| Fotos del arnes, su anotacion (puede incluir tono de piel) y sus resultados | Disco de quien lo ejecuta, fuera del repo (el arnes se niega a usar el repo) | Se mantienen, sin fecha de borrado (decision del 2026-12-04). Solo con consentimiento escrito de cada persona |
 
 La consola muestra solo conteos, nunca nombres de archivo, porque un nombre
 puede identificar a una persona. Antes de usar cualquier foto hay que contar
