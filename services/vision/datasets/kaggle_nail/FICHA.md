@@ -216,7 +216,7 @@ identicos byte a byte (sha256 `8eca1e74…`).
 
 | Que | Donde | Retencion |
 |---|---|---|
-| Imagenes (zip y descomprimido) | Solo en la maquina o el Drive de quien las use. Nunca en el repo | Hasta que se reemplace por un dataset propio. Propuesta: borrar al cierre del semestre (2026-12-18), **pendiente de confirmar** |
+| Imagenes (zip y descomprimido) | Solo en la maquina o el Drive de quien las use. Nunca en el repo | Se mantienen, sin fecha de borrado (decision del 2026-12-04). Se borran si la persona fotografiada lo pide |
 | `particion.json`, esta ficha | Repositorio | Mientras el dataset siga en uso. Al retirarlo se borra la carpeta y se actualiza el indice |
 
 Aunque sean publicas, son fotos de dedos de personas reales. Se aplican las

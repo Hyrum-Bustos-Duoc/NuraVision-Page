@@ -195,45 +195,54 @@ linea (asi cada correccion de U.3 es un diff de una linea). Validador:
 
 Etiquetado a ojo por Claude el 2026-12-01, imagen por imagen a resolucion
 original, con las definiciones de `design.md` (`criterios: "2026-12-01"`,
-`etiquetado_por: "claude"`, `publicable: false` en todas). **Sin validar
-todavia por el usuario (U.3).**
+`etiquetado_por: "claude"`, `publicable: false` en todas). Validado por el
+usuario en U.3 el 2026-12-02 (seccion 8): 5 registros corregidos, que pasaron
+a `etiquetado_por: "usuario"`.
+
+Conteos tras U.3, sacados del validador sobre `etiquetas.json` (2026-12-04):
 
 | | Imagenes |
 |---|---|
 | Etiquetadas | 100 |
-| Aptas | 99 |
-| Con diseno / sin diseno | 92 / 7 |
+| Aptas | 100 |
+| Con diseno / sin diseno | 93 / 7 |
 | Publicables | 0 |
 
-| Forma (aptas) | Imagenes |
-|---|---|
-| ovalada | 31 |
-| almendra | 29 |
-| redonda | 21 |
-| cuadrada | 16 |
-| stiletto | 0 |
-| otra_forma | 1 |
-| no_determinable | 1 |
+| Forma (aptas) | Imagenes | De ellas `con_diseno` (= `N(f)`) |
+|---|---|---|
+| almendra | 30 | 30 |
+| ovalada | 30 | 28 |
+| redonda | 20 | **19** |
+| cuadrada | 19 | **16** |
+| stiletto | 0 | 0 |
+| otra_forma | 0 | 0 |
+| no_determinable | 1 | 0 |
+
+**`redonda` y `cuadrada` no llegan a `N(f) >= 20`.** `N(f)` cuenta solo las
+aptas `con_diseno` (`design.md`, «Definiciones»), y las 7 `sin_diseno` (3
+cuadradas, 2 ovaladas, 1 redonda, 1 no_determinable) no cuentan. Con solo esta
+muestra, sus listas por forma salen `[]`; dependen del resto del dataset.
 
 | Categoria (una imagen cuenta en hasta 3) | Imagenes |
 |---|---|
-| arte_a_mano | 62 |
+| arte_a_mano | 63 |
 | francesa | 30 |
 | color_solido | 27 |
 | glitter | 22 |
 | pedreria_3d | 18 |
-| cromado | 15 |
+| cromado | 16 |
 | degradado | 10 |
 | otro | 0 |
 
-`bien_hecha` (calculada): `true` 86, `null` 6, `false` 7. **Es el campo menos
+`bien_hecha` (calculada): `true` 87, `null` 6, `false` 7. **Es el campo menos
 fiable**: a 575 px casi no se ven manchas de cuticula ni bordes, y los 7
 `false` son fotos de «antes» (unas naturales sin arreglar o esmalte gastado).
 No filtra nada (Q2 = a).
 
 ### Interpretaciones que las definiciones no cierran
 
-Se aplicaron igual en las 100; U.3 decide si se mantienen.
+Se aplicaron igual en las 100. En U.3 el usuario no corrigio ninguna categoria
+ni ningun `diseno`; solo la 7 quedo corregida.
 
 1. **`color_solido` en disenos mixtos**: se anota cuando al menos la mitad de
    las unas visibles son de un solo color sin decoracion. Una una de acento
@@ -250,9 +259,11 @@ Se aplicaron igual en las 100; U.3 decide si se mantienen.
 5. **Mas de 3 categorias aplicables** (3 imagenes): se eligieron las 3 que
    cubren mas unas.
 6. **Fotos de «antes»** (unas naturales sin esmalte): aptas, `sin_diseno`.
-7. **Bailarina/coffin**: `otra_forma` (1 imagen).
+7. **Bailarina/coffin**: Claude la etiqueto `otra_forma` (1 imagen,
+   `be2773b6…`); el usuario la corrigio a `cuadrada` en U.3. Ninguna imagen
+   queda en `otra_forma`.
 
-### Dudosas para U.3
+### Dudosas que se revisaron en U.3
 
 | sha256 | Duda |
 |---|---|
@@ -270,7 +281,7 @@ Se aplicaron igual en las 100; U.3 decide si se mantienen.
 | `ca634d53a805c351470c6f912c53c4199fec50818f220ec0978e19d73353d8c9` | 4 categorias aplicables; se omitio `pedreria_3d` |
 | `d3f226a64ed3899515b5fa0d8ec25236a6e1bd4448ca1b8daeb9804b7bde32ef` | 5 categorias aplicables; se omitieron `degradado` y `pedreria_3d` |
 | `d5c80a36c30a5a75a9a02c354a9d458410ded68326add1076b8903020901d9b3` | Rosa con brillo leve: `color_solido` o `cromado` (perlado) |
-| `d8ef93a1661fbfa0865b40b7b256313925e8bfb5d56ff6d42d3afb334d65e3e3` | Reclasificada como apta por el usuario (2026-12-02); estaba `duplicada`: mismo set que `a6d0880a…`, otra foto del mismo carrusel (no otro recorte de la misma foto). Si U.3 lo ve como publicacion distinta, pasa a apta |
+| `d8ef93a1661fbfa0865b40b7b256313925e8bfb5d56ff6d42d3afb334d65e3e3` Claude la marco `duplicada` (mismo set que `a6d0880a…`). El usuario la reclasifico como apta el 2026-12-02: es otra foto del mismo carrusel, no otro recorte de la misma foto |
 | `eea2b787e9127ef2b2c409c924099c23eeef01334e52f7e690d31d652fb871e7` | Esmalte gastado con una rota: `color_solido` con calidad `false` |
 | `ef10f1378628b54309ffa7acf94573341f3c6b43bc6c03fbea5005a17337d84b` | `sin_diseno` con borde libre blanco natural, o francesa |
 | `f13ccb0a1b3875defe686ae4bb8e1891b9053e391ca001b20d9bee0eda90b342` | Una sola una con lamina dorada sobre unas naturales: `cromado` |
@@ -281,19 +292,21 @@ en Q5 (>= 85/100 sin correccion en `forma`).
 
 ## 6. Politica de datos
 
-Resumen de `design.md`, «Politica de datos». Retencion Q4: hasta el
-2026-12-18 salvo renovacion escrita.
+Resumen de `design.md`, «Politica de datos». Retencion: las fotos se
+mantienen sin fecha de borrado y se borran solo si la persona fotografiada lo
+pide (decision del 2026-12-04, decision 15 de `design.md`; reemplaza Q4, que
+fijaba el 2026-12-18).
 
 | Que | Donde | Retencion |
 |---|---|---|
-| `insta-dataset.zip` | Hoy en la raiz del repo, ignorado; fuera del repo tras U.7 | Q4 |
-| Muestra extraida (100) | Directorio fuera del repo | Q4 |
+| `insta-dataset.zip` | Hoy en la raiz del repo, ignorado; fuera del repo tras U.7 | Sin fecha de borrado; se borra si la persona fotografiada lo pide |
+| Muestra extraida (100) | Directorio fuera del repo | Sin fecha de borrado; se borra si la persona fotografiada lo pide |
 | Imagenes enviadas a Claude para etiquetar (las 100 de la muestra, 2026-12-01) | Servicio de IA externo | La del proveedor (autorizado en U.1) |
 | Etiquetas (sha256 + etiquetas + `publicable`) | Este directorio, versionadas | Mientras se usen las reglas |
-| Resultados por imagen de la comparacion (3.3) | Fuera del repo | Q4 |
+| Resultados por imagen de la comparacion (3.3) | Fuera del repo | Igual que las fotos |
 | Conteos agregados | Esta ficha | Permanente; no contienen datos de nadie |
 | Fotos publicadas | Bucket publico `inspiracion-diseno` | Sin fecha (Q7); se retiran con `publicable: false` |
-| Copias de las aptas | Bucket privado `referencias-diseno` | Q4 |
+| Copias de las aptas | Bucket privado `referencias-diseno` | Sin fecha de borrado; se borra la copia de quien lo pida |
 
 No contiene datos biometricos de clientas del estudio.
 
@@ -303,10 +316,6 @@ No contiene datos biometricos de clientas del estudio.
   (seccion 4).
 - **3.3**: comparar la forma a ojo con `forma_predominante` del pipeline con
   el arnes y pasar aqui la matriz agregada.
-- **U.3**: el usuario revisa las 100 etiquetas (cada correccion pone
-  `etiquetado_por: "usuario"`) y aqui se anota el acuerdo por campo y la
-  decision de escalar (Q5: >= 85/100 sin correccion en `forma` y en
-  `diseno`).
 - **U.6**: citar la constancia de la ampliacion para publicar.
 - **U.7**: sacar el zip del directorio del repositorio.
 
