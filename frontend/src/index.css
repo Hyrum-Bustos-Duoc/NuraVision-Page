@@ -194,6 +194,12 @@ body {
   opacity: 0.55;
 }
 
+/* Tailwind 4 deja los botones con el cursor por defecto: sin esto un boton no
+   parece clicable con el raton. Uno deshabilitado conserva el por defecto. */
+:where(button:not(:disabled), [role='button'], summary) {
+  cursor: pointer;
+}
+
 /* Foco visible y consistente en todo lo interactivo. */
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
   outline: 2px solid var(--nv-accent);
@@ -201,35 +207,16 @@ body {
   border-radius: 6px;
 }
 
-/* Imagen pendiente: rayado diagonal del diseño. Reemplazar por fotografia real
-   manteniendo la proporcion. */
+/* Rayado diagonal. En el sitio de clientas ya no se usa como "foto pendiente"
+   (2026-12-03); queda para los paneles: horas bloqueadas de la agenda, el
+   hueco vacio del editor de imagenes y las fotos que faltan en las listas del
+   admin (`AppImage rayado`, `ProductoImagen marcador`). */
 .placeholder-stripes {
   background-color: var(--nv-tint2);
   background-image: repeating-linear-gradient(
     135deg,
     var(--nv-tint2) 0 10px,
     var(--nv-tint5) 10px 20px
-  );
-}
-
-/* La misma idea sobre fondo oscuro (banner combo, visor del análisis IA). */
-.placeholder-stripes-dark {
-  background-color: var(--nv-ink2);
-  background-image: repeating-linear-gradient(
-    135deg,
-    var(--nv-ink2) 0 14px,
-    var(--nv-ink4) 14px 28px
-  );
-}
-
-.placeholder-stripes-lavender {
-  background-color: var(--color-lavender);
-  background-image: repeating-linear-gradient(
-    45deg,
-    rgba(60, 40, 90, 0.08),
-    rgba(60, 40, 90, 0.08) 2px,
-    transparent 2px,
-    transparent 14px
   );
 }
 
@@ -411,6 +398,8 @@ body {
   transition: transform 0.6s var(--ease-out-soft);
 }
 
+/* El zoom del encuadre guardado va en la propiedad `scale` (estiloEncuadre):
+   se compone con este `transform` y el hover queda en zoom x 1.04. */
 .card-hover:hover .zoom-media img,
 .zoom-media:hover img {
   transform: scale(1.04);

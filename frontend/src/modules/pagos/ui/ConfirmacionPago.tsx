@@ -432,11 +432,11 @@ function Acciones({ esReserva = false }: { esReserva?: boolean }) {
     <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
       <Link
         to={esReserva ? '/mis-reservas' : '/tienda'}
-        className={`${boton.primario} ${tamanoBoton.medio} inline-block`}
+        className={`${boton.primario} ${tamanoBoton.medio}`}
       >
         {esReserva ? 'Ver mis reservas' : 'Seguir comprando'}
       </Link>
-      <Link to="/" className={`${boton.secundario} ${tamanoBoton.medio} inline-block`}>
+      <Link to="/" className={`${boton.secundario} ${tamanoBoton.medio}`}>
         Volver al inicio
       </Link>
     </div>

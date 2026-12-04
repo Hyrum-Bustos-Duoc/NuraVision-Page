@@ -226,13 +226,16 @@ test.describe('carruseles de la portada', () => {
     await expect(contador(estudio)).toHaveText('02 / 06')
   })
 
-  test('un carrusel guardado vacio deja la tarjeta a rayas, sin controles', async ({ page }) => {
+  test('un carrusel guardado vacio deja la tarjeta lisa, sin rayas ni controles', async ({ page }) => {
     await page.route('**/rest/v1/contenido_sitio*', (route) =>
       route.fulfill({ json: [{ datos: { carruseles: { estudio: [], tienda: ['/carrusel/inicio/inicio-02.jpg'] } }, actualizado_en: '2026-10-01T12:00:00Z' }] }),
     )
     await page.goto('/')
     const estudio = carrusel(page, /estudio/i).first()
-    await expect(estudio.locator('.placeholder-stripes')).toBeVisible()
+    // Desde 2026-12-03 (interfaz-cliente): fondo liso, sin rayado ni rotulo.
+    await expect(estudio).toBeVisible()
+    await expect(estudio.locator('[class*="placeholder-stripes"]')).toHaveCount(0)
+    await expect(estudio.getByText(/Fotografía ·/)).toHaveCount(0)
     await expect(estudio.getByRole('button')).toHaveCount(0)
     // Con una sola foto tampoco hay flechas ni contador.
     const tienda = carrusel(page, /tienda/i).first()

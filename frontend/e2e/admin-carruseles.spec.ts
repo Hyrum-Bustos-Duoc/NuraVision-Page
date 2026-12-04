@@ -116,7 +116,7 @@ test.describe('panel de contenido · carruseles', () => {
     await expect(estudio.locator('img:not([aria-hidden="true"])')).toHaveAttribute('src', '/carrusel/inicio/inicio-03.jpg')
   })
 
-  test('vaciar un carrusel se publica y la portada queda a rayas', async ({ page }) => {
+  test('vaciar un carrusel se publica y la portada queda lisa, sin rayas', async ({ page }) => {
     const { guardados } = await simularPanelStaff(page)
     await page.goto('/admin/contenido')
     await cabecera(page, 1).click()
@@ -128,7 +128,11 @@ test.describe('panel de contenido · carruseles', () => {
     expect((guardados.at(-1) as Guardado).carruseles.estudio).toEqual([])
 
     await page.goto('/')
-    await expect(page.getByRole('region', { name: /estudio/i }).first().locator('.placeholder-stripes')).toBeVisible()
+    // Desde 2026-12-03 (interfaz-cliente): fondo liso, sin rayado ni rotulo.
+    const estudio = page.getByRole('region', { name: /estudio/i }).first()
+    await expect(estudio).toBeVisible()
+    await expect(estudio.locator('[class*="placeholder-stripes"]')).toHaveCount(0)
+    await expect(estudio.locator('img:not([aria-hidden="true"])')).toHaveCount(0)
   })
 
   test('descartar durante una subida no resucita la lista vieja', async ({ page }) => {

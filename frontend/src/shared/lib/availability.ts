@@ -92,11 +92,23 @@ export function getSlotsForDate(
   return slots
 }
 
+/** Mes (0-11) y anio de hoy en el estudio: el mes con que abre el calendario. */
+export function mesActualEnElEstudio(hoy: string = hoyEnElEstudio()): { year: number; month: number } {
+  const [year, month] = hoy.split('-').map(Number)
+  return { year, month: month - 1 }
+}
+
+export function esMesActual(vista: { year: number; month: number }): boolean {
+  const a = mesActualEnElEstudio()
+  return vista.year < a.year || (vista.year === a.year && vista.month <= a.month)
+}
+
 export function getMonthDays(
   year: number,
   month: number,
   professional: Professional,
   bookings: Booking[],
+  hoy: string = hoyEnElEstudio(),
 ): DayStatus[] {
   const daysInMonth = new Date(year, month + 1, 0).getDate()
   const days: DayStatus[] = []
@@ -106,11 +118,12 @@ export function getMonthDays(
     const slots = getSlotsForDate(dateISO, professional, bookings)
 
     let status: DayStatus['status']
-    if (slots.length === 0) status = 'cerrado'
+    if (dateISO < hoy) status = 'pasado'
+    else if (slots.length === 0) status = 'cerrado'
     else if (slots.some((s) => s.status === 'disponible')) status = 'con_cupos'
     else status = 'sin_cupos'
 
-    days.push({ dateISO, day: dayNumber, status })
+    days.push({ dateISO, day: dayNumber, status, esHoy: dateISO === hoy })
   }
 
   return days

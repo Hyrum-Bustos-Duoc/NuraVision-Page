@@ -3,8 +3,9 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAppState } from '@/shared/state/AppState'
 import { categoryLabel, serviceCategories } from '@/modules/servicios/domain/serviceCategories'
 import { SearchX } from 'lucide-react'
-import { AppImage, Button, EmptyState, FilterPills, Kicker } from '@/shared/ui/ui'
-import type { ServiceCategoryId } from '@/shared/types'
+import { AppImage, Button, EmptyState, FilterPills, Kicker, LinkButton } from '@/shared/ui/ui'
+import { RamaOlivo } from '@/shared/ui/RamaOlivo'
+import type { Encuadre, ServiceCategoryId } from '@/shared/types'
 import type { Servicio } from '../domain/servicio.types'
 import { useServicios } from './useServicios'
 import { fotoDeServicio } from './servicio.imagenes'
@@ -31,6 +32,8 @@ interface ServicioVista {
    * tarjeta nunca cae en el marcador a rayas.
    */
   imagenUrl: string
+  /** Encuadre guardado con la foto; `null` = centrado. */
+  imagenEncuadre: Encuadre | null
 }
 
 function toVista(servicio: Servicio): ServicioVista {
@@ -43,6 +46,7 @@ function toVista(servicio: Servicio): ServicioVista {
     precioBase: servicio.precioBase,
     variantes: servicio.variantes,
     imagenUrl: fotoDeServicio(servicio),
+    imagenEncuadre: servicio.imagenEncuadre,
   }
 }
 
@@ -76,7 +80,9 @@ export default function Services() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-6 py-14">
+    <div className="relative isolate mx-auto max-w-6xl px-6 py-14">
+      {/* Solo desde lg: mas angosto, el parrafo llega hasta donde va la rama. */}
+      <RamaOlivo variante={2} className="right-6 top-6 hidden w-64 lg:block" />
       <Kicker>Catálogo</Kicker>
       <h1 className="mt-2 font-serif-display text-5xl text-ink">Servicios</h1>
       <p className="mt-3 max-w-xl text-base text-muted">
@@ -110,6 +116,7 @@ export default function Services() {
                 <Link to={`/servicios/${s.id}`}>
                   <AppImage
                     src={s.imagenUrl}
+                    encuadre={s.imagenEncuadre}
                     label={s.nombre.split(' ')[0].toUpperCase()}
                     alt={s.nombre}
                     className="aspect-[4/3] w-full"
@@ -131,12 +138,9 @@ export default function Services() {
                     <Button onClick={() => handleReservar(s.id)} className="flex-1">
                       Reservar
                     </Button>
-                    <Link
-                      to={`/servicios/${s.id}`}
-                      className="inline-flex items-center justify-center rounded-full border border-line px-5 py-3 text-sm font-medium text-ink hover:bg-ivory"
-                    >
+                    <LinkButton to={`/servicios/${s.id}`} variant="outline">
                       Detalle
-                    </Link>
+                    </LinkButton>
                   </div>
                 </div>
               </div>

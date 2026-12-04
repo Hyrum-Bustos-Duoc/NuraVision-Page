@@ -51,7 +51,7 @@ export default function DetalleProducto() {
         <p className="mx-auto mt-3 max-w-md text-sm text-nv-muted1">
           {error ?? 'Puede que se haya agotado o dado de baja del catálogo.'}
         </p>
-        <Link to="/tienda" className={`${boton.primario} mt-8 inline-block px-6 py-3 text-[13.5px]`}>
+        <Link to="/tienda" className={`${boton.primario} mt-8 px-6 py-3 text-[13.5px]`}>
           Ir a la tienda
         </Link>
       </div>
@@ -118,7 +118,7 @@ function Detalle({ producto, relacionados }: { producto: Producto; relacionados:
             <button
               type="button"
               onClick={() => agregar(producto.slug, cantidad)}
-              className={`${boton.primario} min-h-12 flex-1 px-5 text-[14px] sm:text-[14.5px]`}
+              className={`${boton.primario} h-12 flex-1 px-5 text-[14px] sm:text-[14.5px]`}
             >
               Agregar al carrito · {formatPrice(producto.precio * cantidad)}
             </button>
@@ -193,6 +193,7 @@ function ServicioVinculado({ servicioId }: { servicioId: string }) {
     <div className="mt-6 flex items-center gap-4 rounded-lg bg-nv-paper2 p-4">
       <AppImage
         src={fotoDeServicio(servicio)}
+        encuadre={servicio.imagenEncuadre}
         alt={servicio.nombre}
         className="h-14 w-14 shrink-0 rounded-md"
       />

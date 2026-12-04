@@ -1,8 +1,8 @@
-import { Link } from 'react-router-dom'
 import { useAppState } from '@/shared/state/AppState'
 import { useEquipoConAgenda } from '@/modules/profesionales/ui/useEquipoConAgenda'
 import { getNextAvailableSlots } from '@/shared/lib/availability'
-import { AppImage, Kicker } from '@/shared/ui/ui'
+import { AppImage, Kicker, LinkButton } from '@/shared/ui/ui'
+import { initialsFromName } from '@/shared/lib/format'
 
 export default function Professionals() {
   // El equipo sale de la base. Antes venia de `useAppState`, que solo conoce
@@ -42,7 +42,8 @@ export default function Professionals() {
               >
                 <AppImage
                   src={p.imageUrl}
-                  label="Retrato"
+                  encuadre={p.imageEncuadre}
+                  label={initialsFromName(p.name)}
                   alt={p.name}
                   className="aspect-[3/4] w-32 shrink-0 rounded-xl sm:w-40"
                 />
@@ -80,12 +81,9 @@ export default function Professionals() {
                       hueco del descendente —medido: 27,45 px bajo el enlace en
                       vez de los 24 del padding de la tarjeta—. */}
                   <div className="mt-4 flex">
-                    <Link
-                      to={`/profesionales/${p.id}`}
-                      className="inline-flex items-center justify-center rounded-full border border-line px-6 py-3 text-sm font-medium text-ink hover:bg-ivory"
-                    >
+                    <LinkButton to={`/profesionales/${p.id}`} variant="outline">
                       Ver perfil
-                    </Link>
+                    </LinkButton>
                   </div>
                 </div>
               </div>

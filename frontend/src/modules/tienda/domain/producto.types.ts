@@ -1,3 +1,5 @@
+import type { Encuadre } from '@/shared/types'
+
 /** Categorias de la tienda. Son ids del dominio, iguales al check de 0013. */
 export type CategoriaProducto = 'unas_manos' | 'cabello' | 'piel' | 'kits' | 'gift_cards'
 
@@ -23,6 +25,8 @@ export interface Producto {
   /** Precio tachado, o `null` si no hay. */
   precioAnterior: number | null
   imagenUrl: string | null
+  /** Encuadre de la foto; `null` = centrado sin zoom. */
+  imagenEncuadre: Encuadre | null
   insignia: InsigniaProducto | null
   /** Servicio en que el estudio lo usa, o `null` (gift card). */
   servicioId: string | null
@@ -58,6 +62,11 @@ export interface DatosProducto {
   precio: number
   precioAnterior: number | null
   imagenUrl: string | null
+  /**
+   * Encuadre de la foto. `undefined` = no tocar la columna (el formulario aun
+   * no lo edita y asi guardar no borra el encuadre); `null` = centrado.
+   */
+  imagenEncuadre?: Encuadre | null
   insignia: InsigniaProducto | null
   servicioId: string | null
   descripcion: string

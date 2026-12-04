@@ -13,19 +13,30 @@ import { ProductoImagen } from './ProductoImagen'
 export function ProductCard({ producto }: { producto: Producto }) {
   const { agregar } = useCarrito()
   const ruta = `/tienda/${producto.slug}`
+  // Sin foto no hay area de imagen (design.md §3): la insignia deja de flotar
+  // sobre la foto y pasa a encabezar el texto, con borde porque el fondo es el
+  // mismo que el de la tarjeta.
+  const insignia = producto.insignia && (
+    <span
+      className={`rounded-full bg-nv-surface px-2.5 py-[5px] text-[10px] uppercase tracking-[0.12em] text-nv-accent ${
+        producto.imagenUrl ? 'absolute left-2.5 top-2.5 sm:left-3 sm:top-3' : 'mb-1 self-start border border-nv-line1'
+      }`}
+    >
+      {ETIQUETA_INSIGNIA[producto.insignia]}
+    </span>
+  )
 
   return (
     <article className="nv-card flex flex-col overflow-hidden rounded-lg border border-nv-line1 bg-nv-surface">
-      <Link to={ruta} className="relative block" tabIndex={-1} aria-hidden="true">
-        <ProductoImagen producto={producto} className="aspect-square w-full" />
-        {producto.insignia && (
-          <span className="absolute left-2.5 top-2.5 rounded-full bg-nv-surface px-2.5 py-[5px] text-[10px] uppercase tracking-[0.12em] text-nv-accent sm:left-3 sm:top-3">
-            {ETIQUETA_INSIGNIA[producto.insignia]}
-          </span>
-        )}
-      </Link>
+      {producto.imagenUrl && (
+        <Link to={ruta} className="relative block" tabIndex={-1} aria-hidden="true">
+          <ProductoImagen producto={producto} className="aspect-square w-full" />
+          {insignia}
+        </Link>
+      )}
 
       <div className="flex flex-1 flex-col gap-1 p-3 sm:px-4 sm:pb-4 sm:pt-[15px]">
+        {!producto.imagenUrl && insignia}
         <p className="text-[10px] uppercase tracking-[0.15em] text-nv-accent">
           {etiquetaCategoria(producto.categoria)}
         </p>

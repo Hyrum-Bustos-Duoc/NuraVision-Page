@@ -5,8 +5,8 @@ import { useDisponibilidad } from '@/modules/profesionales/ui/useDisponibilidad'
 import { useServiciosDeProfesional } from '@/modules/servicios/ui/useServiciosDeProfesional'
 import { getSlotsForDate } from '@/shared/lib/availability'
 import type { Professional } from '@/shared/types'
-import { AppImage, Kicker } from '@/shared/ui/ui'
-import { getWeekDates, parseISODate, WEEKDAYS_SHORT } from '@/shared/lib/format'
+import { AppImage, Button, Kicker } from '@/shared/ui/ui'
+import { getWeekDates, initialsFromName, parseISODate, WEEKDAYS_SHORT } from '@/shared/lib/format'
 import { etiquetaDePrecio } from '@/modules/servicios/ui/precio'
 import { hoyEnElEstudio } from '@/shared/lib/calendario'
 
@@ -51,6 +51,7 @@ export default function ProfessionalDetail() {
     bio: '',
     serviceIds: [],
     imageUrl: profesional.avatarUrl ?? undefined,
+    imageEncuadre: profesional.avatarEncuadre,
     availability: disponibilidad.horario,
   }
 
@@ -72,7 +73,8 @@ export default function ProfessionalDetail() {
       <div className="mt-6 grid gap-10 lg:grid-cols-[1fr_1.4fr]">
         <AppImage
           src={professional.imageUrl}
-          label="Retrato profesional"
+          encuadre={professional.imageEncuadre}
+          label={initialsFromName(professional.name)}
           alt={professional.name}
           className="aspect-[3/4] w-full rounded-2xl"
         />
@@ -95,12 +97,9 @@ export default function ProfessionalDetail() {
                   </div>
                   <div className="flex items-center gap-4">
                     <span className="text-sm text-ink">{etiquetaDePrecio(servicio)}</span>
-                    <button
-                      onClick={() => goToBooking(servicio.id)}
-                      className="text-sm font-medium text-ink hover:text-olive-700"
-                    >
-                      Reservar →
-                    </button>
+                    <Button variant="outline" onClick={() => goToBooking(servicio.id)}>
+                      Reservar
+                    </Button>
                   </div>
                 </div>
               ))}
@@ -122,15 +121,15 @@ export default function ProfessionalDetail() {
           <div className="mt-8 border-t border-line-soft pt-6">
             <div className="mb-4 flex items-center justify-between">
               <Kicker>Disponibilidad esta semana</Kicker>
-              <button
+              <Button
+                variant="outline"
                 onClick={() => {
                   setBookingDraft(() => ({ professionalId: professional.id }))
                   navigate('/reservar')
                 }}
-                className="text-sm font-medium text-ink hover:text-olive-700"
               >
-                Ver agenda completa
-              </button>
+                Ver agenda
+              </Button>
             </div>
 
             {disponibilidad.cargando && (

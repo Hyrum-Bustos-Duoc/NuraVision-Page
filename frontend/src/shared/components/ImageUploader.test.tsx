@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ImageError } from '@/shared/lib/image'
@@ -164,4 +164,65 @@ describe('ImageUploader: valor guardado', () => {
       expect(subirFoto).not.toHaveBeenCalled()
     },
   )
+})
+
+describe('ImageUploader: encuadre', () => {
+  const ENCUADRE = { x: 20, y: 30, zoom: 2 }
+
+  it('sin onEncuadreChange no muestra controles de encuadre', () => {
+    render(<ImageUploader label="Foto" value={URL_PUBLICA} onChange={vi.fn()} />)
+    expect(screen.queryByLabelText(/Zoom/)).toBeNull()
+    expect(screen.queryByRole('button', { name: /Centrar/ })).toBeNull()
+  })
+
+  it('pinta la vista previa con el encuadre recibido, igual que el sitio', () => {
+    render(
+      <ImageUploader label="Foto" value={URL_PUBLICA} onChange={vi.fn()} encuadre={ENCUADRE} onEncuadreChange={vi.fn()} />,
+    )
+    const img = screen.getByRole('img', { name: 'Foto' })
+    expect(img.style.objectPosition).toBe('20% 30%')
+    expect(img.style.scale).toBe('2')
+  })
+
+  it('el zoom conserva el punto focal y «Centrar» lo deja en null', async () => {
+    const onEncuadreChange = vi.fn()
+    render(
+      <ImageUploader
+        label="Foto"
+        value={URL_PUBLICA}
+        onChange={vi.fn()}
+        encuadre={ENCUADRE}
+        onEncuadreChange={onEncuadreChange}
+      />,
+    )
+    fireEvent.change(screen.getByLabelText('Zoom de Foto'), { target: { value: '2.5' } })
+    expect(onEncuadreChange).toHaveBeenLastCalledWith({ x: 20, y: 30, zoom: 2.5 })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Centrar Foto' }))
+    expect(onEncuadreChange).toHaveBeenLastCalledWith(null)
+  })
+
+  it('«Centrar» esta deshabilitado si ya esta centrado', () => {
+    render(<ImageUploader label="Foto" value={URL_PUBLICA} onChange={vi.fn()} onEncuadreChange={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Centrar Foto' })).toBeDisabled()
+  })
+
+  it('subir otra foto devuelve el encuadre a null', async () => {
+    subirFoto.mockResolvedValue(URL_PUBLICA)
+    const onEncuadreChange = vi.fn()
+    const { container } = render(
+      <ImageUploader label="Foto" value={DATA_URL} onChange={vi.fn()} encuadre={ENCUADRE} onEncuadreChange={onEncuadreChange} />,
+    )
+    await userEvent.upload(inputArchivo(container), foto())
+    await waitFor(() => expect(onEncuadreChange).toHaveBeenCalledWith(null))
+  })
+
+  it('quitar la foto devuelve el encuadre a null', async () => {
+    const onEncuadreChange = vi.fn()
+    render(
+      <ImageUploader label="Foto" value={URL_PUBLICA} onChange={vi.fn()} encuadre={ENCUADRE} onEncuadreChange={onEncuadreChange} />,
+    )
+    await userEvent.click(screen.getByRole('button', { name: /Quitar/ }))
+    expect(onEncuadreChange).toHaveBeenCalledWith(null)
+  })
 })

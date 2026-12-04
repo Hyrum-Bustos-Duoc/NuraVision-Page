@@ -1,4 +1,4 @@
-import type { ServiceCategoryId } from '@/shared/types'
+import type { Encuadre, ServiceCategoryId } from '@/shared/types'
 
 /**
  * Entidad de dominio de un profesional.
@@ -19,6 +19,8 @@ export interface Profesional {
   especialidad: string
   /** `null` cuando no hay foto cargada. */
   avatarUrl: string | null
+  /** Encuadre de la foto; `null` = centrado sin zoom. */
+  avatarEncuadre: Encuadre | null
   activo: boolean
   /** Años de oficio. 0 = sin declarar. */
   experienciaAnios: number
@@ -46,6 +48,11 @@ export interface DatosProfesional {
   nombre: string
   especialidad: string
   avatarUrl: string | null
+  /**
+   * Encuadre de la foto. `undefined` = no tocar la columna (el formulario aun
+   * no lo edita y asi guardar no borra el encuadre); `null` = centrado.
+   */
+  avatarEncuadre?: Encuadre | null
   activo: boolean
   experienciaAnios: number
   biografia: string | null
