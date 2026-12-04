@@ -106,6 +106,17 @@ beforeEach(() => {
 })
 
 describe('BookingFlow: servicio desactivado', () => {
+  // Guarda: si se renombra el boton, esto se pone en rojo en vez de que el it.fails de abajo
+  // siga "esperadamente" en verde por la excepcion de getByRole.
+  it('guarda: el paso de confirmacion ofrece el boton "Confirmar reserva"', () => {
+    render(
+      <MemoryRouter>
+        <BookingFlow />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('button', { name: 'Confirmar reserva' })).toBeTruthy()
+  })
+
   // BUG CONOCIDO (nv-qa 2026-12-04): guardarReserva no mira service.activo. Quitar it.fails al arreglarlo.
   it.fails('no crea la reserva de un servicio inactivo que quedo en el borrador', async () => {
     const usuario = userEvent.setup()

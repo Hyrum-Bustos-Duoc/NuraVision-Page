@@ -36,6 +36,14 @@ const ALTA = {
 }
 
 describe('EdgeCuentasRepository: motivo del fallo', () => {
+  // Guarda: fija el sintoma actual. Si el mock de fetch o el cliente se rompen, el error seria
+  // otro y los it.fails de abajo pasarian en verde sin probar nada.
+  it('guarda: hoy un no-2xx llega con el mensaje generico de la libreria', async () => {
+    respuesta.status = 422
+    respuesta.cuerpo = { error: 'x' }
+    await expect(cuentasRepository.crear(ALTA)).rejects.toThrow('Edge Function returned a non-2xx status code')
+  })
+
   // BUG CONOCIDO (nv-qa 2026-12-04): motivo() solo mira data y el cuerpo queda en error.context. Quitar it.fails al arreglarlo.
   it.fails('correo ya registrado (422): muestra el motivo que devuelve la funcion', async () => {
     respuesta.status = 422
