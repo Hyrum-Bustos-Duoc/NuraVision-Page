@@ -82,6 +82,7 @@ export function useEquipoConAgenda(): EstadoEquipo {
       bio: '',
       serviceIds: [],
       imageUrl: p.avatarUrl ?? undefined,
+      imageEncuadre: p.avatarEncuadre,
       availability: toWeeklyAvailability(porProfesional.get(p.id) ?? []),
     }))
   }, [datos])

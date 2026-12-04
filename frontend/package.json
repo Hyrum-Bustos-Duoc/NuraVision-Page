@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "carrusel:subir": "node --env-file=.env.local scripts/subir-carrusel.mjs",
+    "productos:centrar": "node --env-file=.env.local scripts/centrar-fotos-productos.mjs",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",

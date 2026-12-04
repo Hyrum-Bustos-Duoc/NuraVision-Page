@@ -543,3 +543,29 @@ python -m entrenamiento.busqueda_clinica final    --dataset FUERA/prep --series 
 ```
 
 (con `busqueda.json` de la seccion 11 copiado en `FUERA/art/estado_clinico/`).
+
+## 13. Ronda 3: cabezal con capas ocultas (2026-11-30)
+
+Cambio OpenSpec `mejora-cabezal-cnn`. Pregunta: ¿una cabeza con capas ocultas
+mejora al `estado_clinico` 0.1.0?
+
+- **Parrilla corrida**: cribado por ejes (15 configuraciones, un eje a la vez
+  desde el baseline) y confirmación del top 3 más el baseline con las semillas
+  20261201, 20261202 y 20261203, pareadas por pliegues. Se desvía de D1 (parrilla
+  completa de 328 configuraciones). Tiempo medido: 670,75 s en CPU de 8 núcleos.
+- **Baseline reproducido**: F1 OOF 0,66513, log loss 1,05775, 38 épocas,
+  944.313 parámetros.
+- **Veredicto (regla D3): no se adopta nada.** Ninguna variante supera al
+  baseline en F1 OOF por al menos 0,01 en cada semilla. El F1 del propio
+  baseline varía 0,05 entre semillas, más que cualquier diferencia entre
+  variantes. Ninguna cabeza con capas ocultas entró en el top 3.
+- **Sin confirmar**: antes de cortarla, la parrilla completa llegó a 72 filas y
+  dos combinaciones quedaron por encima del baseline (`c0-d0.3-v8-es0`, +0,012;
+  `c1-u64-relu-d0.4-v8-es0`, +0,008 en la confirmación de QA). No se
+  confirmaron con semillas pareadas. El veredicto vale para el cribado por ejes.
+- **Test**: no se leyó en esta ronda. Sigue con **dos lecturas oficiales**
+  (secciones 11 y 12). `datos.inventariar` abre y hashea las fotos de test al
+  armar las particiones, pero ninguna entra en la CV, la tabla ni el veredicto.
+  La corrida exploratoria previa del arnés sí las leyó: exposición no oficial,
+  anotada en `docs/experimentos-cabeza.md`.
+- Resultados: `services/vision/docs/parrilla-cabezal.md`.

@@ -1,0 +1,4 @@
+# Nunca subir secretos locales al desplegar con `vercel` (CLI).
+.env
+.env.*
+!.env.example

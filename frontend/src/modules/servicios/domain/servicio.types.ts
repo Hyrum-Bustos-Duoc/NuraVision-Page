@@ -1,4 +1,4 @@
-import type { ServiceCategoryId } from '@/shared/types'
+import type { Encuadre, ServiceCategoryId } from '@/shared/types'
 
 /**
  * Entidad de dominio de un servicio.
@@ -21,6 +21,8 @@ export interface Servicio {
   activo: boolean
   /** Foto propia. `null` = la deduce `servicio.imagenes.ts` a partir del nombre. */
   imagenUrl: string | null
+  /** Encuadre de la foto; `null` = centrado sin zoom. */
+  imagenEncuadre: Encuadre | null
   /** Texto de la pagina de detalle. `descripcion` es el breve de las tarjetas. */
   descripcionLarga: string
   /** Lo que contempla el servicio. Lista vacia si no se detallo. */
@@ -52,6 +54,11 @@ export interface DatosServicio {
   precioBase: number
   activo: boolean
   imagenUrl: string | null
+  /**
+   * Encuadre de la foto. `undefined` = no tocar la columna (el formulario aun
+   * no lo edita y asi guardar no borra el encuadre); `null` = centrado.
+   */
+  imagenEncuadre?: Encuadre | null
   descripcionLarga: string
   incluye: string[]
   variantes: VarianteServicio | null

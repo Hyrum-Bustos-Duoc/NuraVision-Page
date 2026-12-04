@@ -34,7 +34,7 @@ export function ComboBanner() {
   }
 
   return (
-    <section className="mb-7 grid overflow-hidden rounded-lg bg-nv-ink md:grid-cols-2">
+    <section className={`mb-7 grid overflow-hidden rounded-lg bg-nv-ink ${kit.imagenUrl ? 'md:grid-cols-2' : ''}`}>
       <div className="px-6 py-8 sm:px-11 sm:py-10">
         <p className="text-[11px] uppercase tracking-[0.18em] text-nv-accent-mid">Servicio + producto</p>
         <h2 className="mt-3 font-serif text-[28px] font-light leading-tight text-nv-bg sm:text-[34px]">
@@ -60,15 +60,9 @@ export function ComboBanner() {
           </Link>
         </div>
       </div>
-      {kit.imagenUrl ? (
-        <ProductoImagen producto={kit} className="min-h-[220px] md:min-h-[260px]" />
-      ) : (
-        <div className="placeholder-stripes-dark flex min-h-[200px] items-center justify-center md:min-h-[260px]">
-          <span className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-nv-soft2">
-            kit · manos en casa
-          </span>
-        </div>
-      )}
+      {/* Sin foto del kit el banner ocupa todo el ancho con el texto: media
+          tarjeta vacia no vende nada. */}
+      {kit.imagenUrl && <ProductoImagen producto={kit} className="min-h-[220px] md:min-h-[260px]" />}
     </section>
   )
 }

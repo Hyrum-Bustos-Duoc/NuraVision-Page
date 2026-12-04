@@ -1,5 +1,7 @@
 import { useEffect, useState, type FocusEvent, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { estiloEncuadre } from '@/shared/lib/encuadre'
+import type { Encuadre } from '@/shared/types'
 
 const INTERVALO_MS = 5000
 /** Algo mas que el turno: el zoom sigue vivo durante el fundido de salida. */
@@ -26,6 +28,7 @@ export function Carrusel({
   etiqueta,
   className = '',
   completas = false,
+  encuadre,
   children,
 }: {
   fotos: string[]
@@ -40,6 +43,12 @@ export function Carrusel({
    * cualquier proporcion (2026-10-07). Es la misma URL: no se descarga dos veces.
    */
   completas?: boolean
+  /**
+   * Encuadre comun a todas las fotos (zoom + punto focal). Las fotos de producto
+   * traen el producto a la derecha; con zoom y origen a la derecha queda al centro.
+   * Se compone con el zoom lento: usa la propiedad `scale`, no `transform`.
+   */
+  encuadre?: Encuadre
   children?: ReactNode
 }) {
   const total = fotos.length
@@ -107,6 +116,7 @@ export function Carrusel({
               // Zoom lento (2026-10-07): la foto visible se acerca un 8 % mientras
               // dura su turno. Con movimiento reducido no hay zoom.
               style={{
+                ...estiloEncuadre(encuadre),
                 transition: `opacity 700ms ease-out${reducido ? '' : `, transform ${ZOOM_MS}ms linear`}`,
                 transform: visible && !reducido ? 'scale(1.08)' : 'scale(1)',
               }}

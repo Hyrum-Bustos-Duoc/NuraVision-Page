@@ -25,6 +25,7 @@ const PRODUCTO: Producto = {
   precio: 12000,
   precioAnterior: null,
   imagenUrl: null,
+  imagenEncuadre: null,
   insignia: null,
   servicioId: null,
   descripcion: '',

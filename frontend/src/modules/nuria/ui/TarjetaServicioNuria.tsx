@@ -83,7 +83,7 @@ export function TarjetaServicioNuria({
   return (
     <div className="rounded-xl border border-nv-line1 bg-nv-surface p-3">
       <div className="flex items-center gap-3">
-        <AppImage src={fotoDeServicio(s)} alt={s.nombre} className="h-11 w-11 shrink-0 rounded-md" />
+        <AppImage src={fotoDeServicio(s)} encuadre={s.imagenEncuadre} alt={s.nombre} className="h-11 w-11 shrink-0 rounded-md" />
         <div className="min-w-0">
           <p className="font-serif text-[17px] leading-snug text-nv-ink">{s.nombre}</p>
           <p className="text-xs text-nv-soft1">

@@ -9,6 +9,7 @@ const fila: ProductoRow = {
   precio: 29900,
   precio_anterior: 34700,
   imagen_url: null,
+  imagen_encuadre: null,
   insignia: 'kit',
   servicio_id: 6,
   descripcion: 'Todo lo necesario',
@@ -74,5 +75,20 @@ describe('fromDatosProducto', () => {
     })
     expect(insert).toMatchObject({ nombre: 'Kit', imagen_url: null, servicio_id: 6 })
     expect(insert).not.toHaveProperty('id')
+  })
+})
+
+describe('encuadre de producto', () => {
+  it('lo lee en la tienda y en el panel, e invalido es null', () => {
+    const valido = { x: 10, y: 90, zoom: 2 }
+    expect(toProducto({ ...fila, imagen_encuadre: valido })?.imagenEncuadre).toEqual(valido)
+    expect(toProductoAdmin({ ...fila, imagen_encuadre: { x: 50, y: 50 } }).imagenEncuadre).toBeNull()
+  })
+
+  it('envia null si el borrador lo trae null, y nada si no lo trae', () => {
+    const { imagenEncuadre: _omitido, ...p } = toProductoAdmin(fila)
+    const datos = { ...p, categoria: 'kits' as const }
+    expect(fromDatosProducto(datos)).not.toHaveProperty('imagen_encuadre')
+    expect(fromDatosProducto({ ...datos, imagenEncuadre: null }).imagen_encuadre).toBeNull()
   })
 })

@@ -167,19 +167,23 @@ test('la tarjeta no deja hueco ni desborde tras quitar el boton, en escritorio y
 
     // Entre el enlace y el borde inferior solo esta el padding de la tarjeta
     // (p-6 = 24 px). Un margen mayor seria el hueco que dejo el boton.
+    // El tope es 36 y no 32: el enlace se agrando a objetivo tactil de 44 px y
+    // eso mueve unos px el reparto vertical de la tarjeta. Pesa mas el tamaño
+    // tactil que ajustar este margen al pixel; un hueco real de boton seria
+    // bastante mayor que 36.
     const bajoElEnlace = caja.y + caja.height - (enlace.y + enlace.height)
     expect(bajoElEnlace).toBeGreaterThanOrEqual(23)
-    expect(bajoElEnlace).toBeLessThanOrEqual(32)
+    expect(bajoElEnlace).toBeLessThanOrEqual(36)
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(ancho)
   }
 })
 
-/** Ficha -> «Ver agenda completa»: deja el borrador con SOLO el profesional. */
+/** Ficha -> «Ver agenda»: deja el borrador con SOLO el profesional. */
 async function desdeLaFichaDeBerenice(page: Page) {
   await simularApi(page)
   await page.goto('/profesionales/1')
-  await page.getByRole('button', { name: 'Ver agenda completa' }).click()
+  await page.getByRole('button', { name: 'Ver agenda', exact: true }).click()
   await expect(page).toHaveURL(/\/reservar$/)
   await expect(page.getByRole('heading', { name: '¿Qué servicio quieres?' })).toBeVisible()
 }

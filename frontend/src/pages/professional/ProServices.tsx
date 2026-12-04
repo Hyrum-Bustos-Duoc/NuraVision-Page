@@ -60,6 +60,7 @@ export default function ProServices() {
             <Card key={servicio.id} className="flex items-center gap-4 p-5">
               <AppImage
                 src={fotoDeServicio(servicio)}
+                encuadre={servicio.imagenEncuadre}
                 label={servicio.nombre.split(' ')[0].toUpperCase()}
                 alt={servicio.nombre}
                 className="h-16 w-16 shrink-0 rounded-xl"

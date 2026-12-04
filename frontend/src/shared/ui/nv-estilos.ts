@@ -3,18 +3,26 @@
  * componentes para no romper el refresco en caliente (react/only-export-components).
  *
  * Todos son pildoras. El tamaño se agrega aparte con `tamanoBoton`.
+ *
+ * La base fija `inline-flex` y un alto minimo de 44px (objetivo tactil en
+ * movil): quien los usa no debe añadir otro `display` ni otro `min-h`, porque
+ * dos utilidades de la misma propiedad no tienen un ganador garantizado. Para
+ * ocultarlo en un ancho se usa una variante (`max-sm:hidden`), no `hidden`.
  */
+const baseBoton =
+  'inline-flex min-h-11 items-center justify-center gap-2 text-center rounded-full transition-colors active:scale-[0.98]'
+
 export const boton = {
   /** Tinta. Hover: acento. */
-  primario: 'rounded-full bg-nv-ink text-nv-bg transition-colors hover:bg-nv-accent disabled:opacity-40 disabled:hover:bg-nv-ink',
+  primario: `${baseBoton} bg-nv-ink text-nv-bg hover:bg-nv-accent disabled:opacity-40 disabled:hover:bg-nv-ink`,
   /** Acento. Hover: acento oscuro. "Pagar", "Probar el análisis". */
-  acento: 'rounded-full bg-nv-accent text-nv-bg transition-colors hover:bg-nv-accent-dk disabled:opacity-40',
+  acento: `${baseBoton} bg-nv-accent text-nv-bg hover:bg-nv-accent-dk disabled:opacity-40`,
   /** Transparente con borde. Hover: papel. */
-  secundario: 'rounded-full border border-nv-line3 text-nv-ink transition-colors hover:bg-nv-paper4 disabled:opacity-40',
+  secundario: `${baseBoton} border border-nv-line3 text-nv-ink hover:bg-nv-paper4 disabled:opacity-40`,
   /** Sobre fondo oscuro, relleno claro. */
-  claroSobreOscuro: 'rounded-full bg-nv-bg text-nv-ink transition-colors hover:bg-nv-accent-wash3',
+  claroSobreOscuro: `${baseBoton} bg-nv-bg text-nv-ink hover:bg-nv-accent-wash3`,
   /** Sobre fondo oscuro, solo borde. */
-  bordeSobreOscuro: 'rounded-full border border-nv-ink4 text-nv-tint3 transition-colors hover:border-nv-soft2',
+  bordeSobreOscuro: `${baseBoton} border border-nv-ink4 text-nv-tint3 hover:border-nv-soft2`,
 } as const
 
 export const tamanoBoton = {

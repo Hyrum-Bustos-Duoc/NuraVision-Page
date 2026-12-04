@@ -215,18 +215,18 @@ async function hayAlgoBajoElIndicador(page: Page): Promise<boolean> {
   return texto !== '' && !texto.endsWith('Confirmación')
 }
 
-/** Ficha -> «Ver agenda completa»: borrador con SOLO el profesional. */
+/** Ficha -> «Ver agenda»: borrador con SOLO el profesional. */
 async function verAgendaCompletaDe(page: Page, id: number) {
   await page.goto(`/profesionales/${id}`)
-  await page.getByRole('button', { name: 'Ver agenda completa' }).click()
+  await page.getByRole('button', { name: 'Ver agenda', exact: true }).click()
   await expect(page).toHaveURL(/\/reservar$/)
 }
 
-/** Ficha -> «Reservar →» de un servicio: borrador con servicio Y profesional. */
+/** Ficha -> «Reservar» de un servicio: borrador con servicio Y profesional. */
 async function reservarDesdeLaFicha(page: Page, id: number, nombreServicio: string) {
   await page.goto(`/profesionales/${id}`)
   const fila = page.locator('div.py-3').filter({ hasText: nombreServicio })
-  await fila.getByRole('button', { name: 'Reservar →' }).click()
+  await fila.getByRole('button', { name: 'Reservar', exact: true }).click()
   await expect(page).toHaveURL(/\/reservar$/)
 }
 
