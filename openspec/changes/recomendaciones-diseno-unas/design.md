@@ -577,26 +577,34 @@ producción**. Se dice así en la FICHA y en la defensa.
     condición del análisis, sin resultado. El caso que el umbral protegía (un
     modelo que dice «almendra» a todo) queda visible en la matriz de la FICHA
     y su daño es acotado: sugerencias de otra forma, no un diagnóstico.
-12. **Las copias del bucket se mantienen después del 2026-12-18 (2026-12-03,
-    Q7).** No se vacían. La retención de Q4 (2026-12-18) sigue aplicando al
-    zip y sus extracciones, no a las copias. Derechos de terceros: riesgo
-    anotado; el dueño afirma que no hay conflicto.
+12. **Las copias del bucket se mantienen sin fecha de borrado (2026-12-03,
+    Q7).** No se vacían. Al decidirse, la retención de Q4 (2026-12-18) seguía
+    aplicando al zip y sus extracciones; desde el 2026-12-04 tampoco aplica a
+    ellos (decisión 15). Derechos de terceros: riesgo anotado; el dueño
+    afirma que no hay conflicto.
 13. **Las fotos expandibles son las de cada categoría (2026-12-03, Q9).** 2
     visibles y el resto tras «Ver más», por categoría. Las categorías (como
     mucho 3) se muestran siempre todas.
 14. **Se entrena con muestra + lote A + lote B (2026-12-03, Q10)**, los tres
     validados con el validador oficial antes de 2.2. Contingencia en
     «Calendario y rebanadas».
+15. **Las fotos y el dataset no tienen fecha de borrado (2026-12-04,
+    reemplaza Q4).** El zip, sus extracciones y las copias del bucket se
+    mantienen; se borran solo si la persona fotografiada lo pide, y entonces
+    se borran sus fotos de todos los sitios de «Política de datos». Motivo:
+    decisión del dueño. **Reemplazado:** Q4 = a (2026-11-17), que fijaba la
+    retención del zip y sus extracciones hasta el 2026-12-18. Coherente con
+    `services/vision/README.md` §7.
 
 ## Política de datos
 
 | Qué | Dónde | Quién lo lee | Retención | Cómo se borra |
 |---|---|---|---|---|
-| `insta-dataset.zip` y extracciones | Fuera del repo (ignorado por Git) | El equipo | Hasta el 2026-12-18 (Q4) | Borrando archivo y directorios |
+| `insta-dataset.zip` y extracciones | Fuera del repo (ignorado por Git) | El equipo | Sin fecha de borrado (decisión 15, 2026-12-04; reemplaza Q4). Se borra solo si la persona fotografiada lo pide | Las fotos de quien lo pida: borrando esos archivos del zip y de las extracciones |
 | Imágenes enviadas a Claude para etiquetar | Servicio de IA externo | El proveedor | La del proveedor | Autorizado por escrito (U.1) |
 | Etiquetas | Versionadas en `services/vision/datasets` | Quien accede al repo | Mientras se usen | Commit que las borra |
 | Modelo de forma (`.tflite` y metadatos) | Fuera de Git; `modelos.tar.gz` de Render | La API | Mientras se use | Reemplazando el tar |
-| Copias comprimidas | Bucket privado `referencias-diseno` | La API con la clave de servicio | Sin fecha, mientras la función se use; se mantienen tras el 2026-12-18 (Q7, 2026-12-03) | Una foto: borrando su objeto. Todas, si algún día se decide: vaciando el bucket y aplicando el rollback |
+| Copias comprimidas | Bucket privado `referencias-diseno` | La API con la clave de servicio | Sin fecha de borrado (Q7, 2026-12-03; decisión 15, 2026-12-04). Se borra solo si la persona fotografiada lo pide | Una foto (la de quien lo pida): borrando su objeto. Todas, si algún día se decide: vaciando el bucket y aplicando el rollback |
 | URLs firmadas | Navegador de la clienta | Cualquiera que abra la página | 3600 s | Caducan solas |
 | Artefacto de reglas | Repo y API | Público (números, textos y sha256) | Mientras se use | Reemplazándolo |
 | Foto de la clienta | Igual que hoy en `POST /vision/analizar`: no se guarda | Servicio, en memoria | Ninguna | — |
@@ -648,16 +656,19 @@ estudio; puede contener rostros y usernames de terceros (riesgo anotado).
   invariantes), no revisado a mano como la muestra. Si sus etiquetas de
   forma son más ruidosas, el modelo empeora sin que el validador lo note. La
   FICHA registra los conteos por lote para que una distribución rara se vea.
-- **Sin zip después del 2026-12-18 (Q4) con copias que siguen (Q7).** Pasada
-  esa fecha no se puede reentrenar ni regenerar copias desde el original; las
-  copias del bucket, a 1080 px y sin metadatos, serían lo único que queda.
+- **~~Sin zip después del 2026-12-18 (Q4) con copias que siguen (Q7).~~**
+  Riesgo retirado el 2026-12-04 (decisión 15): el zip ya no tiene fecha de
+  borrado, así que se puede reentrenar y regenerar copias desde el original.
+  Solo faltarán las fotos de quien pida borrarlas.
 - **Clave de servicio en Render.** Se salta toda la RLS: si se filtra, se
   filtra toda la base. Mitigación: solo en variables de entorno de Render,
   nunca en logs; QA revisa que no aparezca en respuestas ni en el bundle.
 - **Derechos de terceros, usernames y rostros** en fotos mostradas: riesgo
   asumido por el dueño el 2026-12-03, sin bloqueo. Con Q7 el riesgo **no
-  tiene fecha de fin**: las copias se siguen sirviendo después del
-  2026-12-18. El dueño afirma que no hay conflicto; queda anotado.
+  tiene fecha de fin**: las copias se siguen sirviendo sin fecha de borrado,
+  y desde el 2026-12-04 (decisión 15) el zip original tampoco se borra. Se
+  borran solo las fotos de quien lo pida. El dueño afirma que no hay
+  conflicto; queda anotado.
 - **Recolección de URLs:** cualquiera puede llamar al endpoint y recibir URLs
   válidas por 1 h. Aceptado: la audiencia es pública por diseño.
 - **RAM de Render (512 MB):** un segundo `.tflite` (MobileNetV3Small, del
@@ -670,15 +681,16 @@ estudio; puede contener rostros y usernames de terceros (riesgo anotado).
 ## Open Questions
 
 Respondidas (U.2, 2026-11-17): Q1 = a (reglas en JSON versionado, servidas
-por `services/api`), Q2 = a, Q3 = a, Q4 = a (retención hasta 2026-12-18), Q5 =
-a (≥ 85/100; U.3 la cumplió el 2026-12-02).
+por `services/api`), Q2 = a, Q3 = a, Q4 = a (retención hasta 2026-12-18; **reemplazada
+el 2026-12-04** por decisión del dueño: sin fecha de borrado, ver decisión
+15), Q5 = a (≥ 85/100; U.3 la cumplió el 2026-12-02).
 
 Respondidas por el dueño el **2026-12-03** (U.8). Ninguna queda abierta:
 
 | # | Pregunta | Respuesta | Dónde se aplica |
 |---|---|---|---|
 | Q6 | ¿Qué exige la CNN de forma para instalarse? | Nada: se instala siempre y el análisis nunca deja de dar resultado y recomendaciones. Las métricas se reportan. La confianza mínima solo elige «por forma» o «en general». Se descarta la recomendación anterior (umbral de adopción) | Decisión 11; «Instalación», «Confianza mínima», «Garantía de resultado» |
-| Q7 | ¿Retención de las copias del bucket tras el 2026-12-18? | Se mantienen; no se vacía. Derechos: riesgo anotado | Decisión 12; «Política de datos»; riesgos |
+| Q7 | ¿Retención de las copias del bucket tras el 2026-12-18? | Se mantienen; no se vacía. Derechos: riesgo anotado. (Desde el 2026-12-04 no hay fecha de borrado para nada del dataset: decisión 15) | Decisión 12; «Política de datos»; riesgos |
 | Q8 | ¿Qué pasa con el PR #59? | Cerrado sin fusionar el 2026-12-03, sustituido por este cambio. Servicios enlazados, diferidos | Cabecera; fuera de alcance |
 | Q9 | «Si hay más de 2, expandible»: ¿fotos o categorías? | Fotos de cada categoría | Decisión 13; tarea 6.5 desbloqueada |
 | Q10 | ¿Con qué datos se entrena para la defensa? | Muestra + lote A + lote B, validados con el validador oficial antes de entrenar | Decisión 14; calendario y contingencia; tarea 2.1 |

@@ -440,7 +440,7 @@ de manos son datos biométricos.
 | Foto subida y recortes | Memoria del proceso; Starlette usa un temporal si pasa de 1 MB | Lo que dura la petición | Nadie, fuera del proceso | Lo libera el proceso o Starlette al terminar |
 | Bloque `clinico` | Solo en la respuesta HTTP y en la memoria de la pestaña | Hasta que se cierra o se recarga la pestaña | La persona que subió la foto | No se escribe en logs, `localStorage`, `sessionStorage` ni Supabase |
 | Logs del servicio | Salida del proceso | Según el hosting | Equipo | Nunca contienen imagen, recorte, clase, confianza ni texto clínico; solo contadores y errores sin datos |
-| Fotos del arnés y su anotación | Disco de quien lo ejecuta, **fuera del repo** | Propuesta: hasta el 2026-12-18 (igual que el README de `services/vision` §7), **pendiente de confirmar** (U.8) | El equipo, con consentimiento escrito de cada persona | Borrado manual. El arnés se niega a leer o escribir dentro del repositorio |
+| Fotos del arnés y su anotación | Disco de quien lo ejecuta, **fuera del repo** | Sin fecha de borrado (decisión del dueño, 2026-12-04, igual que el README de `services/vision` §7). Reemplaza la propuesta anterior, hasta el 2026-12-18, que estaba pendiente de confirmar en U.8 | El equipo, con consentimiento escrito de cada persona | Borrado manual, solo si la persona fotografiada lo pide. El arnés se niega a leer o escribir dentro del repositorio |
 | Resultados del arnés por foto | Ruta que indique quien lo ejecuta, fuera del repo | Igual que las fotos | El equipo | Igual que las fotos |
 | `Nail.zip` | `datasets/` en la raíz, **sin ignorar en git**, igual que `datasets.zip` (`preparacion-modelo.md` §9) | Igual que la FICHA §9 | El equipo | Ver Riesgos |
 
