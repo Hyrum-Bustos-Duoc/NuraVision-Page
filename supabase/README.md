@@ -287,17 +287,26 @@ panel no lo usa. Si algún día el panel necesita leerlo, que sea con una Edge
 Function que compruebe `es_staff` y devuelva una URL firmada corta (minutos),
 no abriendo políticas.
 
-1. **Antes y después de aplicar**, comprueba que ninguna política de Storage
-   ignora `bucket_id`. Se suman por OR: una así abriría el dataset a cualquier
+1. **Antes y después de aplicar**, comprueba que en `storage.objects` no hay
+   más políticas que las tres de `contenido` (0014). Se suman por OR: una
+   política de más, de cualquier bucket, puede abrir el dataset a cualquier
    cuenta. **Debe dar 0 filas**; si da alguna, corrígela o bórrala primero.
 
    ```sql
-   select policyname, cmd, roles, qual, with_check
+   select policyname, cmd, roles, permissive, qual, with_check
      from pg_policies
     where schemaname = 'storage' and tablename = 'objects'
-      and coalesce(qual, '') not like '%bucket_id%'
-      and coalesce(with_check, '') not like '%bucket_id%';
+      and policyname not in ('El personal sube fotos de contenido',
+                             'El personal reemplaza fotos de contenido',
+                             'El personal borra fotos de contenido')
+    order by cmd;
    ```
+
+   Cualquier fila se revisa a mano: **no basta con que mencione `bucket_id`**.
+   Una política puede filtrarlo solo en `qual` o solo en `with_check`, o
+   anularlo con `bucket_id <> 'x'` u `... or true`, y seguir abriendo el
+   bucket. Por eso la consulta lista todo lo que no sea conocido en vez de
+   buscar el texto `bucket_id`.
 
 2. SQL Editor: pega `migrations/0025_bucket_datasets_privado.sql` y **Run**.
    Comprueba `public = false` y que no quede ninguna política del bucket
@@ -320,6 +329,25 @@ no abriendo políticas.
    scripts/subir-dataset.sh --upsert              # reemplaza si ya existe
    scripts/subir-dataset.sh otro.rar v2/otro.rar  # archivo y destino propios
    scripts/subir-dataset.sh --descargar           # baja etiquetas/etiquetas.rar a ./etiquetas.rar
+   ```
+
+## Fotos de referencia de diseños (0026)
+
+Bucket **privado** `referencias-diseno`: copias JPEG comprimidas de los diseños
+que acompañan a `GET /recomendaciones/diseno`. Límite de 1 MiB por objeto y
+solo `image/jpeg`. **Sin políticas**, igual que `datasets`: solo la
+`service_role` (script de subida y API) lee y escribe; el front recibe URLs ya
+firmadas por la API.
+
+1. **Antes y después de aplicar**, la misma consulta de políticas de la
+   sección anterior (0025, paso 1): debe dar 0 filas.
+2. SQL Editor: pega `migrations/0026_bucket_referencias_diseno.sql` y **Run**.
+   Comprueba el estado del bucket:
+
+   ```sql
+   select id, public, file_size_limit, allowed_mime_types
+     from storage.buckets where id = 'referencias-diseno';
+   -- Esperado: public = false | 1048576 | {image/jpeg}
    ```
 
 ## El esquema
