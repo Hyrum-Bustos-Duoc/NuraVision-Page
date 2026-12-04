@@ -22,14 +22,15 @@ import { Reveal } from '@/shared/ui/Reveal'
 import { RamaOlivo } from '@/shared/ui/RamaOlivo'
 import { boton, contenedor, linkSubrayado } from '@/shared/ui/nv-estilos'
 
-
-/** Los cuatro de la seccion "Tienda Nura" (spec §6), por slug de 0013. */
 /**
  * Las fotos del carrusel de la tienda (16:9) dejan el producto hacia el 67 % del
- * ancho. Zoom 1.35 con origen a la derecha lo lleva cerca del centro.
+ * ancho. Zoom con origen a la derecha lo acerca al centro. Ojo: el zoom lento del
+ * carrusel multiplica por 1.08, asi que la escala real es zoom × 1.08. Con 1.35
+ * se cortaba la parte alta de frascos, mascarillas y tubos; 1.25 los deja enteros.
  */
-const ENCUADRE_FOTOS_TIENDA: Encuadre = { x: 100, y: 50, zoom: 1.35 }
+const ENCUADRE_FOTOS_TIENDA: Encuadre = { x: 100, y: 50, zoom: 1.25 }
 
+/** Los cuatro de la seccion "Tienda Nura" (spec §6), por slug de 0013. */
 const DESTACADOS_TIENDA = [
   'aceite-de-cuticula-nura',
   'champu-reconstructor',
