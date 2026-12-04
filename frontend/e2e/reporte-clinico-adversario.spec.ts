@@ -59,6 +59,7 @@ async function analizar(page: Page, unas: unknown[], aviso_clinico: unknown) {
         manos: 1,
         unas,
         forma_predominante: 'ovalada',
+        forma_unas: { estado: 'ok', motivo: null, forma: 'ovalada', confianza: 0.91 },
         aviso: 'Observacion estetica orientativa. No es un diagnostico medico.',
         modelo: { nombre: 'mediapipe-hand-landmarker', version: '0.2.0' },
         aviso_clinico,
@@ -69,7 +70,7 @@ async function analizar(page: Page, unas: unknown[], aviso_clinico: unknown) {
   await simularTienda(page)
   await page.goto('/analisis-ia')
   await page.getByRole('button', { name: 'Continuar' }).click()
-  await page.locator('input[type=file]').setInputFiles({ name: 'mano.png', mimeType: 'image/png', buffer: PNG_1X1 })
+  await page.locator('input[type=file]:not([capture])').setInputFiles({ name: 'mano.png', mimeType: 'image/png', buffer: PNG_1X1 })
   await page.getByRole('button', { name: 'Analizar fotografía' }).click()
   await expect(page.getByRole('heading', { name: 'Tu orientación está lista' })).toBeVisible()
   await page.getByRole('button', { name: 'Ver reporte clínico' }).click()

@@ -97,6 +97,8 @@ const resultado = (unas: object[], modeloClinico?: typeof MODELO_CLINICO | null)
   manos: 1,
   unas,
   forma_predominante: 'ovalada',
+  // La forma que se muestra sale de forma_unas (CNN), no de forma_predominante.
+  forma_unas: { estado: 'ok', motivo: null, forma: 'ovalada', confianza: 0.91 },
   aviso: AVISO,
   modelo: MODELO,
   ...(modeloClinico === undefined ? {} : { aviso_clinico: AVISO_CLINICO, modelo_clinico: modeloClinico }),
@@ -118,7 +120,7 @@ async function irASubirFoto(page: Page) {
 }
 
 async function analizar(page: Page, foto = FOTO_A) {
-  await page.locator('input[type=file]').setInputFiles(foto)
+  await page.locator('input[type=file]:not([capture])').setInputFiles(foto)
   await page.getByRole('button', { name: 'Analizar fotografía' }).click()
   await expect(page.getByRole('heading', { name: 'Tu orientación está lista' })).toBeVisible()
 }
@@ -163,9 +165,9 @@ test.describe('Reporte clínico: servicio sin modelo clínico', () => {
       await irASubirFoto(page)
       await analizar(page)
 
-      // La forma se ve igual que sin el reporte clinico.
+      // La forma se ve igual que sin el reporte clinico, y solo en el resumen.
       await expect(page.getByTestId('forma-resumen')).toContainText('Ovalada')
-      await expect(page.getByTestId('forma-una')).toHaveText(['Ovalada', 'Ovalada', 'Ovalada'])
+      await expect(page.getByAltText(/^Uña del dedo/)).toHaveCount(3)
 
       await expect(boton(page)).toHaveCount(1)
       await expect(boton(page)).toHaveAttribute('aria-expanded', 'false')
@@ -272,7 +274,7 @@ test.describe('Reporte clínico: con resultado', () => {
     await page.getByRole('button', { name: 'Continuar' }).click()
     await analizar(page, FOTO_B)
 
-    await expect(page.getByTestId('forma-una')).toHaveCount(2)
+    await expect(page.getByAltText(/^Uña del dedo/)).toHaveCount(2)
     await expect(boton(page)).toHaveAttribute('aria-expanded', 'false')
     await expect(panel(page)).toHaveCount(0)
     await esperarSinTextosClinicos(page)
@@ -294,7 +296,7 @@ test.describe('Reporte clínico: con resultado', () => {
       }),
     )
     await irASubirFoto(page)
-    await page.locator('input[type=file]').setInputFiles(FOTO_A)
+    await page.locator('input[type=file]:not([capture])').setInputFiles(FOTO_A)
     await page.getByRole('button', { name: 'Analizar fotografía' }).click()
     await expect(page.getByRole('alert')).toContainText('No encontramos una mano')
     await expect(boton(page)).toHaveCount(0)

@@ -94,7 +94,7 @@ async function analizar(page: Page, cuerpo: unknown) {
   await simularTienda(page)
   await page.goto('/analisis-ia')
   await page.getByRole('button', { name: 'Continuar' }).click()
-  await page.locator('input[type=file]').setInputFiles(FOTO)
+  await page.locator('input[type=file]:not([capture])').setInputFiles(FOTO)
   await page.getByRole('button', { name: 'Analizar fotografía' }).click()
   return errores
 }
@@ -146,8 +146,9 @@ test.describe('Análisis de uñas: primer plano', () => {
       await expect(page.getByRole('heading', { name: 'Tu orientación está lista' })).toBeVisible()
       // Sin "en 0 manos": manos es 0 en primer_plano.
       await expect(page.getByRole('heading', { name: /^Encontramos 1 uña$/ })).toBeVisible()
-      await expect(page.getByTestId('forma-resumen')).toContainText('no medimos la forma')
-      await expect(page.getByTestId('forma-una')).toHaveText('Forma no medida')
+      // Sin forma_unas (respuesta sin el campo): no se inventa una forma, ni en el resumen ni por uña.
+      await expect(page.getByTestId('forma-resumen')).toContainText('No pudimos reconocer con seguridad')
+      await expect(page.getByTestId('forma-una')).toHaveCount(0)
 
       await page.getByRole('button', { name: 'Ver reporte clínico' }).click()
       const panel = page.getByTestId('reporte-clinico')

@@ -1,14 +1,22 @@
 import { Kicker } from '@/shared/ui/ui'
 import { ETIQUETA_DEDO, ETIQUETA_FORMA, rotuloUna, type ResultadoAnalisis } from '../domain/analisis.types'
+import { formaReconocida } from '../domain/forma'
+import { BloqueRecomendaciones } from './BloqueRecomendaciones'
 import { ReporteClinico } from './ReporteClinico'
 
 /**
- * Foto de la clienta con cada una enmarcada, y el recorte de cada una al lado.
- * Ademas de localizarlas, dice la forma de cada una (regla geometrica sobre su
- * contorno). La senal clinica orientativa queda tras el boton de ReporteClinico.
+ * Resultado de un analisis ok: la forma de las unas (CNN de forma, una para toda la
+ * foto), las recomendaciones de diseno como resultado principal, la foto con cada una
+ * enmarcada y su recorte, y la senal clinica orientativa tras el boton de
+ * ReporteClinico. Solo se monta con estado ok: un no_concluyente no llega aqui, asi
+ * que tampoco se piden recomendaciones.
+ *
+ * La forma geometrica por una (forma, forma_fiable, contorno, forma_predominante)
+ * sigue en el contrato pero no se lee: la regla del contorno ya no decide nada y
+ * mostrarla junto a la de la CNN daria dos respuestas distintas a la misma pregunta.
  *
  * En primer_plano la foto es una sola una de cerca: no hay recuadro que dibujar (seria
- * el borde de la foto), ni dedo, ni forma (el servicio no la mide sin la mano).
+ * el borde de la foto) ni dedo.
  */
 export function ResultadoUnas({
   resultado,
@@ -19,8 +27,7 @@ export function ResultadoUnas({
 }) {
   const { unas, manos } = resultado
   const variasManos = manos > 1
-  const medidas = unas.filter((u) => u.forma).length
-  const predominante = resultado.forma_predominante
+  const forma = formaReconocida(resultado.forma_unas)
   const primerPlano = resultado.modo === 'primer_plano'
 
   return (
@@ -36,29 +43,24 @@ export function ResultadoUnas({
         data-testid="forma-resumen"
       >
         <p className="text-xs uppercase tracking-wide text-muted">Forma de tus uñas</p>
-        {primerPlano ? (
-          <p className="mt-1 text-sm text-ink">
-            En una foto de cerca de una sola uña no medimos la forma. Para conocerla, sube una
-            foto de la mano completa, con los dedos estirados y de frente a la cámara.
-          </p>
-        ) : predominante ? (
-          <p className="mt-1 font-serif text-[24px] font-light text-ink">
-            {ETIQUETA_FORMA[predominante]}
-          </p>
+        {forma ? (
+          <>
+            <p className="mt-1 font-serif text-[24px] font-light text-ink">{ETIQUETA_FORMA[forma]}</p>
+            <p className="mt-1 text-xs text-muted">
+              Es una estimación orientativa a partir de la foto, no la opinión de una profesional: en
+              el estudio la confirmamos contigo.
+            </p>
+          </>
         ) : (
           <p className="mt-1 text-sm text-ink">
-            {medidas === 0
-              ? 'No pudimos medir la forma con esta foto. Prueba con más luz y los dedos bien estirados, de frente a la cámara.'
-              : 'Con esta foto no podemos asegurar una forma: las medidas son poco fiables o quedan entre dos formas.'}
-          </p>
-        )}
-        {medidas > 0 && (
-          <p className="mt-1 text-xs text-muted">
-            Medimos {medidas} de {unas.length} uñas. Es una estimación orientativa a partir de la
-            foto, no la opinión de una profesional: en el estudio la confirmamos contigo.
+            No pudimos reconocer con seguridad la forma de tus uñas con esta foto. Puedes probar con
+            otra foto de la mano completa, con buena luz y los dedos estirados.
           </p>
         )}
       </div>
+
+      {/* key por foto: un analisis nuevo es un montaje nuevo, con su propia peticion. */}
+      <BloqueRecomendaciones key={fotoUrl} forma={forma} />
 
       <div className="mt-5 grid gap-6 lg:grid-cols-[1fr_1.2fr]">
         {/* El SVG ocupa exactamente la caja de la imagen y usa coordenadas 0..1,
@@ -98,35 +100,12 @@ export function ResultadoUnas({
                 key={`${u.mano}-${u.dedo}`}
                 className="overflow-hidden rounded-xl border border-line-soft bg-paper"
               >
-                <div className="relative">
-                  <img
-                    src={u.recorte}
-                    alt={u.dedo ? `Uña del dedo ${ETIQUETA_DEDO[u.dedo].toLowerCase()}` : 'Tu uña vista de cerca'}
-                    className="aspect-square w-full object-cover"
-                  />
-                  {u.contorno.length > 2 && (
-                    <svg
-                      viewBox="0 0 1 1"
-                      preserveAspectRatio="none"
-                      className="absolute inset-0 h-full w-full text-olive-600"
-                      aria-hidden="true"
-                    >
-                      <polygon
-                        points={u.contorno.map(([x, y]) => `${x},${y}`).join(' ')}
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth={2}
-                        vectorEffect="non-scaling-stroke"
-                      />
-                    </svg>
-                  )}
-                </div>
-                {rotulo && <p className="px-3 pt-2 text-xs text-muted">{rotulo}</p>}
-                <p className="px-3 py-2 text-xs text-ink" data-testid="forma-una">
-                  {u.forma
-                    ? `${ETIQUETA_FORMA[u.forma]}${u.forma_fiable ? '' : ' (estimación poco fiable)'}`
-                    : 'Forma no medida'}
-                </p>
+                <img
+                  src={u.recorte}
+                  alt={u.dedo ? `Uña del dedo ${ETIQUETA_DEDO[u.dedo].toLowerCase()}` : 'Tu uña vista de cerca'}
+                  className="aspect-square w-full object-cover"
+                />
+                {rotulo && <p className="px-3 py-2 text-xs text-muted">{rotulo}</p>}
               </li>
             )
           })}
@@ -135,8 +114,8 @@ export function ResultadoUnas({
 
       <p className="mt-4 text-xs text-muted-light">
         {primerPlano
-          ? 'Analizamos la foto completa como una sola uña vista de cerca. Sin ver la mano no sabemos de qué dedo es ni medimos su forma.'
-          : 'Los recuadros son una zona aproximada de cada uña. La línea verde sobre cada recorte es el contorno que usamos para medir la forma; si no calza con tu uña, la forma tampoco es confiable. Almendra y stiletto se confunden fácil con uñas vistas de lado.'}{' '}
+          ? 'Analizamos la foto completa como una sola uña vista de cerca. Sin ver la mano no sabemos de qué dedo es.'
+          : 'Los recuadros son una zona aproximada de cada uña.'}{' '}
         Tu foto se analiza al momento y no la conservamos.
       </p>
 
