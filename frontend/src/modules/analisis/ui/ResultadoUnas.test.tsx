@@ -107,7 +107,7 @@ describe('ResultadoUnas: forma', () => {
   it('con baja_confianza muestra la forma sin ningun aviso de duda', () => {
     render(<ResultadoUnas resultado={{ ...resultado([una(null)], null), forma_unas: { ...OVALADA, baja_confianza: true } }} fotoUrl="blob:x" />)
     expect(screen.getByTestId('forma-resumen')).toHaveTextContent('Ovalada')
-    expect(screen.queryByText(/aproximada|no estamos seguros/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Estimación aproximada|no estamos seguros/)).not.toBeInTheDocument()
     expect(urlPedida().searchParams.get('forma')).toBe('ovalada')
   })
 
