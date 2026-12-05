@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Forma, FormaUnas, ResultadoAnalisis, UnaDetectada } from '../domain/analisis.types'
 import { ResultadoUnas } from './ResultadoUnas'
@@ -122,7 +123,92 @@ describe('ResultadoUnas: forma', () => {
     const bloque = screen.getByTestId('recomendaciones')
     const antes = (otro: Element) => bloque.compareDocumentPosition(otro) & Node.DOCUMENT_POSITION_FOLLOWING
     expect(antes(screen.getByAltText('Uña del dedo índice'))).toBeTruthy()
-    expect(antes(screen.getByRole('button', { name: 'Ver reporte clínico' }))).toBeTruthy()
+    expect(antes(screen.getByRole('button', { name: 'Análisis clínico' }))).toBeTruthy()
+  })
+})
+
+describe('ResultadoUnas: secciones desplegables', () => {
+  const diseno = () => screen.getByRole('button', { name: 'Recomendación de Diseño' })
+  const clinico = () => screen.getByRole('button', { name: 'Análisis clínico' })
+  const panelDe = (boton: HTMLElement) => {
+    const panel = document.getElementById(boton.getAttribute('aria-controls') ?? '')
+    expect(panel).not.toBeNull()
+    return panel as HTMLElement
+  }
+
+  it('las dos secciones existen como encabezados y empiezan colapsadas, con su contenido oculto', () => {
+    render(<ResultadoUnas resultado={{ ...resultado([una(null)], null), forma_unas: OVALADA }} fotoUrl="blob:x" />)
+    expect(screen.getByRole('heading', { name: 'Recomendación de Diseño' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Análisis clínico' })).toBeInTheDocument()
+    for (const boton of [diseno(), clinico()]) {
+      expect(boton).toHaveAttribute('aria-expanded', 'false')
+      expect(panelDe(boton)).not.toBeVisible()
+    }
+    expect(panelDe(diseno())).toContainElement(screen.getByTestId('forma-resumen'))
+    expect(panelDe(diseno())).toContainElement(screen.getByTestId('recomendaciones'))
+    expect(screen.queryByRole('button', { name: 'Ver reporte clínico' })).not.toBeInTheDocument()
+    // La foto y los recortes siguen a la vista.
+    expect(screen.getByAltText('Tu fotografía con las uñas marcadas')).toBeVisible()
+    expect(screen.getByAltText('Uña del dedo índice')).toBeVisible()
+  })
+
+  it('abrir y cerrar cambia aria-expanded y la visibilidad, tambien con el teclado', async () => {
+    const user = userEvent.setup()
+    render(<ResultadoUnas resultado={resultado([una(null)], null)} fotoUrl="blob:x" />)
+
+    await user.click(diseno())
+    expect(diseno()).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByTestId('forma-resumen')).toBeVisible()
+    expect(screen.getByText('Cargando recomendaciones…')).toBeVisible()
+    await user.click(diseno())
+    expect(diseno()).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByTestId('forma-resumen')).not.toBeVisible()
+
+    clinico().focus()
+    await user.keyboard('{Enter}')
+    expect(clinico()).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: 'Ver reporte clínico' })).toBeVisible()
+    await user.keyboard(' ')
+    expect(clinico()).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('una sola petición de recomendaciones por mucho que se abra y cierre', async () => {
+    const user = userEvent.setup()
+    render(<ResultadoUnas resultado={{ ...resultado([una(null)], null), forma_unas: OVALADA }} fotoUrl="blob:x" />)
+    for (let i = 0; i < 3; i++) {
+      await user.click(diseno())
+      await user.click(diseno())
+      await user.click(clinico())
+      await user.click(clinico())
+    }
+    expect(urlPedida().searchParams.get('forma')).toBe('ovalada')
+  })
+
+  it('el error de la petición se ve al abrir la sección y Reintentar pide otra vez', async () => {
+    fetch.mockRejectedValueOnce(new TypeError('red caída'))
+    const user = userEvent.setup()
+    render(<ResultadoUnas resultado={resultado([una(null)], null)} fotoUrl="blob:x" />)
+    await user.click(diseno())
+    expect(await screen.findByText('No pudimos cargar las recomendaciones.')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }))
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('otra foto cierra las dos secciones y repite la petición una vez', async () => {
+    const user = userEvent.setup()
+    const { rerender } = render(
+      <ResultadoUnas resultado={{ ...resultado([una(null)], null), forma_unas: OVALADA }} fotoUrl="blob:primera" />,
+    )
+    await user.click(diseno())
+    await user.click(clinico())
+    expect(fetch).toHaveBeenCalledTimes(1)
+
+    rerender(<ResultadoUnas resultado={resultado([una(null)], null)} fotoUrl="blob:segunda" />)
+    expect(diseno()).toHaveAttribute('aria-expanded', 'false')
+    expect(clinico()).toHaveAttribute('aria-expanded', 'false')
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(fetch.mock.calls[1][0].searchParams.has('forma')).toBe(false)
+    expect(fetch.mock.calls[0][1]?.signal?.aborted).toBe(true)
   })
 })
 

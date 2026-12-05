@@ -1,3 +1,5 @@
+import { useId, useState, type ReactNode } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { Kicker } from '@/shared/ui/ui'
 import { ETIQUETA_DEDO, ETIQUETA_FORMA, rotuloUna, type ResultadoAnalisis } from '../domain/analisis.types'
 import { formaReconocida } from '../domain/forma'
@@ -17,6 +19,11 @@ import { ReporteClinico } from './ReporteClinico'
  *
  * En primer_plano la foto es una sola una de cerca: no hay recuadro que dibujar (seria
  * el borde de la foto) ni dedo.
+ *
+ * La forma con las recomendaciones y el reporte clinico van cada uno en una
+ * SeccionDesplegable, colapsadas al llegar; la foto y los recortes quedan siempre a
+ * la vista. Ambas secciones llevan `key` por foto: un analisis nuevo las vuelve a
+ * cerrar y monta de nuevo su contenido.
  */
 export function ResultadoUnas({
   resultado,
@@ -38,29 +45,30 @@ export function ResultadoUnas({
         {manos > 0 && ` en ${manos === 1 ? '1 mano' : `${manos} manos`}`}
       </h2>
 
-      <div
-        className="mt-4 rounded-2xl border border-line-soft bg-paper px-5 py-4"
-        data-testid="forma-resumen"
-      >
-        <p className="text-xs uppercase tracking-wide text-muted">Forma de tus uñas</p>
-        {forma ? (
-          <>
-            <p className="mt-1 font-serif text-[24px] font-light text-ink">{ETIQUETA_FORMA[forma]}</p>
-            <p className="mt-1 text-xs text-muted">
-              Es una estimación orientativa a partir de la foto, no la opinión de una profesional: en
-              el estudio la confirmamos contigo.
+      <SeccionDesplegable key={`diseno-${fotoUrl}`} titulo="Recomendación de Diseño">
+        <div
+          className="mt-4 rounded-2xl border border-line-soft bg-paper px-5 py-4"
+          data-testid="forma-resumen"
+        >
+          <p className="text-xs uppercase tracking-wide text-muted">Forma de tus uñas</p>
+          {forma ? (
+            <>
+              <p className="mt-1 font-serif text-[24px] font-light text-ink">{ETIQUETA_FORMA[forma]}</p>
+              <p className="mt-1 text-xs text-muted">
+                Es una estimación orientativa a partir de la foto, no la opinión de una profesional: en
+                el estudio la confirmamos contigo.
+              </p>
+            </>
+          ) : (
+            <p className="mt-1 text-sm text-ink">
+              No pudimos reconocer con seguridad la forma de tus uñas con esta foto. Puedes probar con
+              otra foto de la mano completa, con buena luz y los dedos estirados.
             </p>
-          </>
-        ) : (
-          <p className="mt-1 text-sm text-ink">
-            No pudimos reconocer con seguridad la forma de tus uñas con esta foto. Puedes probar con
-            otra foto de la mano completa, con buena luz y los dedos estirados.
-          </p>
-        )}
-      </div>
+          )}
+        </div>
 
-      {/* key por foto: un analisis nuevo es un montaje nuevo, con su propia peticion. */}
-      <BloqueRecomendaciones key={fotoUrl} forma={forma} />
+        <BloqueRecomendaciones forma={forma} />
+      </SeccionDesplegable>
 
       <div className="mt-5 grid gap-6 lg:grid-cols-[1fr_1.2fr]">
         {/* El SVG ocupa exactamente la caja de la imagen y usa coordenadas 0..1,
@@ -119,8 +127,45 @@ export function ResultadoUnas({
         Tu foto se analiza al momento y no la conservamos.
       </p>
 
-      {/* key por foto: un resultado nuevo empieza con el reporte colapsado. */}
-      <ReporteClinico key={fotoUrl} resultado={resultado} />
+      <SeccionDesplegable key={`clinico-${fotoUrl}`} titulo="Análisis clínico">
+        <ReporteClinico resultado={resultado} />
+      </SeccionDesplegable>
     </section>
+  )
+}
+
+/**
+ * Seccion que se abre y se cierra con un boton. El contenido se monta una sola vez,
+ * con la seccion, y cerrar solo lo oculta con `hidden`: BloqueRecomendaciones pide al
+ * montarse, y desmontarlo al cerrar haria que cada apertura repitiera la peticion y
+ * perdiera su resultado. Asi hay una peticion por analisis (la `key` por foto la
+ * reinicia) y al abrir ya puede estar lista. `hidden` lo saca tambien del arbol de
+ * accesibilidad. ReporteClinico conserva su propio boton y su montaje al expandir.
+ */
+function SeccionDesplegable({ titulo, children }: { titulo: string; children: ReactNode }) {
+  const [abierta, setAbierta] = useState(false)
+  const panel = useId()
+
+  return (
+    <div className="mt-6 rounded-2xl border border-line-soft bg-paper">
+      <h3>
+        <button
+          type="button"
+          aria-expanded={abierta}
+          aria-controls={panel}
+          onClick={() => setAbierta((a) => !a)}
+          className="flex w-full items-center justify-between gap-3 rounded-2xl px-5 py-4 text-left font-serif text-[22px] font-light text-ink transition-colors hover:bg-ivory focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-olive-600"
+        >
+          {titulo}
+          <ChevronDown
+            aria-hidden="true"
+            className={`h-5 w-5 shrink-0 text-muted transition-transform ${abierta ? 'rotate-180' : ''}`}
+          />
+        </button>
+      </h3>
+      <div id={panel} hidden={!abierta} className="border-t border-line-soft px-5 pb-5">
+        {children}
+      </div>
+    </div>
   )
 }

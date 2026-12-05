@@ -123,13 +123,18 @@ describe('ReporteClinico: boton', () => {
 
   it('al analizar otra foto el bloque vuelve a estar colapsado', async () => {
     const user = userEvent.setup()
+    // En ResultadoUnas el reporte vive dentro de la seccion «Análisis clínico».
+    const seccion = () => screen.getByRole('button', { name: 'Análisis clínico' })
     const { rerender } = render(
       <ResultadoUnas resultado={resultado([una(ok('linea_beau'))])} fotoUrl="blob:primera" />,
     )
+    await user.click(seccion())
     await user.click(boton())
     expect(boton()).toHaveAttribute('aria-expanded', 'true')
 
     rerender(<ResultadoUnas resultado={resultado([una(ok('una_terry'))])} fotoUrl="blob:segunda" />)
+    expect(seccion()).toHaveAttribute('aria-expanded', 'false')
+    await user.click(seccion())
     expect(boton()).toHaveAttribute('aria-expanded', 'false')
     expect(document.body.innerHTML).not.toContain('Uña de Terry')
   })
