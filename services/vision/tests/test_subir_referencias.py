@@ -83,7 +83,7 @@ def test_solo_las_fotos_del_artefacto(zip_50, tmp_path):
     ruta_reglas = tmp_path / "reglas.json"
     ruta_reglas.write_text(json.dumps(reglas_con([usados[:6], usados[6:], usados[:3]])))
     storage = StorageFalso()
-    resumen = sr.ejecutar(ruta_reglas, ruta_zip, storage)
+    resumen = sr.subir(sr.preparar(ruta_reglas, ruta_zip), storage)
     assert sorted(storage.subidas) == sorted(usados)
     assert resumen["subidas"] == 12 and resumen["ya_estaban"] == 0 and resumen["fallos"] == 0
 
@@ -93,9 +93,9 @@ def test_reejecucion_no_vuelve_a_subir(zip_50, tmp_path):
     ruta_reglas = tmp_path / "reglas.json"
     ruta_reglas.write_text(json.dumps(reglas_con([shas[:5]])))
     storage = StorageFalso()
-    sr.ejecutar(ruta_reglas, ruta_zip, storage)
+    sr.subir(sr.preparar(ruta_reglas, ruta_zip), storage)
     storage.subidas.clear()
-    resumen = sr.ejecutar(ruta_reglas, ruta_zip, storage)
+    resumen = sr.subir(sr.preparar(ruta_reglas, ruta_zip), storage)
     assert storage.subidas == []
     assert resumen == {"subidas": 0, "ya_estaban": 5, "fallos": 0, "bytes": resumen["bytes"]}
     assert len(storage.objetos) == 5
@@ -106,7 +106,7 @@ def test_regenerar_sube_solo_las_nuevas(zip_50, tmp_path):
     ruta_reglas = tmp_path / "reglas.json"
     ruta_reglas.write_text(json.dumps(reglas_con([shas[:6]])))
     storage = StorageFalso(existentes=shas[:4])
-    sr.ejecutar(ruta_reglas, ruta_zip, storage)
+    sr.subir(sr.preparar(ruta_reglas, ruta_zip), storage)
     assert sorted(storage.subidas) == sorted(shas[4:6])
 
 
@@ -116,8 +116,70 @@ def test_foto_del_artefacto_que_no_esta_en_el_zip(zip_50, tmp_path):
     ruta_reglas.write_text(json.dumps(reglas_con([shas[:2] + ["d" * 64]])))
     storage = StorageFalso()
     with pytest.raises(ValueError, match="1 sha256 del artefacto no estan en el zip"):
-        sr.ejecutar(ruta_reglas, ruta_zip, storage)
+        sr.subir(sr.preparar(ruta_reglas, ruta_zip), storage)
     assert storage.subidas == []
+
+
+def test_carpeta_identifica_por_contenido_no_por_nombre(tmp_path):
+    # La extraccion del zip conserva los nombres de captura: el sha256 sale del contenido.
+    carpeta = tmp_path / "insta-dataset"
+    carpeta.mkdir()
+    imagenes = [png(i) for i in range(5)]
+    for i, contenido in enumerate(imagenes):
+        (carpeta / f"Screenshot {i}.png").write_bytes(contenido)
+    ruta_reglas = tmp_path / "reglas.json"
+    usados = [sha(c) for c in imagenes[:3]]
+    ruta_reglas.write_text(json.dumps(reglas_con([usados])))
+    copias = sr.preparar(ruta_reglas, carpeta)
+    assert sorted(copias) == sorted(usados)
+    assert all(Image.open(io.BytesIO(c)).format == "JPEG" for c in copias.values())
+
+
+def test_carpeta_sin_una_foto_del_artefacto_falla(tmp_path):
+    carpeta = tmp_path / "insta-dataset"
+    carpeta.mkdir()
+    (carpeta / "a.png").write_bytes(png(1))
+    ruta_reglas = tmp_path / "reglas.json"
+    ruta_reglas.write_text(json.dumps(reglas_con([[sha(png(1)), "e" * 64]])))
+    with pytest.raises(ValueError, match="1 sha256 del artefacto no estan en"):
+        sr.preparar(ruta_reglas, carpeta)
+
+
+def test_mas_de_108_fotos_aborta_antes_de_leer_las_fotos(tmp_path):
+    assert sr.MAX_FOTOS == 108
+    shas = [f"{i:064x}" for i in range(109)]
+    ruta_reglas = tmp_path / "reglas.json"
+    ruta_reglas.write_text(json.dumps(reglas_con([shas[:60], shas[60:]])))
+    # El origen no existe: si la comprobacion no fuera la primera, fallaria por otra cosa.
+    with pytest.raises(ValueError, match="109 fotos distintas"):
+        sr.preparar(ruta_reglas, tmp_path / "no-existe.zip")
+
+
+# --- dry-run
+
+
+def test_dry_run_escribe_fuera_del_repo_sin_clave_y_sin_red(zip_50, tmp_path, monkeypatch):
+    ruta_zip, shas = zip_50
+    ruta_reglas = tmp_path / "reglas.json"
+    ruta_reglas.write_text(json.dumps(reglas_con([shas[:4]])))
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("SUPABASE_SERVICE_ROLE_KEY", raising=False)
+
+    def sin_red(*_a, **_k):
+        raise AssertionError("el dry-run no debe abrir conexiones")
+
+    monkeypatch.setattr(sr._abridor, "open", sin_red)
+    salida = tmp_path / "copias"
+    monkeypatch.setattr("sys.argv", ["x", "--zip", str(ruta_zip), "--reglas", str(ruta_reglas),
+                                     "--dry-run", str(salida)])
+    sr.main()
+    assert sorted(p.name for p in salida.iterdir()) == sorted(f"{s}.jpg" for s in shas[:4])
+
+
+def test_dry_run_dentro_del_repo_se_rechaza():
+    with pytest.raises(ValueError, match="fuera del repo"):
+        sr.escribir({"a" * 64: b"x"}, sr.RAIZ_REPO / "services" / "copias")
+    assert not (sr.RAIZ_REPO / "services" / "copias").exists()
 
 
 # --- topes, antes de subir nada

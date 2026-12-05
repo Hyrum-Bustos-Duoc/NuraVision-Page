@@ -2,8 +2,16 @@
 
   read -rs SUPABASE_SERVICE_ROLE_KEY && export SUPABASE_SERVICE_ROLE_KEY
   export SUPABASE_URL=https://<proyecto>.supabase.co
-  python -m entrenamiento.subir_referencias --zip insta-dataset.zip \
+  python -m entrenamiento.subir_referencias (--zip insta-dataset.zip | --carpeta DIR) \
       [--reglas RUTA]   # por defecto services/api/app/vision/reglas_diseno.json
+
+  # Sin clave ni red: escribe las copias en DIR_FUERA (fuera del repo) y no sube.
+  python -m entrenamiento.subir_referencias --carpeta DIR --dry-run DIR_FUERA
+
+--carpeta es la extraccion del zip original (las capturas tal cual): el
+sha256 se calcula del contenido, no del nombre. No sirve
+datasets/insta-limpio-v2/imagenes/: esas son las versiones de 224 px
+recortadas para entrenar, con el sha256 del original en el nombre.
 
 La clave de servicio salta toda la RLS: solo se lee del entorno de esta
 terminal (pegala tras `read -rs`, no queda en el historial). Nunca en un
@@ -30,8 +38,9 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
+from .config import RAIZ_REPO
 from .preparar_forma import _leer, inventariar_zip
-from .reglas_diseno import RUTA_REGLAS, fotos_del_artefacto
+from .reglas_diseno import MAX_RECOMENDACIONES, RUTA_REGLAS, fotos_del_artefacto
 
 BUCKET = "referencias-diseno"
 PREFIJO = "insta"
@@ -42,6 +51,9 @@ TOPE_TOTAL = 500 * 1024**2
 # file_size_limit del bucket (0026_bucket_referencias_diseno.sql): Storage
 # rechazaria la copia, mejor saberlo antes de subir ninguna.
 MAX_OBJETO = 1048576
+# 6 listas (general + 5 formas) x 3 recomendaciones x 6 fotos (design.md,
+# decision 17). Mas que eso es un artefacto que no salio de reglas_diseno.
+MAX_FOTOS = 6 * MAX_RECOMENDACIONES * 6
 # Objetos por pagina del listado. 1000 es lo que acepta Storage por peticion.
 PAGINA = 1000
 # Una copia pesa del orden de cientos de KB: 30 s solo se agotan si la red falla.
@@ -80,15 +92,43 @@ def copias_del_zip(ruta_zip: Path, shas: list[str]) -> dict[str, bytes]:
     return copias
 
 
-def subir(copias: dict[str, bytes], storage) -> dict:
-    """Sube las copias que faltan. Los topes se comprueban antes de enviar ninguna."""
+def copias_de_carpeta(carpeta: Path, shas: list[str]) -> dict[str, bytes]:
+    rutas: dict[str, Path] = {}
+    for ruta in sorted(carpeta.iterdir()):
+        if ruta.is_file():
+            with ruta.open("rb") as f:
+                rutas.setdefault(hashlib.file_digest(f, "sha256").hexdigest(), ruta)
+    faltan = [s for s in shas if s not in rutas]
+    if faltan:
+        raise ValueError(f"{len(faltan)} sha256 del artefacto no estan en {carpeta}: no se sube nada")
+    return {s: copia_jpeg(rutas[s].read_bytes()) for s in shas}
+
+
+def comprobar_topes(copias: dict[str, bytes]) -> int:
+    """Total en bytes. Aborta antes de subir o escribir ninguna si algo pasa un tope."""
     total = sum(map(len, copias.values()))
     if total > TOPE_TOTAL:
         raise ValueError(f"las copias suman {total} bytes, sobre el tope de {TOPE_TOTAL}: no se sube nada")
     grandes = sum(1 for c in copias.values() if len(c) > MAX_OBJETO)
     if grandes:
         raise ValueError(f"{grandes} copia(s) superan {MAX_OBJETO} bytes, el limite del bucket: no se sube nada")
-    print(f"{len(copias)} copias, {total / 1024**2:.1f} MB en total")
+    print(f"{len(copias)} copias, {total / 1024**2:.1f} MB en total, la mayor {max(map(len, copias.values()), default=0)} bytes")
+    return total
+
+
+def escribir(copias: dict[str, bytes], salida: Path) -> None:
+    """--dry-run: las copias son fotos de terceros, asi que nunca dentro del repo."""
+    salida = salida.resolve()
+    if salida.is_relative_to(RAIZ_REPO):
+        raise ValueError(f"--dry-run debe escribir fuera del repo, no en {salida}")
+    salida.mkdir(parents=True, exist_ok=True)
+    for s, datos in copias.items():
+        (salida / f"{s}.jpg").write_bytes(datos)
+
+
+def subir(copias: dict[str, bytes], storage) -> dict:
+    """Sube las copias que faltan. Los topes se comprueban antes de enviar ninguna."""
+    total = comprobar_topes(copias)
     presentes = storage.existentes()
     subidas = fallos = 0
     for s in sorted(set(copias) - presentes):
@@ -178,19 +218,32 @@ def storage_desde_entorno() -> StorageSupabase:
     return StorageSupabase(url, clave)
 
 
-def ejecutar(ruta_reglas: Path, ruta_zip: Path, storage) -> dict:
+def preparar(ruta_reglas: Path, origen: Path) -> dict[str, bytes]:
+    """Copias de las fotos del artefacto, desde el zip original o su extraccion."""
     shas = fotos_del_artefacto(json.loads(ruta_reglas.read_text()))
-    return subir(copias_del_zip(ruta_zip, shas), storage)
+    if len(shas) > MAX_FOTOS:
+        raise ValueError(f"el artefacto trae {len(shas)} fotos distintas, mas que el maximo de {MAX_FOTOS}: no se sube nada")
+    return copias_de_carpeta(origen, shas) if origen.is_dir() else copias_del_zip(origen, shas)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="entrenamiento.subir_referencias")
-    parser.add_argument("--zip", type=Path, required=True, help="insta-dataset.zip")
+    origen = parser.add_mutually_exclusive_group(required=True)
+    origen.add_argument("--zip", type=Path, help="insta-dataset.zip")
+    origen.add_argument("--carpeta", type=Path, help="extraccion del zip original (capturas sin tocar)")
     parser.add_argument("--reglas", type=Path, default=RUTA_REGLAS, help=f"por defecto {RUTA_REGLAS}")
+    parser.add_argument("--dry-run", type=Path, metavar="DIR_FUERA",
+                        help="escribe las copias en DIR_FUERA (fuera del repo) y no sube nada; no pide clave")
     args = parser.parse_args()
-    # Antes de leer el zip: sin clave no tiene sentido comprimir nada.
-    storage = storage_desde_entorno()
-    resumen = ejecutar(args.reglas, args.zip, storage)
+    # Antes de leer las fotos: sin clave no tiene sentido comprimir nada.
+    storage = None if args.dry_run else storage_desde_entorno()
+    copias = preparar(args.reglas, args.zip or args.carpeta)
+    if args.dry_run:
+        comprobar_topes(copias)
+        escribir(copias, args.dry_run)
+        print(f"dry-run: {len(copias)} copias en {args.dry_run.resolve()}, nada subido")
+        return
+    resumen = subir(copias, storage)
     print(f"{resumen['subidas']} subidas, {resumen['ya_estaban']} ya estaban, {resumen['fallos']} fallos")
     raise SystemExit(1 if resumen["fallos"] else 0)
 
