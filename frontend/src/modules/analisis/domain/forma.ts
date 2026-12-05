@@ -11,11 +11,31 @@ export function esForma(v: unknown): v is Forma {
  * a GET /recomendaciones/diseno. Valido solo si estado = 'ok', motivo = null, forma es
  * una de las 5 y confianza es un numero 0..1 (mismo criterio que clinicoDe). Todo lo
  * demas (ausente en una API anterior, null, no_concluyente con cualquier motivo, un ok
- * roto) es null, y la UI dice que no pudimos reconocer la forma. Recibe unknown porque
+ * roto) es null; formaDeResultado decide entonces si hay respaldo por una. Recibe unknown porque
  * el JSON llega por red sin validar.
  */
 export function formaReconocida(formaUnas: unknown): Forma | null {
   if (!esObjeto(formaUnas) || formaUnas.estado !== 'ok' || formaUnas.motivo !== null) return null
   const { forma, confianza } = formaUnas
   return esForma(forma) && esProbabilidad(confianza) ? forma : null
+}
+
+/**
+ * Forma que se muestra y se manda a las recomendaciones: la de la CNN de la foto si
+ * esta reconocida; si no, la forma mas frecuente entre las unas que traen una por la
+ * regla geometrica (basta con una). Empate: gana la primera en aparecer. Sin ninguna
+ * de las dos, null. Decision 2026-12-05: antes, sin CNN no habia recomendaciones aunque
+ * alguna una tuviera forma.
+ */
+export function formaDeResultado(
+  formaUnas: unknown,
+  unas: ReadonlyArray<{ forma: unknown }>,
+): Forma | null {
+  const cnn = formaReconocida(formaUnas)
+  if (cnn) return cnn
+  const cuenta = new Map<Forma, number>()
+  for (const { forma } of unas) if (esForma(forma)) cuenta.set(forma, (cuenta.get(forma) ?? 0) + 1)
+  let mejor: Forma | null = null
+  for (const [f, n] of cuenta) if (mejor === null || n > (cuenta.get(mejor) ?? 0)) mejor = f
+  return mejor
 }
