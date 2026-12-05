@@ -221,6 +221,20 @@ def test_clases_no_fiables_y_minimo_salen_de_metadatos(tmp_path, sin_tflite):
     assert (c.confianza_minima, c.clases_no_fiables) == (0.7, frozenset({"redonda"}))
 
 
+def test_carga_los_clases_no_fiables_que_escribe_final_forma(tmp_path, sin_tflite):
+    # Regresion: literal de services/vision/entrenamiento/final_forma.py. "otra_forma" no
+    # es una forma y antes hacia que el modelo no cargara nunca; se ignora.
+    no_fiables = {"otra_forma": "excluida_del_entrenamiento", "stiletto": "pocas_fotos"}
+    c = forma_cnn.cargar_opcional(_carpeta(tmp_path, clases_no_fiables=no_fiables))
+    assert c is not None
+    assert c.clases_no_fiables == frozenset({"stiletto"})
+
+
+def test_claves_desconocidas_en_clases_no_fiables_se_ignoran(tmp_path, sin_tflite):
+    c = forma_cnn.cargar_opcional(_carpeta(tmp_path, clases_no_fiables={"bailarina": "x", "redonda": "y"}))
+    assert c is not None and c.clases_no_fiables == frozenset({"redonda"})
+
+
 @pytest.mark.parametrize(
     "etiquetas,metadatos",
     [
@@ -236,7 +250,7 @@ def test_clases_no_fiables_y_minimo_salen_de_metadatos(tmp_path, sin_tflite):
         (ETIQUETAS, {"tarea": "estado_clinico"}),
         (ETIQUETAS, {"model": ...}),
         (ETIQUETAS, {"clases_no_fiables": ["redonda"]}),
-        (ETIQUETAS, {"clases_no_fiables": {"otra_forma": "x"}}),
+        (ETIQUETAS, {"clases_no_fiables": "stiletto"}),
     ],
 )
 def test_un_modelo_que_no_cumple_no_se_carga(tmp_path, sin_tflite, caplog, etiquetas, metadatos):
