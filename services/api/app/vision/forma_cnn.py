@@ -158,11 +158,15 @@ def _confianza_minima(metadatos: dict) -> float:
 
 
 def _clases_no_fiables(metadatos: dict) -> frozenset[str]:
-    """Claves de metadatos.clases_no_fiables ({clase: motivo}); si falta, ninguna."""
+    """Claves de metadatos.clases_no_fiables ({clase: motivo}) que son formas; si falta, ninguna.
+
+    Las claves que no son formas se ignoran: final_forma.py escribe siempre
+    "otra_forma" (excluida del entrenamiento), que no es una forma que mostrar.
+    """
     datos = metadatos.get("clases_no_fiables", {})
-    if not isinstance(datos, dict) or not set(datos) <= set(FORMAS):
-        raise ClasificadorNoDisponible(f"metadatos.json: clases_no_fiables solo admite formas de {list(FORMAS)}")
-    return frozenset(datos)
+    if not isinstance(datos, dict):
+        raise ClasificadorNoDisponible("metadatos.json: clases_no_fiables debe ser un objeto {clase: motivo}")
+    return frozenset(datos) & frozenset(FORMAS)
 
 
 def _interprete(ruta: Path, n_clases: int) -> Callable[[np.ndarray], np.ndarray]:
