@@ -372,7 +372,14 @@ no sobrescribe los que ya estan):
 export SUPABASE_URL=https://<proyecto>.supabase.co
 read -rs SUPABASE_SERVICE_ROLE_KEY && export SUPABASE_SERVICE_ROLE_KEY
 .venv/bin/python -m entrenamiento.subir_referencias --zip RUTA/insta-dataset.zip
+# o, con el zip ya extraido (capturas sin tocar):
+.venv/bin/python -m entrenamiento.subir_referencias --carpeta RUTA/insta-dataset
 ```
+
+Sin clave ni red, `--dry-run DIR_FUERA` escribe las copias en un directorio
+fuera del repo y no sube nada. No sirve `datasets/insta-limpio-v2/imagenes/`:
+son las versiones de 224 px para entrenar. Medido el 2026-12-05 con el
+artefacto vigente (72 fotos): 2,6 MB en total, la mayor 51.721 bytes.
 
 Imprime el total en MB antes de subir (aborta si pasa de 500 MB o si una
 copia pasa de 1 MB) y al final cuantas subio, cuantas ya estaban y cuantas
