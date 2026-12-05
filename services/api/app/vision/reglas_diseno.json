@@ -1,0 +1,276 @@
+{
+  "version": "2026-12-01+b793feeb874d",
+  "imagenes": {
+    "etiquetadas": 2425,
+    "aptas": 2419,
+    "con_diseno": 2268
+  },
+  "categorias": {
+    "color_solido": {
+      "nombre": "Color sólido",
+      "descripcion": "Un solo tono de esmalte por uña, sin decoración. Incluye los nude y un color distinto en cada uña."
+    },
+    "francesa": {
+      "nombre": "Francesa",
+      "descripcion": "Punta en un color distinto del de la base: la clásica blanca, la de color y la micro francesa."
+    },
+    "degradado": {
+      "nombre": "Degradado",
+      "descripcion": "Transición suave entre colores, como el ombré o el baby boomer."
+    },
+    "glitter": {
+      "nombre": "Glitter",
+      "descripcion": "Purpurina o brillo en partículas, en toda la uña o solo en una parte."
+    },
+    "cromado": {
+      "nombre": "Cromado",
+      "descripcion": "Acabado espejo, metálico, perlado o aurora."
+    },
+    "arte_a_mano": {
+      "nombre": "Arte a mano",
+      "descripcion": "Dibujos, líneas, flores, patrones, marmolado o animal print, incluidas las calcomanías."
+    },
+    "pedreria_3d": {
+      "nombre": "Pedrería y 3D",
+      "descripcion": "Strass, piedras, relieve o apliques sobre la uña."
+    }
+  },
+  "por_forma": {
+    "almendra": {
+      "imagenes_con_diseno": 1186,
+      "recomendaciones": [
+        {
+          "categoria": "arte_a_mano",
+          "frecuencia": 0.642,
+          "afinidad": 0.99,
+          "imagenes": 762,
+          "fotos": [
+            "0008b89e338b19987a07a01f9df87077363760ad695d75c1d448b6b3b008814a",
+            "00b59c068a2f29aef49a294b8820e6d55a0cf87e343c6056bfda557d8d002650",
+            "01289f759304056efa0a6f77f3e0822d109511450425cc490362a96da76fc578",
+            "01f2786b1a58a46c8e06fe7076fa61b90a8970a10cc97ed4ca83115ba3b82387",
+            "01fc5005834fd36be13081292c094cdca745eaf499866564b67e2ee3ce0eb749",
+            "02dd08639408d907a669552749be7ba02ed2e54478ee9e04a0bb1a8cf51f3cfa"
+          ]
+        },
+        {
+          "categoria": "francesa",
+          "frecuencia": 0.423,
+          "afinidad": 1.29,
+          "imagenes": 502,
+          "fotos": [
+            "03759942bfbb7e50f3f46d006b6f61d4466a030c37c5326734ff5ebeefe705b2",
+            "03a9ef0a910864a875adc53f44971e70f9350d5fd22d18d88bcfca559c13f784",
+            "064593cf949fb0b9de713da7632d6efe8b0bbb508a08ea7a78f32603b6a38bd4",
+            "069a10adfd65ecd14c65e1b6cfd9af9100da05cb904b562e73fbbee879f47ea1",
+            "06b90a2623b2e85b2b8ca68a674ad9e76a2c74da9937e78973b1331585f24364",
+            "0754d38daacbe3d80dc0da1a7f13ac88998c444fe4ec886b831b5f4c5182bd43"
+          ]
+        },
+        {
+          "categoria": "color_solido",
+          "frecuencia": 0.315,
+          "afinidad": 0.83,
+          "imagenes": 374,
+          "fotos": [
+            "02d1d5e9e8694f4e7a9cfb5bf01090b4faac2066f458bb59384d064c7cd138d4",
+            "05946f374c26cd34a1e5d4563ddd6f6a3bf8188ea0f184f8e9b213a1c25f080a",
+            "07e0f30417e554b67b875cc06903fec1f9742fdb8f22ecf584623d7e5cf691c6",
+            "0acfc9ff8af2054efd93598a4fcae5f23e2564e75a70b36f6e6f70018a8487a7",
+            "0b9e8bc2fb3f5d0f0ca98dcc56268237876ed5f885d3d409ad786513e6562e3e",
+            "0baeef56e8408ef31665a3a56fbe7463ae54c3ba90728abf218dc200fbafb424"
+          ]
+        }
+      ]
+    },
+    "cuadrada": {
+      "imagenes_con_diseno": 209,
+      "recomendaciones": [
+        {
+          "categoria": "arte_a_mano",
+          "frecuencia": 0.612,
+          "afinidad": 0.95,
+          "imagenes": 128,
+          "fotos": [
+            "0310d083c73e3d5def79192927589c4337b28fa46abad9fc24e3ab34ac3cc5ba",
+            "08b9df428d8344a87b4cf8febde0e419517280bdf13a5824152a42c914104c76",
+            "08ca10d93aea7a2eee7d16e9a41ecc2704f12e489dd7736778bb65537e73a298",
+            "0af10d07c09d55afa93dfe8e861a4d8f6c720d18108f86210622853982b5002d",
+            "0b54aac9b0a2a8c281d8e5039204f876ee408055c5dc6ac7ccaec048ae7a0988",
+            "0c8f3b7a52e64c4d91ce2959d82063256e7c96226dc33e870b444f7c34f77699"
+          ]
+        },
+        {
+          "categoria": "color_solido",
+          "frecuencia": 0.397,
+          "afinidad": 1.04,
+          "imagenes": 83,
+          "fotos": [
+            "01ceefd9c1963573bd7c931d8694da525df672e055e0862c658e8e5878f760a3",
+            "0c84f0f10c67ba7ef1cf9cff6397cbfb95bfb9cdccd0a32b57877088b9945364",
+            "1a87a4f25e0490d76f2b6a046294750f4804014c4e3bfd7f298b30e4bb772843",
+            "220a7e6ad18a362c5278747abe5bab9c6b3be8be21656b6f3e2f01986afb635a",
+            "247665774870bacb2f4d69dfd77b9c84de2334c5a02822d3bdb392e4267306c3",
+            "2bb5b2ac47e1105ddc11a2a7e4c600b86c0a594a405a05e7f68adc813928deff"
+          ]
+        },
+        {
+          "categoria": "francesa",
+          "frecuencia": 0.388,
+          "afinidad": 1.18,
+          "imagenes": 81,
+          "fotos": [
+            "137788acd1cb6d6c08a17dcebb4dd6706279f38671561cf7ccebdf7edae1c049",
+            "1b03065faea0f3ad74cdf90628d4eb27a25964ca5e89219f883d14b9ad353412",
+            "245a40c564315bba09532a6d6884a82f9ae57c8413baf5292ea3edde6ae3b4e5",
+            "2570294fcd3ae33a38ccbbefb36021efcfca5144b16c9e11c7559cbe1ab61c29",
+            "2dda5b2370ae331a1985808f0c2beaa2fddb2645725f4b291381680aca7b8652",
+            "36489330ab3dc35759b01dbc0860dd1716fac7975f1317724b259106612ef3fe"
+          ]
+        }
+      ]
+    },
+    "ovalada": {
+      "imagenes_con_diseno": 570,
+      "recomendaciones": [
+        {
+          "categoria": "arte_a_mano",
+          "frecuencia": 0.632,
+          "afinidad": 0.98,
+          "imagenes": 360,
+          "fotos": [
+            "03100bd3423c0dcc0d51a473d1862e28fc2285b73f5c814175d8bb1f047d1a39",
+            "0380617fb36418515f45f6fe700c0efbbad266019a001dc76bad4f72db8adafb",
+            "03f23a943cdec1876e5dc7cb2dbb0a1977550e2daab833e09fbcff4f7a988777",
+            "03f28414a7bb67e0492f45d8b6c30ee7836b44f6561a4093c94308288b0090ee",
+            "04faaf67ca754f3791ca1e8819f48fc0895b558d626eac7e2d6b42fd9422e5e6",
+            "058bffcd0275e253c18f170156b5cde820254de415511f6d91adbd42674c43a0"
+          ]
+        },
+        {
+          "categoria": "color_solido",
+          "frecuencia": 0.493,
+          "afinidad": 1.29,
+          "imagenes": 281,
+          "fotos": [
+            "049627cffefe245b9d709b892fb30bab97c2da7941b20295a2a99b0cec2cea9d",
+            "05369030b7001be14d18ed5eda5a67af36749ce161f901958c561483e8fa9902",
+            "05ab68c18718abc847603ac816cdd24c8b08e9b3b28f3876514eaa9e7adc8498",
+            "05bfcae8b89f11ac3064b47dad7763c814e4e4a7ab2c24cafcaaffb4ae17d233",
+            "07b953f225eb096effdeeb38a273e1d4bd6333943196f4059ca145a72702cf20",
+            "08ed0f64e6a462aa5e4bcd3de6ac3efbaf108ff9c4b55f73446e0e966e095e67"
+          ]
+        },
+        {
+          "categoria": "glitter",
+          "frecuencia": 0.181,
+          "afinidad": 1.08,
+          "imagenes": 103,
+          "fotos": [
+            "08db8cc2490d2595ea5632596aba4cee272e6667d7ff6e7aa64dbd03f8e55f8f",
+            "0b3e1e02501a3945150d099354f6c108f58c9aec7daf17f7217562b9a6563533",
+            "0b925f838901277fe628d401e1eebf2506e8df8daf0260c263f0cbfeed70f319",
+            "0c510b02baa7b374a831c0488b7eb9473ac9137d7e5bd6bdd19795b415280f88",
+            "1334a36702d288dd6657dd33a2bb20d5458bf9a126199433e4d0c9b8fff2eb8e",
+            "134286e3951a6599e029be65d98fe815def7be7d3979462dd410d76da6962a41"
+          ]
+        }
+      ]
+    },
+    "redonda": {
+      "imagenes_con_diseno": 224,
+      "recomendaciones": [
+        {
+          "categoria": "arte_a_mano",
+          "frecuencia": 0.763,
+          "afinidad": 1.18,
+          "imagenes": 171,
+          "fotos": [
+            "00bf31df628117cec023423d2ca8a1f3442af7bf035e4358995fc26b53a0cde2",
+            "00d8c4816b714268bde54e1b7537dcca58085b34c264a9f130ee4fc28fefc6b3",
+            "02ff35f0301c9fa4f7761566c71c9458263397b9dc5a1e828f61443a9874bdef",
+            "036c7fc0740570d61705e60b3bbaad2b0fe0cf3e3f975bb326819d0536f9a2c7",
+            "0718210ad44bb3a2fcf4a4d4aff86178a21b1e84cdd0f36130e36da803c4f5c7",
+            "07617b0d1bd776c670ce329cb96f88f2ffea50030c196cdd9de81f4022caa1b6"
+          ]
+        },
+        {
+          "categoria": "color_solido",
+          "frecuencia": 0.415,
+          "afinidad": 1.09,
+          "imagenes": 93,
+          "fotos": [
+            "08e40b568f2374f541122a0ca20026b6317f66fa40d24fdc438aff03155ef507",
+            "11060dab82629cfde3e9c3cf39409d19362f5fab5e6a7e6fc669a37af59ea294",
+            "14cf68e08e909f6956c4d6653403d6024878773fc1c3a65fc1dc0868298ac0f7",
+            "167734b3607ef6411402fa76c8d1c817aa9221a0993d586439a775b4225252b8",
+            "1cbd12e95804bd40fcfc9e9f2053bb64e4744c9001c4753415c37471cc659827",
+            "1f3d7eb8d4a810e47c28cd7b8043e098fc4e5633f113208816ec0a00cb3b1a70"
+          ]
+        },
+        {
+          "categoria": "francesa",
+          "frecuencia": 0.237,
+          "afinidad": 0.72,
+          "imagenes": 53,
+          "fotos": [
+            "065fcf035d9396551258def7e5e1c6c85da320f1d4e4d9c79135f8dac8916bd6",
+            "154725201ee1111a877255fd8a04abc9dffcb40d811c49890ef1718de5501f43",
+            "171590e13f45df5ac07e8bf1677d34d046076e92f524925e66543f015a849c2a",
+            "1dc385d46fc7b130e1aad2b2e5c038dbcc838fdd3ffafd4285c0d6a6c2c8680c",
+            "1f74043dfcfae49ebd2f55b5178c29c9fa8bf3c6d8cf610df58358814441ec70",
+            "21dc5f0fba914216b3c971fae98626931efaa47c965ac86415f5fd487b672f04"
+          ]
+        }
+      ]
+    },
+    "stiletto": {
+      "imagenes_con_diseno": 13,
+      "recomendaciones": []
+    }
+  },
+  "general": [
+    {
+      "categoria": "arte_a_mano",
+      "frecuencia": 0.648,
+      "afinidad": 1.0,
+      "imagenes": 1469,
+      "fotos": [
+        "0008b89e338b19987a07a01f9df87077363760ad695d75c1d448b6b3b008814a",
+        "00b59c068a2f29aef49a294b8820e6d55a0cf87e343c6056bfda557d8d002650",
+        "00bf31df628117cec023423d2ca8a1f3442af7bf035e4358995fc26b53a0cde2",
+        "00d8c4816b714268bde54e1b7537dcca58085b34c264a9f130ee4fc28fefc6b3",
+        "01289f759304056efa0a6f77f3e0822d109511450425cc490362a96da76fc578",
+        "01f2786b1a58a46c8e06fe7076fa61b90a8970a10cc97ed4ca83115ba3b82387"
+      ]
+    },
+    {
+      "categoria": "color_solido",
+      "frecuencia": 0.381,
+      "afinidad": 1.0,
+      "imagenes": 865,
+      "fotos": [
+        "01ceefd9c1963573bd7c931d8694da525df672e055e0862c658e8e5878f760a3",
+        "02d1d5e9e8694f4e7a9cfb5bf01090b4faac2066f458bb59384d064c7cd138d4",
+        "0310d083c73e3d5def79192927589c4337b28fa46abad9fc24e3ab34ac3cc5ba",
+        "036c7fc0740570d61705e60b3bbaad2b0fe0cf3e3f975bb326819d0536f9a2c7",
+        "03f23a943cdec1876e5dc7cb2dbb0a1977550e2daab833e09fbcff4f7a988777",
+        "03f28414a7bb67e0492f45d8b6c30ee7836b44f6561a4093c94308288b0090ee"
+      ]
+    },
+    {
+      "categoria": "francesa",
+      "frecuencia": 0.329,
+      "afinidad": 1.0,
+      "imagenes": 746,
+      "fotos": [
+        "01fc5005834fd36be13081292c094cdca745eaf499866564b67e2ee3ce0eb749",
+        "03100bd3423c0dcc0d51a473d1862e28fc2285b73f5c814175d8bb1f047d1a39",
+        "03759942bfbb7e50f3f46d006b6f61d4466a030c37c5326734ff5ebeefe705b2",
+        "0380617fb36418515f45f6fe700c0efbbad266019a001dc76bad4f72db8adafb",
+        "03a9ef0a910864a875adc53f44971e70f9350d5fd22d18d88bcfca559c13f784",
+        "064593cf949fb0b9de713da7632d6efe8b0bbb508a08ea7a78f32603b6a38bd4"
+      ]
+    }
+  ]
+}
