@@ -77,19 +77,27 @@ def test_limite_con_float32_compara_el_valor_redondeado():
     )
 
 
-def test_confianza_baja():
-    assert forma_cnn.clasificar(falsa(probs("ovalada", 0.59)), FOTO) == nc("confianza_baja")
+def test_confianza_baja_da_la_forma_mas_cercana_con_aviso():
+    assert forma_cnn.clasificar(falsa(probs("ovalada", 0.59)), FOTO) == FormaUnas(
+        estado="ok", motivo=None, forma="ovalada", confianza=0.59, baja_confianza=True
+    )
+
+
+def test_forma_segura_no_lleva_aviso():
+    assert forma_cnn.clasificar(falsa(probs("ovalada", 0.91)), FOTO).baja_confianza is False
 
 
 @pytest.mark.parametrize("p", [0.90, 0.40])
-def test_otra_forma_gana_a_la_confianza(p):
-    assert forma_cnn.clasificar(falsa(probs("otra_forma", p)), FOTO) == nc("otra_forma")
+def test_otra_forma_da_la_mejor_de_las_cinco_con_aviso(p):
+    r = forma_cnn.clasificar(falsa(probs("otra_forma", p)), FOTO)
+    assert (r.estado, r.baja_confianza) == ("ok", True)
+    assert r.forma in forma_cnn.FORMAS and r.forma != "otra_forma"
 
 
-@pytest.mark.parametrize("p,motivo", [(0.50, "confianza_baja"), (0.90, "clase_no_fiable")])
-def test_clase_no_fiable_va_despues_de_la_confianza(p, motivo):
+@pytest.mark.parametrize("p", [0.50, 0.90])
+def test_clase_no_fiable_se_da_con_aviso(p):
     r = forma_cnn.clasificar(falsa(probs("redonda", p), no_fiables={"redonda"}), FOTO)
-    assert r == nc(motivo)
+    assert (r.estado, r.forma, r.baja_confianza) == ("ok", "redonda", True)
 
 
 def _explota(_x):

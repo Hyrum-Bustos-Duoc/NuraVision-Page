@@ -186,6 +186,11 @@ export type FormaUnas =
       forma: Forma
       /** Probabilidad bruta 0..1 con 3 decimales. No se muestra en la UI. */
       confianza: number
+      /**
+       * true si la CNN dudo (confianza baja, clase no fiable u otra_forma): `forma` es la
+       * mas cercana que dio el modelo. Solo informativo: la UI no lo muestra. Ausente en una API anterior.
+       */
+      baja_confianza?: boolean
     }
   | { estado: 'no_concluyente'; motivo: MotivoFormaUnas; forma: null; confianza: null }
 
