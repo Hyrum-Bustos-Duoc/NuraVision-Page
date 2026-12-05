@@ -104,12 +104,11 @@ describe('ResultadoUnas: forma', () => {
     expect(urlPedida().searchParams.get('forma')).toBe('ovalada')
   })
 
-  it('sin forma_unas (API antigua) dice que no pudo reconocerla aunque forma_predominante traiga una', () => {
+  it('sin forma_unas usa la forma de las unas y pide recomendaciones con ella', () => {
     render(<ResultadoUnas resultado={resultado([una('redonda'), { ...una('redonda'), dedo: 'medio' }], 'redonda')} fotoUrl="blob:x" />)
     const resumen = screen.getByTestId('forma-resumen')
-    expect(resumen).toHaveTextContent('No pudimos reconocer con seguridad la forma de tus uñas')
-    expect(resumen).not.toHaveTextContent('Redonda')
-    expect(urlPedida().searchParams.has('forma')).toBe(false)
+    expect(resumen).toHaveTextContent('Redonda')
+    expect(urlPedida().searchParams.get('forma')).toBe('redonda')
   })
 
   it.each([
