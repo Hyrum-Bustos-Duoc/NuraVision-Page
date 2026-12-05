@@ -352,7 +352,7 @@ def test_salidas_raras_nunca_lanzan(salida):
         (np.float32(0.6), "ok"),
         (0.5995, None),  # round(0.5995, 3) en float64 = 0.599 -> confianza_baja
         (np.float32(0.5995), None),
-        (0.59949, "confianza_baja"),
+        (0.59949, "baja"),
         (0.6004, "ok"),
     ],
 )
@@ -361,15 +361,12 @@ def test_limite_0_6(p, esperado):
     probs = np.array([resto, float(p), resto, resto, resto], dtype=np.float32 if isinstance(p, np.float32) else np.float64)
     c = ClasificadorForma(lambda _x: probs, ETIQUETAS, 0.6, Modelo(nombre="m", version="v"))
     r = forma_cnn.clasificar(c, FOTO)
-    publicado = r.confianza
-    # Invariante: si sale ok, la confianza publicada es >= minimo; si sale baja, la redondeada < minimo.
-    if r.estado == "ok":
-        assert publicado >= 0.6
-    else:
-        assert r.motivo == "confianza_baja"
-        assert round(float(probs[1]), 3) < 0.6
+    # Siempre sale ok con forma. Invariante: baja_confianza <=> la confianza publicada
+    # (redondeada a 3 decimales) queda bajo el minimo.
+    assert r.estado == "ok" and r.forma == "cuadrada"
+    assert r.baja_confianza == (r.confianza < 0.6)
     if esperado is not None:
-        assert (r.estado if r.estado == "ok" else r.motivo) == esperado
+        assert ("baja" if r.baja_confianza else "ok") == esperado
 
 
 # --- R1: carga con artefactos rotos -------------------------------------------
