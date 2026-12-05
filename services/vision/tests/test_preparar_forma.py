@@ -202,4 +202,4 @@ def test_config_conserva_cinco_formas_y_declara_las_de_entrenamiento(cfg):
     assert forma["clases"] == ["almendra", "cuadrada", "ovalada", "redonda", "stiletto"]
     assert forma["clases_entrenamiento"] == forma["clases"] + ["otra_forma"]
     assert forma["umbral_clase_rara"] == 30
-    assert forma["confianza_minima_forma"] == 0.6
+    assert forma["confianza_minima_forma"] == 0.55

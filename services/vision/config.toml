@@ -108,8 +108,9 @@ umbral_clase_rara = 30
 # Probabilidad minima (redondeada a 3 decimales) para dar la forma; por debajo,
 # no_concluyente/confianza_baja y recomendacion general. Va al metadatos.json
 # del modelo al exportar. Propuesta 0,60, a validar con la tabla de val de la
-# FICHA (0,50 / 0,60 / 0,70 / calibrado) antes de U.6.
-confianza_minima_forma = 0.6
+# FICHA (0,50 / 0,60 / 0,70 / calibrado) antes de U.6. Desplegado en 0,55 desde
+# 2026-12-05 para reconocer mas formas; el modelo subido a Supabase lleva el mismo valor.
+confianza_minima_forma = 0.55
 
 [tareas.estado]
 feature = "superficie_una"
