@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { esForma, formaDeResultado, formaReconocida } from './forma'
+import { esForma, formaAproximada, formaDeResultado, formaReconocida } from './forma'
 
 const OK = { estado: 'ok', motivo: null, forma: 'ovalada', confianza: 0.83 }
 
@@ -105,5 +105,17 @@ describe('formaDeResultado: bordes', () => {
 
   it('primer plano (una sola una con forma null) sin CNN es null', () => {
     expect(formaDeResultado(undefined, [{ forma: null }])).toBeNull()
+  })
+})
+
+describe('formaAproximada', () => {
+  const ok = { estado: 'ok', motivo: null, forma: 'ovalada', confianza: 0.3 }
+  it('solo con baja_confianza === true y forma valida', () => {
+    expect(formaAproximada({ ...ok, baja_confianza: true })).toBe(true)
+    expect(formaAproximada({ ...ok, baja_confianza: false })).toBe(false)
+    expect(formaAproximada(ok)).toBe(false)
+    expect(formaAproximada({ ...ok, baja_confianza: 'true' })).toBe(false)
+    expect(formaAproximada({ ...ok, forma: 'bailarina', baja_confianza: true })).toBe(false)
+    expect(formaAproximada(null)).toBe(false)
   })
 })

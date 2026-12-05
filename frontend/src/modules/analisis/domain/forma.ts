@@ -21,6 +21,15 @@ export function formaReconocida(formaUnas: unknown): Forma | null {
 }
 
 /**
+ * true si la forma reconocida por la CNN viene marcada `baja_confianza`: la CNN dudo y
+ * se muestra la mas cercana, con aviso de que es aproximada. Solo cuenta si la forma es
+ * valida (formaReconocida) y el campo es exactamente `true`.
+ */
+export function formaAproximada(formaUnas: unknown): boolean {
+  return formaReconocida(formaUnas) !== null && esObjeto(formaUnas) && formaUnas.baja_confianza === true
+}
+
+/**
  * Forma que se muestra y se manda a las recomendaciones: la de la CNN de la foto si
  * esta reconocida; si no, la forma mas frecuente entre las unas que traen una por la
  * regla geometrica (basta con una), sin contar las marcadas forma_fiable=false

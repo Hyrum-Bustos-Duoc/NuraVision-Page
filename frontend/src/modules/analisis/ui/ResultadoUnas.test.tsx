@@ -104,6 +104,18 @@ describe('ResultadoUnas: forma', () => {
     expect(urlPedida().searchParams.get('forma')).toBe('ovalada')
   })
 
+  it('con baja_confianza muestra la forma y avisa de que es aproximada', () => {
+    render(<ResultadoUnas resultado={{ ...resultado([una(null)], null), forma_unas: { ...OVALADA, baja_confianza: true } }} fotoUrl="blob:x" />)
+    expect(screen.getByTestId('forma-resumen')).toHaveTextContent('Ovalada')
+    expect(screen.getByTestId('forma-aproximada')).toHaveTextContent('Estimación aproximada')
+    expect(urlPedida().searchParams.get('forma')).toBe('ovalada')
+  })
+
+  it('sin baja_confianza no avisa de aproximada', () => {
+    render(<ResultadoUnas resultado={{ ...resultado([una(null)], null), forma_unas: OVALADA }} fotoUrl="blob:x" />)
+    expect(screen.queryByTestId('forma-aproximada')).not.toBeInTheDocument()
+  })
+
   it('sin forma_unas usa la forma de las unas y pide recomendaciones con ella', () => {
     render(<ResultadoUnas resultado={resultado([una('redonda'), { ...una('redonda'), dedo: 'medio' }], 'redonda')} fotoUrl="blob:x" />)
     const resumen = screen.getByTestId('forma-resumen')

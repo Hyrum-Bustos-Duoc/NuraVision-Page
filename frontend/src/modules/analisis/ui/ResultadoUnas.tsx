@@ -2,7 +2,7 @@ import { useId, useState, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { Kicker } from '@/shared/ui/ui'
 import { ETIQUETA_DEDO, ETIQUETA_FORMA, rotuloUna, type ResultadoAnalisis } from '../domain/analisis.types'
-import { formaDeResultado } from '../domain/forma'
+import { formaAproximada, formaDeResultado } from '../domain/forma'
 import { BloqueRecomendaciones } from './BloqueRecomendaciones'
 import { ReporteClinico } from './ReporteClinico'
 
@@ -34,6 +34,7 @@ export function ResultadoUnas({
   const { unas, manos } = resultado
   const variasManos = manos > 1
   const forma = formaDeResultado(resultado.forma_unas, unas)
+  const aproximada = formaAproximada(resultado.forma_unas)
   const primerPlano = resultado.modo === 'primer_plano'
 
   return (
@@ -57,6 +58,12 @@ export function ResultadoUnas({
                 Es una estimación orientativa a partir de la foto, no la opinión de una profesional: en
                 el estudio la confirmamos contigo.
               </p>
+              {aproximada && (
+                <p className="mt-1 text-xs text-muted" data-testid="forma-aproximada">
+                  Estimación aproximada: no estamos seguros de la forma con esta foto. Una foto de la
+                  mano completa, con buena luz y los dedos estirados mejora el resultado.
+                </p>
+              )}
             </>
           ) : (
             <p className="mt-1 text-sm text-ink">
