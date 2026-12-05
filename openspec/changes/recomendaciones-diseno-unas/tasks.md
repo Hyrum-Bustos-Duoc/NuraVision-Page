@@ -158,7 +158,7 @@ ella fusionada o rebasada (U.9).
   idénticos byte a byte. Objetivo: 2026-12-05.
   Depende de: 1.1, 2.1.
 
-- [ ] 2.5 **(nv-vision)** Copias comprimidas y subida idempotente al bucket
+- [x] 2.5 **(nv-vision)** Copias comprimidas y subida idempotente al bucket
   de **solo los sha256 que aparecen en las listas `fotos` del artefacto**
   (máximo 108; decisión 17 de `design.md`), cada objeto con
   `Content-Type: image/jpeg` explícito (el bucket de 0026 responde 415 sin
