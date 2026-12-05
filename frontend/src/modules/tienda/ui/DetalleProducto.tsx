@@ -67,8 +67,10 @@ function Detalle({ producto, relacionados }: { producto: Producto; relacionados:
   const navigate = useNavigate()
   const [cantidad, setCantidad] = useState(1)
   const categoria = etiquetaCategoria(producto.categoria)
+  const agotado = producto.stock === 0
 
   function comprarAhora() {
+    if (agotado) return
     // Salta el drawer y va directo al checkout (spec §13, flujo B).
     agregar(producto.slug, cantidad, { abrir: false })
     navigate('/checkout')
@@ -118,15 +120,17 @@ function Detalle({ producto, relacionados }: { producto: Producto; relacionados:
             <button
               type="button"
               onClick={() => agregar(producto.slug, cantidad)}
-              className={`${boton.primario} h-12 flex-1 px-5 text-[14px] sm:text-[14.5px]`}
+              disabled={agotado}
+              className={`${boton.primario} h-12 flex-1 px-5 text-[14px] disabled:cursor-not-allowed disabled:opacity-50 sm:text-[14.5px]`}
             >
-              Agregar al carrito · {formatPrice(producto.precio * cantidad)}
+              {agotado ? 'Sin stock' : `Agregar al carrito · ${formatPrice(producto.precio * cantidad)}`}
             </button>
           </div>
           <button
             type="button"
             onClick={comprarAhora}
-            className={`${boton.secundario} mt-3 w-full px-5 py-3 text-[14px] sm:w-auto`}
+            disabled={agotado}
+            className={`${boton.secundario} mt-3 w-full px-5 py-3 text-[14px] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto`}
           >
             Comprar ahora
           </button>

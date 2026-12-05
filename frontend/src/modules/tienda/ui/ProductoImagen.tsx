@@ -16,13 +16,13 @@ export function ProductoImagen({
   className = '',
   marcador = false,
 }: {
-  producto: Pick<Producto, 'nombre' | 'imagenUrl' | 'imagenEncuadre'>
+  producto: Pick<Producto, 'nombre' | 'imagenUrl' | 'imagenEncuadre'> & Partial<Pick<Producto, 'stock'>>
   className?: string
   marcador?: boolean
 }) {
   if (producto.imagenUrl) {
     return (
-      <div className={`overflow-hidden bg-nv-tint2 ${className}`}>
+      <div className={`relative overflow-hidden bg-nv-tint2 ${className}`}>
         <img
           src={producto.imagenUrl}
           alt={producto.nombre}
@@ -30,6 +30,7 @@ export function ProductoImagen({
           style={estiloEncuadre(producto.imagenEncuadre)}
           className="h-full w-full object-cover"
         />
+        {producto.stock === 0 && <CintaSinStock />}
       </div>
     )
   }
@@ -37,4 +38,19 @@ export function ProductoImagen({
   if (!marcador) return null
 
   return <div role="img" aria-label={`${producto.nombre}: sin foto`} className={`placeholder-stripes ${className}`} />
+}
+
+/**
+ * Cinta roja en diagonal sobre la esquina de la foto cuando el producto se
+ * agoto (`stock === 0`). `stock === null` es "sin control de stock": no se marca.
+ */
+function CintaSinStock() {
+  return (
+    <span
+      aria-label="Sin stock"
+      className="pointer-events-none absolute -left-[46px] top-[22px] w-[170px] -rotate-45 bg-red-600 py-1 text-center text-[11px] font-semibold uppercase tracking-[0.14em] text-white shadow-md"
+    >
+      Sin stock
+    </span>
+  )
 }

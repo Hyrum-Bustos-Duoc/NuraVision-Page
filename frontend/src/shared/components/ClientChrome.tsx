@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Menu, ShoppingBag, X } from 'lucide-react'
+import { LayoutDashboard, Menu, ShoppingBag, X } from 'lucide-react'
 import { useAppState } from '@/shared/state/AppState'
 import { useAuth } from '@/modules/auth/ui/useAuth'
 import { CartDrawer } from '@/modules/carrito/ui/CartDrawer'
@@ -117,6 +117,8 @@ export function ClientHeader() {
   // prototipo. Sin esto, quien entra de verdad ve el encabezado de visitante y
   // no tiene por dónde llegar a "mis reservas".
   const authed = usuario !== null || currentUser?.role === 'cliente'
+  // Quien administra puede recorrer el sitio y volver al panel cuando quiera.
+  const esAdmin = usuario?.esStaff === true || currentUser?.role === 'administrador'
 
   // La cuenta real manda sobre la de demostración. Una cuenta de Supabase
   // puede no tener nombre (solo el correo es obligatorio al registrarse), así
@@ -205,6 +207,17 @@ export function ClientHeader() {
             <BotonNuria compacto />
           </span>
           <BotonCarrito />
+
+          {esAdmin && (
+            <Link
+              to="/admin"
+              className="flex items-center gap-1.5 rounded-full bg-nv-ink px-3.5 py-[7px] text-[12.5px] text-nv-bg transition-opacity hover:opacity-85"
+            >
+              <LayoutDashboard className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="max-sm:hidden">Volver al panel</span>
+              <span className="sm:hidden">Panel</span>
+            </Link>
+          )}
 
           {authed ? (
             <>

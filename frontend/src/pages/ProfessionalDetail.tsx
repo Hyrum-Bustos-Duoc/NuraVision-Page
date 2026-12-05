@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAppState } from '@/shared/state/AppState'
 import { useProfesionalesPorIds } from '@/modules/profesionales/ui/useProfesionalesPorIds'
@@ -8,7 +9,7 @@ import type { Professional } from '@/shared/types'
 import { AppImage, Button, Kicker } from '@/shared/ui/ui'
 import { getWeekDates, initialsFromName, parseISODate, WEEKDAYS_SHORT } from '@/shared/lib/format'
 import { etiquetaDePrecio } from '@/modules/servicios/ui/precio'
-import { hoyEnElEstudio } from '@/shared/lib/calendario'
+import { hoyEnElEstudio, sumarDias } from '@/shared/lib/calendario'
 
 export default function ProfessionalDetail() {
   const { id } = useParams()
@@ -25,6 +26,9 @@ export default function ProfessionalDetail() {
   const disponibilidad = useDisponibilidad(id)
 
   const profesional = id ? profesionales.porId.get(id) : undefined
+  // Semana que se ve (cualquier fecha de ella) y si se listan todas las horas.
+  const [fechaVista, setFechaVista] = useState(() => hoyEnElEstudio())
+  const [agendaCompleta, setAgendaCompleta] = useState(false)
 
   if (profesionales.cargando) {
     return <Aviso texto="Cargando el perfil…" />
@@ -57,7 +61,9 @@ export default function ProfessionalDetail() {
 
   // La semana real, no la del "hoy" de los datos de ejemplo: la ficha mostraba
   // la semana del 1 de septiembre de 2026 para siempre.
-  const weekDates = getWeekDates(hoyEnElEstudio())
+  const hoy = hoyEnElEstudio()
+  const weekDates = getWeekDates(fechaVista)
+  const esSemanaActual = weekDates.includes(hoy)
 
   function goToBooking(serviceId: string) {
     setBookingDraft(() => ({ serviceId, professionalId: professional.id }))
@@ -119,17 +125,37 @@ export default function ProfessionalDetail() {
           </div>
 
           <div className="mt-8 border-t border-line-soft pt-6">
-            <div className="mb-4 flex items-center justify-between">
-              <Kicker>Disponibilidad esta semana</Kicker>
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <Kicker>{esSemanaActual ? 'Disponibilidad esta semana' : 'Disponibilidad'}</Kicker>
               <Button
                 variant="outline"
-                onClick={() => {
-                  setBookingDraft(() => ({ professionalId: professional.id }))
-                  navigate('/reservar')
-                }}
+                aria-expanded={agendaCompleta}
+                onClick={() => setAgendaCompleta((v) => !v)}
               >
-                Ver agenda
+                {agendaCompleta ? 'Ocultar agenda' : 'Ver agenda'}
               </Button>
+            </div>
+
+            <div className="mb-4 flex items-center justify-between text-sm text-muted">
+              <button
+                type="button"
+                disabled={esSemanaActual}
+                onClick={() => setFechaVista((f) => sumarDias(f, -7))}
+                className="rounded-full border border-line-soft px-3 py-1 hover:text-ink disabled:opacity-40"
+              >
+                ← Semana anterior
+              </button>
+              <span>
+                {parseISODate(weekDates[0]).getDate()} – {parseISODate(weekDates[6]).getDate()}{' '}
+                {parseISODate(weekDates[6]).toLocaleDateString('es-CL', { month: 'long' })}
+              </span>
+              <button
+                type="button"
+                onClick={() => setFechaVista((f) => sumarDias(f, 7))}
+                className="rounded-full border border-line-soft px-3 py-1 hover:text-ink"
+              >
+                Semana siguiente →
+              </button>
             </div>
 
             {disponibilidad.cargando && (
@@ -154,9 +180,10 @@ export default function ProfessionalDetail() {
                 {weekDates.map((dateISO) => {
                   const date = parseISODate(dateISO)
                   const slots = getSlotsForDate(dateISO, professional, bookings)
-                  const preview = slots
-                    .filter((s) => s.status === 'disponible' || s.status === 'reservado')
-                    .slice(0, 3)
+                  const visibles = slots.filter(
+                    (s) => s.status === 'disponible' || s.status === 'reservado',
+                  )
+                  const preview = agendaCompleta ? visibles : visibles.slice(0, 3)
 
                   return (
                     <div key={dateISO} className="rounded-xl border border-line-soft p-3 text-center">

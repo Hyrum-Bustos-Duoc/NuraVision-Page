@@ -4,6 +4,7 @@ import {
   CalendarDays,
   ClipboardList,
   Clock,
+  ExternalLink,
   Home,
   Image as ImageIcon,
   LayoutDashboard,
@@ -89,6 +90,8 @@ const ADMIN_NAV: NavItem[] = [
   { to: '/admin/contenido', label: 'Contenido', icon: ImageIcon },
   { to: '/admin/analitica', label: 'Analítica', icon: BarChart3 },
   { to: '/admin/configuracion', label: 'Configuración', icon: Settings },
+  // Ida al sitio público; la vuelta es el botón «Volver al panel» del encabezado.
+  { to: '/', label: 'Ver el sitio', icon: ExternalLink, end: true },
 ]
 
 export default function App() {
