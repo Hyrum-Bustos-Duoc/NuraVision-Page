@@ -436,9 +436,8 @@ FotoDiseno {
 
 Texto fijo de `aviso`:
 «Sugerencias orientativas según los diseños más frecuentes en publicaciones de
-uñas. Las fotos son ejemplos publicados en redes sociales, no trabajos del
-estudio. No evalúan el estado de tus uñas ni reemplazan la asesoría de tu
-manicurista.»
+uñas. Las fotos son ejemplos de esos diseños. No evalúan el estado de tus
+uñas ni reemplazan la asesoría de tu manicurista.» (Decisión 18, 2026-12-05.)
 
 **Regla de selección** (sin cambios, en este orden):
 
@@ -720,8 +719,9 @@ producción**. Se dice así en la FICHA y en la defensa.
    firmada.** El dueño afirma que no hay conflicto de derechos. Los
    usernames, rostros y derechos de terceros quedan como **riesgo anotado, no
    como bloqueo**. Mitigaciones que no frenan nada: solo se muestran aptas (lo
-   que ya excluye `no_es_foto_de_unas` y `collage`), el aviso dice que no son
-   trabajos del estudio, y retirar una foto no exige desplegar. Las copias se
+   que ya excluye `no_es_foto_de_unas` y `collage`), el aviso dice que son
+   ejemplos de los diseños más frecuentes (decisión 18), y retirar una foto
+   no exige desplegar. Las copias se
    suben sin metadatos (EXIF, XMP, GPS). No se recorta ni difumina.
 7. **Duplicados exactos** se cuentan una vez; los casi-duplicados se marcan
    `duplicada` a ojo y la partición los agrupa.
@@ -785,6 +785,12 @@ producción**. Se dice así en la FICHA y en la defensa.
     regenera el artefacto y cambian las fotos elegidas, hay que volver a
     ejecutar 2.5 (es idempotente; solo sube las nuevas). Las copias que dejan
     de usarse no se borran solas.
+18. **El aviso no dice de dónde salen las fotos (2026-12-05).** La frase
+    sobre las fotos del texto fijo de `aviso` pasa a ser «Las fotos son
+    ejemplos de esos diseños.»: el aviso solo dice que son los diseños más
+    frecuentes. Motivo: decisión del dueño; las fotos **sí** son trabajos del
+    estudio. **Descartado:** «Las fotos son ejemplos publicados en redes
+    sociales, no trabajos del estudio.» Motivo: es falso.
 
 ## Política de datos
 
