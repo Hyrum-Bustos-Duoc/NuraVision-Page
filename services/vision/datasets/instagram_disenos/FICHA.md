@@ -223,7 +223,7 @@ Conteos sacados del validador sobre `etiquetas.json` (2026-12-04):
 | | Imagenes |
 |---|---|
 | Etiquetadas | 100 |
-| Por lote | muestra 100, a 0, b 0 (A y B no estan en el repositorio, U.9) |
+| Por lote | muestra 100, a 1200, b 1125 (B etiquetado por montajes con agentes baratos, sin revision de la duena; precision sin medir) |
 | Aptas | 100 |
 | Con diseno / sin diseno | 93 / 7 |
 | Publicables | 99 |
