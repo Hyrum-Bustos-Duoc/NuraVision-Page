@@ -241,6 +241,30 @@ def test_describir_lista_excluidas_con_conteo_y_umbral(etiquetas):
     assert "ovalada: 30 con diseno -> francesa, glitter" in texto
 
 
+def test_stiletto_con_7_excluida_cuenta_en_general_y_sale_en_el_resumen():
+    # Escenario «Stiletto con 7 fotos» de forma-unas, lado de la agregacion.
+    regs = varios(7, "stiletto", ["pedreria_3d"]) + varios(30, "almendra", ["francesa"])
+    reglas, excluidas = reglas_diseno.agregar(regs, "v", UMBRAL)
+    assert reglas["por_forma"]["stiletto"] == {"imagenes_con_diseno": 7, "recomendaciones": []}
+    assert next(r for r in reglas["general"] if r["categoria"] == "pedreria_3d")["imagenes"] == 7
+    assert "stiletto: 7 aptas -> excluida (clase rara: menos de 30)" in reglas_diseno.describir(reglas, excluidas, UMBRAL)
+
+
+def test_main_toma_el_umbral_de_config_toml(etiquetas, tmp_path, monkeypatch, capsys):
+    # Cambiar el umbral en config.toml basta para excluir otras formas: el CLI
+    # no tiene umbral propio.
+    cfg = reglas_diseno.cargar_config()
+    cfg["tareas"]["forma"]["umbral_clase_rara"] = 200
+    monkeypatch.setattr(reglas_diseno, "cargar_config", lambda: cfg)
+    salida = tmp_path / "reglas.json"
+    monkeypatch.setattr("sys.argv", ["reglas_diseno", str(etiquetas), "--salida", str(salida)])
+    reglas_diseno.main()
+    reglas = json.loads(salida.read_bytes())
+    assert all(f["recomendaciones"] == [] for f in reglas["por_forma"].values())
+    assert reglas["general"]
+    assert "ovalada: 30 aptas -> excluida (clase rara: menos de 200)" in capsys.readouterr().out
+
+
 def test_ruta_por_defecto_es_la_que_lee_la_api():
     assert reglas_diseno.RUTA_REGLAS == RAIZ_REPO / "services/api/app/vision/reglas_diseno.json"
 
