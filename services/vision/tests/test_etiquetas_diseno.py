@@ -5,11 +5,15 @@ archivo real que se lee es el de etiquetas versionado, que no tiene imagenes.
 """
 
 import json
+from collections import Counter
 from pathlib import Path
 
 import pytest
 
-from entrenamiento.etiquetas_diseno import FORMAS, bien_hecha, cargar, validar
+from entrenamiento.etiquetas_diseno import (
+    FORMAS, FORMAS_ETIQUETA, bien_hecha, cargar, clases_raras, conteo_aptas, convertir, escribir, incorporar, main,
+    validar,
+)
 
 VERSIONADO = Path(__file__).resolve().parent.parent / "datasets" / "instagram_disenos" / "etiquetas.json"
 CALIDAD_OK = {"esmalte_parejo": True, "cuticula_limpia": True, "bordes_limpios": True, "forma_simetrica": True}
@@ -38,9 +42,8 @@ def no_apta(n: int = 0, **cambios) -> dict:
     return registro(n, **{**base, **cambios})
 
 
-def test_registro_valido_y_formas_del_producto():
+def test_registro_valido_con_formas_de_etiqueta():
     validar([registro(0), registro(1, forma="otra_forma"), registro(2, forma="no_determinable")])
-    assert FORMAS == ("almendra", "cuadrada", "ovalada", "redonda", "stiletto")
 
 
 # --- Imagen no apta ------------------------------------------------------------
@@ -137,21 +140,51 @@ def test_bien_hecha_se_calcula(criterios, esperado):
     assert bien_hecha(calidad) is esperado
 
 
-# --- Publicable incoherente ----------------------------------------------------
+# --- Publicable solo exige apta ------------------------------------------------
+
+def test_publicable_en_no_apta_se_rechaza():
+    with pytest.raises(ValueError, match="publicable exige apta"):
+        validar([no_apta(publicable=True)])
+
 
 @pytest.mark.parametrize("r", [
-    no_apta(publicable=True, etiquetado_por="usuario"),
-    registro(publicable=True, etiquetado_por="usuario", diseno="sin_diseno", categorias=[],
-             calidad={**CALIDAD_OK, "esmalte_parejo": None}),
-    registro(publicable=True, etiquetado_por="claude"),
+    registro(publicable=True),
+    # Una apta sin_diseno puede ser publicable: no sale en ninguna lista `fotos`
+    # porque no tiene categorias, pero el registro es valido.
+    registro(publicable=True, diseno="sin_diseno", categorias=[], calidad={**CALIDAD_OK, "esmalte_parejo": None}),
 ])
-def test_publicable_incoherente_se_rechaza(r):
-    with pytest.raises(ValueError, match="publicable exige"):
-        validar([r])
+def test_publicable_solo_exige_apta(r):
+    validar([r])
 
 
-def test_publicable_puesto_por_el_usuario_se_acepta():
-    validar([registro(publicable=True, etiquetado_por="usuario")])
+# --- Etiquetado por y lote -----------------------------------------------------
+
+def test_etiquetado_por_usuario_se_rechaza():
+    with pytest.raises(ValueError, match="etiquetado_por"):
+        validar([registro(etiquetado_por="usuario")])
+
+
+@pytest.mark.parametrize("lote", ["muestra", "a", "b"])
+def test_lotes_validos_se_aceptan(lote):
+    validar([registro(lote=lote)])
+
+
+@pytest.mark.parametrize("lote", ["resto", "A", "c", None])
+def test_lote_fuera_de_dominio_se_rechaza(lote):
+    with pytest.raises(ValueError, match="lote fuera"):
+        validar([registro(lote=lote)])
+
+
+# --- Formas --------------------------------------------------------------------
+
+def test_formas_siguen_siendo_cinco():
+    assert FORMAS == ("almendra", "cuadrada", "ovalada", "redonda", "stiletto")
+    assert len(set(FORMAS_ETIQUETA)) == 7
+    assert set(FORMAS_ETIQUETA) == set(FORMAS) | {"otra_forma", "no_determinable"}
+
+
+def test_el_validador_no_excluye_clases_raras():
+    validar([registro(i, forma="stiletto") for i in range(3)])
 
 
 # --- Archivo -------------------------------------------------------------------
@@ -199,5 +232,116 @@ def test_clave_repetida_rechaza_el_archivo_sin_mostrar_valores(tmp_path):
 
 def test_archivo_versionado_pasa_el_validador():
     registros = cargar(VERSIONADO)
-    assert len(registros) == 100
-    assert all(r["lote"] == "muestra" and r["publicable"] is False for r in registros)
+    lotes = Counter(r["lote"] for r in registros)
+    # Al 2026-12-04 solo esta la muestra: los lotes A y B no estan en el repo (U.9).
+    assert lotes["muestra"] == 100 and set(lotes) <= {"muestra", "a", "b"}
+    assert all(r["etiquetado_por"] == "claude" for r in registros)
+    # Toda apta es publicable salvo las retiradas a mano; al menos esta.
+    assert {r["sha256"][:8] for r in registros if r["apta"] and not r["publicable"]} >= {"32a668eb"}
+
+
+# --- Conversion al formato del 2026-12-03 --------------------------------------
+
+def antiguo(n: int, **cambios) -> dict:
+    """Registro como los del PR #59: publicable false en todas."""
+    return registro(n, **{"lote": "resto", "publicable": False, **cambios})
+
+
+def test_conversion_fija_lote_publicable_y_etiquetado_por():
+    entrada = [antiguo(1), antiguo(2, etiquetado_por="usuario"), no_apta(3, lote="resto"), antiguo(4)]
+    salida = convertir(entrada, "a", retiradas={f"{4:064x}"})
+    assert [r["lote"] for r in salida] == ["a"] * 4
+    assert [r["etiquetado_por"] for r in salida] == ["claude"] * 4
+    assert [r["publicable"] for r in salida] == [True, True, False, False]
+    assert entrada[0]["lote"] == "resto"  # no modifica la entrada
+    validar(salida)
+
+
+def test_conversion_es_idempotente():
+    entrada = [antiguo(1), antiguo(2, etiquetado_por="usuario"), no_apta(3), antiguo(4)]
+    una = convertir(entrada, "muestra", retiradas={f"{4:064x}"})
+    assert convertir(una, "muestra", retiradas={f"{4:064x}"}) == una
+
+
+def test_conversion_no_cambia_un_registro_de_otro_lote():
+    # Convertir el archivo equivocado reetiquetaria A como B sin aviso.
+    with pytest.raises(ValueError, match="1 registro"):
+        convertir([antiguo(1), registro(2, lote="a")], "b")
+
+
+# --- Incorporar un lote --------------------------------------------------------
+
+def test_incorporar_agrega_solo_lo_nuevo_y_es_idempotente():
+    versionado = convertir([antiguo(1), antiguo(2)], "muestra")
+    versionado[0]["publicable"] = False  # retirada a mano despues de convertir
+    lote_a = [antiguo(9), antiguo(1), antiguo(5)]
+    resultado, resumen = incorporar(versionado, lote_a, "a")
+    assert [r["sha256"][-1] for r in resultado] == ["1", "2", "5", "9"]
+    assert resultado[0] == versionado[0]  # lo ya versionado no se toca: la retirada sigue
+    assert resumen == {"incorporados": 2, "ya_estaban": 1, "fuera": {}}
+    otra_vez, resumen2 = incorporar(resultado, lote_a, "a")
+    assert otra_vez == resultado
+    assert resumen2 == {"incorporados": 0, "ya_estaban": 3, "fuera": {}}
+
+
+def test_incorporar_deja_fuera_los_invalidos_y_los_cuenta_por_motivo():
+    lote_b = [antiguo(1), antiguo(2, categorias=[]), antiguo(3, nota="@alguien_ig"), antiguo(4), antiguo(4)]
+    resultado, resumen = incorporar(convertir([antiguo(7)], "muestra"), lote_b, "b")
+    assert sorted(r["sha256"][-1] for r in resultado) == ["1", "4", "7"]
+    assert resumen["incorporados"] == 2
+    assert sum(resumen["fuera"].values()) == 3
+    assert "@alguien_ig" not in json.dumps(resumen)
+    validar(resultado)
+
+
+# --- Clases raras ---------------------------------------------------------------
+
+def aptas(forma: str, n: int, desde: int) -> list[dict]:
+    return [registro(desde + i, forma=forma) for i in range(n)]
+
+
+CLASES_ENTRENAMIENTO = ["almendra", "cuadrada", "ovalada", "redonda", "stiletto", "otra_forma"]
+
+
+def test_stiletto_con_7_queda_excluida_y_no_determinable_no_cuenta():
+    regs = aptas("almendra", 40, 0) + aptas("stiletto", 7, 100) + aptas("no_determinable", 50, 200) + [no_apta(999)]
+    conteos = conteo_aptas(regs, CLASES_ENTRENAMIENTO)
+    assert conteos == {"almendra": 40, "cuadrada": 0, "ovalada": 0, "redonda": 0, "stiletto": 7, "otra_forma": 0}
+    assert clases_raras(conteos, 30) == {"cuadrada": 0, "ovalada": 0, "redonda": 0, "stiletto": 7, "otra_forma": 0}
+
+
+def test_readmision_por_datos_en_el_umbral_exacto():
+    conteos = conteo_aptas(aptas("stiletto", 30, 0) + aptas("almendra", 29, 100), ["almendra", "stiletto"])
+    assert clases_raras(conteos, 30) == {"almendra": 29}
+
+
+def test_umbral_distinto_sin_cambiar_codigo():
+    conteos = {"almendra": 568, "ovalada": 257, "redonda": 248, "cuadrada": 141, "otra_forma": 52, "stiletto": 7}
+    assert set(clases_raras(conteos, 200)) == {"cuadrada", "otra_forma", "stiletto"}
+    assert set(clases_raras(conteos, 30)) == {"stiletto"}
+
+
+def test_cli_incorpora_un_lote_una_vez_y_escribe_un_registro_por_linea(tmp_path, monkeypatch):
+    versionado, lote = tmp_path / "etiquetas.json", tmp_path / "lote_a.json"
+    escribir(versionado, convertir([antiguo(1)], "muestra"))
+    lote.write_text(json.dumps([antiguo(2), antiguo(3)]))
+    argv = ["x", str(versionado), "--incorporar", str(lote), "--lote", "a", "--retirar", f"{3:064x}"]
+    monkeypatch.setattr("sys.argv", argv)
+    main()
+    primera = versionado.read_text()
+    monkeypatch.setattr("sys.argv", argv)
+    main()
+    assert versionado.read_text() == primera
+    assert len(primera.splitlines()) == 2 + 3
+    assert [r["publicable"] for r in cargar(versionado)] == [True, True, False]
+
+
+def test_cli_rechaza_un_sha256_de_retirar_que_no_esta_en_el_lote(tmp_path, monkeypatch):
+    versionado, lote = tmp_path / "etiquetas.json", tmp_path / "lote_a.json"
+    escribir(versionado, convertir([antiguo(1)], "muestra"))
+    lote.write_text(json.dumps([antiguo(2)]))
+    monkeypatch.setattr("sys.argv", ["x", str(versionado), "--incorporar", str(lote), "--lote", "a",
+                                     "--retirar", f"{9:064x}"])
+    with pytest.raises(SystemExit):
+        main()
+    assert len(cargar(versionado)) == 1

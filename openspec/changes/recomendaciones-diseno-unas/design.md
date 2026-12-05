@@ -35,8 +35,9 @@ descartadas» de `proposal.md`.
 
   `etiquetado_por` vale `"claude"` en los tres lotes (dueño, 2026-12-03). En
   la rama `feature/etiquetado-muestra-disenos`, los 5 registros corregidos en
-  U.3 llevan `"usuario"` y el validador exige `"usuario"` para
-  `publicable = true`; ambas cosas se corrigen en 2.1.
+  U.3 llevan `"usuario"`, el validador tiene `LOTES = ("muestra", "resto")`
+  y exige `apta`, `con_diseno` y `etiquetado_por = "usuario"` para
+  `publicable = true`; las tres cosas se corrigen en 2.1.
 
   Formas del lote A: almendra 539, redonda 227, ovalada 226, cuadrada 125,
   otra_forma 51, no_determinable 21, stiletto 7. Con la muestra (almendra 29,
@@ -48,10 +49,12 @@ descartadas» de `proposal.md`.
   el patrón de `EditorCarrusel`) y un único punto que resuelve respuestas
   rotas (`clinicoDe`). Las recomendaciones y la galería reutilizan ambos
   patrones.
-- Storage: `contenido` (0014) es público. La rama sin fusionar
-  `feature/bucket-datasets-privados` crea `datasets-entrenamiento` (privado,
-  sin políticas) con el número 0024. La advertencia de 0014 sigue vigente: las
-  políticas de `storage.objects` se suman por OR.
+- Storage: `contenido` (0014) es público. En esta rama la numeración es
+  0024 = `encuadre_imagenes`, 0025 = bucket `datasets` (privado,
+  sin políticas) y **0026 = `referencias-diseno`**, ya escrita por
+  nv-supabase el 2026-12-04 (tarea 5.1; privado, sin políticas, 1 MB, solo
+  `image/jpeg`). La advertencia de 0014 sigue vigente: las políticas de
+  `storage.objects` se suman por OR.
 - La API en vivo se despliega en Render desde `feature/deploy-api-render`
   (rama protegida, `CLAUDE.md`). Los modelos no van en la imagen: `arranque.sh`
   baja un `modelos.tar.gz` desde `URL_MODELOS`. Plan con 512 MB de RAM. La API
@@ -154,6 +157,13 @@ CategoriaDiseno  = "color_solido" | "francesa" | "degradado" | "glitter"
 MotivoNoApta     = "sin_unas_visibles" | "collage" | "no_es_foto_de_unas" | "duplicada"
 ```
 
+`CategoriaDiseno` tiene aquí 8 valores porque `otro` es una etiqueta válida.
+El tipo de `Recomendacion.categoria` y de las claves de
+`ReglasDiseno.categorias` es **«`CategoriaDiseno` sin `otro`»** (7 valores).
+En TypeScript ese tipo de 7 valores se llama `CategoriaDiseno`; en Pydantic,
+`CategoriaRecomendable`. Es el mismo conjunto con dos nombres
+(aclarado el 2026-12-04 tras la revisión 1.2 de nv-contracts).
+
 Las definiciones de categoría, `sin_diseno`, `forma` y `motivo_no_apta` no
 cambian respecto del 2026-11-17, más las 7 interpretaciones de la FICHA §5
 aplicadas en la muestra y validadas en U.3. Su versión es **`2026-12-01`**.
@@ -174,7 +184,7 @@ aplicadas en la muestra y validadas en U.3. Su versión es **`2026-12-01`**.
 ```
 EtiquetaImagen {
   sha256: string                 # 64 hex en minúsculas, del archivo original dentro del zip
-  lote: "muestra" | "resto"      # lotes A y B son "resto"
+  lote: "muestra" | "a" | "b"    # constante LOTES del validador (antes "muestra" | "resto")
   apta: boolean
   motivo_no_apta: MotivoNoApta | null      # no null si y solo si apta = false
   forma: FormaEtiqueta | null              # null si y solo si apta = false
@@ -195,11 +205,23 @@ EtiquetaImagen {
 - **`publicable` cambia de sentido el 2026-12-03.** En el PR #59 era «revisada
   a mano y apta para publicar» y valía `false` en todas. Ahora es una
   **exclusión**: por defecto `true` en toda imagen apta; el equipo la pone en
-  `false` para retirar una foto. El validador exige `publicable = false` si
-  `apta = false`. Los 100 registros de la muestra se convierten una vez
+  `false` para retirar una foto. **Regla única del validador sobre
+  `publicable`:** `publicable = true` solo exige `apta = true`; no exige
+  `con_diseno` ni ningún valor de `etiquetado_por`. Una imagen apta
+  `sin_diseno` puede ser publicable (no sale en ninguna lista `fotos` porque
+  no tiene categorías, pero el registro es válido). Una imagen no apta exige
+  `publicable = false`. Los 100 registros de la muestra se convierten una vez
   (`true` en las aptas, salvo `32a668eb…`, que muestra la interfaz de
   Instagram con fotos de perfil y queda en `false`). Desaparece la regla del
-  PR #59 «`publicable = true` exige `etiquetado_por = usuario`».
+  PR #59 «`publicable = true` exige `apta`, `con_diseno` y
+  `etiquetado_por = usuario`».
+- **`lote` pasa a `"muestra" | "a" | "b"` (2026-12-04, nv-contracts).** Antes
+  era `"muestra" | "resto"`, que no distinguía A de B y obligaba a sacar de
+  fuera del archivo los conteos por lote que pide la FICHA. La constante
+  `LOTES` del validador cambia a esos tres valores; la conversión de 2.1
+  reescribe `lote` en la misma pasada que `publicable` y `etiquetado_por`
+  (la muestra conserva `"muestra"`; A y B, que hoy no están en el repo,
+  entran ya con `"a"` y `"b"`).
 - **`etiquetado_por` vale siempre `"claude"`** (dueño, 2026-12-03). Los 5
   registros de la muestra corregidos en U.3, hoy con `"usuario"`, pasan a
   `"claude"` en la misma conversión. Quién revisó qué queda en la FICHA, no en
@@ -231,10 +253,50 @@ FormaUnas {
 
 ResultadoAnalisis {
   ...campos actuales...
-  forma_unas: FormaUnas | null      # null si y solo si estado = "no_concluyente"
-  modelo_forma: Modelo | null       # null si no hay clasificador de forma cargado
+  forma_unas: FormaUnas | null = None     # Python: FormaUnas | None = None
+  modelo_forma: Modelo | null = None      # Python: Modelo | None = None
 }
 ```
+
+Ambos campos son **aditivos y con valor por defecto `None`**, para que los
+tests actuales que construyen `ResultadoAnalisis` sin ellos pasen sin cambios.
+
+- **Invariantes que impone Pydantic** (el modelo rechaza lo contrario):
+  1. si `ResultadoAnalisis.estado = "no_concluyente"`, `forma_unas` MUST ser
+     `null`;
+  2. si `forma_unas` no es `null`, `modelo_forma` es `null` **si y solo si**
+     `forma_unas.motivo = "modelo_no_entrenado"`.
+
+  La segunda solo se evalúa con `forma_unas` presente, y eso solo ocurre en
+  un `ok`; en `no_concluyente` no se comprueba, de modo que `modelo_forma`
+  puede venir no null. Lo que Pydantic **no** impone es que un `ok` traiga
+  siempre `forma_unas` no null: lo garantiza `analizar()` y lo cubre un test
+  propio de 3.1. Así un `ResultadoAnalisis` `ok` construido a mano sin
+  `forma_unas` (test antiguo) sigue siendo válido.
+- **`modelo_forma`** informa del modelo de forma cargado, sea cual sea el
+  `estado` del análisis (también en `no_concluyente`), con el mismo `Modelo`
+  que ya informa el clínico, alimentado por `model.name` y `model.version` de
+  los metadatos del modelo de forma.
+- **No confundir los dos «null»:** `forma_unas: null` (el campo entero) solo
+  ocurre en un análisis `no_concluyente`; no es un valor de
+  `FormaUnas.estado`, que solo puede ser `ok` o `no_concluyente`.
+
+**Precedencia de motivos** (al clasificar, en este orden; gana el primero que
+aplique):
+
+1. Salida con NaN, que no suma 1 ± 0,01, excepción al clasificar o más de
+   2 s → `clasificacion_fallida`.
+2. Clase ganadora `otra_forma` → `otra_forma`, con cualquier confianza
+   (también por debajo del mínimo).
+3. `round(p, 3) < confianza_minima_forma` → `confianza_baja`.
+4. Clase ganadora en `clases_no_fiables` → `clase_no_fiable`.
+5. En otro caso → `ok` con `confianza = round(p, 3)`.
+
+Se compara el valor **redondeado a 3 decimales**, el mismo que viaja en
+`confianza`. Así una `p` en float32 que vale 0,6999999 frente a un mínimo
+de 0,7 no sale `confianza_baja` con una `confianza` publicada de 0,700, y
+cliente y servicio ven la misma cifra que decidió. `modelo_no_entrenado` no
+entra en la precedencia: se decide al cargar, antes de clasificar.
 
 TypeScript (espejo):
 
@@ -242,31 +304,57 @@ TypeScript (espejo):
 type FormaUnas =
   | { estado: 'ok'; motivo: null; forma: Forma; confianza: number }
   | { estado: 'no_concluyente'; motivo: 'modelo_no_entrenado' | 'confianza_baja' | 'clase_no_fiable' | 'otra_forma' | 'clasificacion_fallida'; forma: null; confianza: null }
+
+// en ResultadoAnalisis (opcionales: una API antigua no los manda)
+forma_unas?: FormaUnas | null
+modelo_forma?: Modelo | null
 ```
 
-En el frontend, un `forma_unas` ausente, `null` en un resultado `ok`, o con
-cualquier combinación fuera de esta unión se trata como `no_concluyente`
-(sin forma). `otra_forma` nunca viaja como `forma`.
+En el frontend, `forma_unas` es **válido solo si** `estado = 'ok'`,
+`motivo = null`, `forma` es una de las 5 formas y `confianza` es un número
+entre 0 y 1 (mismo criterio que `clinicoDe`). Cualquier otra cosa (ausente,
+`null`, `no_concluyente` con cualquier motivo, o un objeto roto) se trata
+como sin forma. `otra_forma` nunca viaja como `forma`.
 
 ### Artefacto de reglas (salida de la agregación)
 
+**Ubicación:** `services/api/app/vision/reglas_diseno.json`, versionado. Lo
+escribe la agregación (2.4, nv-vision); lo lee la API (4.1, nv-fastapi) desde
+una constante `RUTA_REGLAS_DISENO` en `main.py`. Tiene que estar bajo
+`services/api/app/` porque el `Dockerfile` de Render solo copia `app/`,
+`scripts/` y `arranque.sh`, y ese `Dockerfile` no se puede tocar (rama
+protegida, `CLAUDE.md`). **Descartado:** dejarlo en `services/vision/` o
+bajarlo con `modelos.tar.gz`: lo primero no llega a la imagen; lo segundo
+haría que la recomendación general dependiera de que el dueño suba el tar,
+y rompe la garantía de que `general` siempre existe en el despliegue.
+
 ```
 ReglasDiseno {
-  version: string            # "AAAA-MM-DD+<primeros 12 hex del sha256 del archivo de etiquetas>"
+  version: string            # "<criterios>+<primeros 12 hex del sha256 del archivo de etiquetas>", p. ej. "2026-12-01+3fa9c01b2d4e"
   imagenes: { etiquetadas: int, aptas: int, con_diseno: int }
-  categorias: { [c in CategoriaDiseno sin "otro"]: { nombre: string, descripcion: string } }  # 7, textos no vacíos
+  categorias: { [c in CategoriaDiseno sin "otro"]: { nombre: Texto, descripcion: Texto } }  # 7
   por_forma: { [f in Forma]: { imagenes_con_diseno: int, recomendaciones: Recomendacion[] } }  # las 5 formas, siempre
   general: Recomendacion[]
 }
 
 Recomendacion {
-  categoria: CategoriaDiseno     # nunca "otro"
+  categoria: CategoriaDiseno sin "otro"   # TS: CategoriaDiseno (7); Python: CategoriaRecomendable
   frecuencia: number             # n(f,c) / N(f), 0..1, 3 decimales
   afinidad: number               # frecuencia / frecuencia general de c, >= 0, 2 decimales
   imagenes: int                  # n(f,c), >= 5
   fotos: string[]                # 0..6 sha256, sin repetir dentro de la misma lista
 }
 ```
+
+- `version` no lleva fecha de generación ni nada que dependa del reloj: el
+  mismo archivo de etiquetas con el mismo umbral produce el artefacto **byte a
+  byte idéntico**. `<criterios>` es el valor de `criterios` de las etiquetas
+  (`2026-12-01`). La API solo exige que `version` sea texto no vacío; el
+  frontend no la lee.
+- `nombre` y `descripcion` usan el tipo `Texto` que ya existe en
+  `services/api/app/vision/esquemas.py` (recorte con `ESPACIOS_JS`, no vacío
+  tras recortar); en el frontend se validan con el `esTexto` existente. No se
+  crea un segundo tipo de texto.
 
 Definiciones de la estadística (sin cambios, valores fijos):
 
@@ -280,8 +368,13 @@ Definiciones de la estadística (sin cambios, valores fijos):
   `por_forma` con su `imagenes_con_diseno`, y sus imágenes cuentan en
   `general`.
 - Soporte mínimo `n ≥ 5`; datos suficientes `N(f) ≥ 20`; ranking por
-  `frecuencia` descendente, empate por `afinidad` y después por id; máximo 3;
+  `frecuencia` descendente, empate por `afinidad` descendente y después por
+  `categoria` ascendente (orden de texto del identificador); máximo 3;
   `bien_hecha` no filtra (Q2 = a, Q3 = a).
+- El ranking se calcula sobre los **valores exactos** (la fracción `n/N` y
+  la afinidad sin redondear). El redondeo (3 decimales en `frecuencia`, 2 en
+  `afinidad`) se aplica solo al escribir el artefacto. Así dos categorías que
+  redondeadas empatan pero exactas no, conservan su orden real.
 
 **Selección de fotos** (nueva, determinista):
 
@@ -296,9 +389,28 @@ Definiciones de la estadística (sin cambios, valores fijos):
 
 ### Contrato de respuesta: `GET /recomendaciones/diseno`
 
-Entrada: solo `forma: Forma` como parámetro opcional. **Nunca una imagen, un
-recorte ni coordenadas.** Una `forma` que no es una de las 5 responde 400
-`{codigo: "forma_invalida", detalle}`.
+Entrada: solo `forma` como parámetro de consulta opcional. **Nunca una
+imagen, un recorte ni coordenadas.** Otros parámetros se ignoran.
+
+**Validación de `forma` (a mano, no por el tipo):** el parámetro se declara
+como `forma: str | None = None` y se compara contra las 5 formas,
+**exacto y sensible a mayúsculas**. Es inválido: cualquier valor que no sea
+una de las 5 (`bailarina`, `otra_forma`, `CUADRADA`), `forma=` vacío y
+`forma` repetido (`?forma=ovalada&forma=cuadrada`, aunque ambos valgan).
+Inválido responde **400** `{"codigo": "forma_invalida", "detalle": "<texto>"}`.
+Por qué a mano: si se declarara `forma: Forma`, FastAPI lanzaría
+`RequestValidationError`, y el manejador global de `main.py` (líneas 76–82)
+convierte todo `RequestValidationError` en
+`{"codigo": "imagen_invalida", "detalle": "Falta el archivo en el campo 'foto'."}`,
+que es falso para este endpoint. **Descartado:** cambiar ese manejador
+global, porque afecta a `POST /vision/analizar` y a sus tests.
+
+`"forma_invalida"` se añade al `Literal` de `ErrorApi.codigo` en
+`services/api/app/vision/esquemas.py`, en lugar de crear un modelo de error
+paralelo. Ese archivo es ruta de nv-vision; la edición la hace la tarea 4.1
+(nv-fastapi) con visto bueno explícito de nv-vision, registrado en su
+entrega. **Descartado:** un `ErrorRecomendaciones` aparte, que dejaría dos
+shapes `{codigo, detalle}` que pueden divergir.
 
 ```
 RecomendacionesDiseno {
@@ -352,8 +464,11 @@ manicurista.»
   tomados del artefacto cargado. El endpoint no recibe ninguna ruta ni sha256
   del cliente: firmar un objeto arbitrario es imposible por construcción.
 - **Cómo:** una sola petición de firma por lote a Storage por cada respuesta,
-  con caducidad fija de **3600 s** y tiempo de espera de **3 s**.
-- **Si falla:** sin variables de entorno, error de Storage, tiempo agotado o
+  con caducidad fija de **3600 s** y tiempo de espera de **3 s**. La `url`
+  de cada foto es `SUPABASE_URL + "/storage/v1" + signedURL`, con el
+  `signedURL` que devuelve Storage para ese objeto.
+- **Si falla:** sin variables de entorno, `SUPABASE_URL` que no empieza por
+  `https://`, error de Storage, tiempo agotado o
   respuesta ilegible, todas las `fotos` salen `[]` y el motivo va al log (sin
   la clave ni las URLs). Un objeto que Storage no encuentra se omite y el
   resto sigue. Nunca produce un 5xx ni cambia `estado`, `base` ni
@@ -379,16 +494,36 @@ type RecomendacionesDiseno =
   | { estado: 'sin_datos'; base: null; motivo_general: null; forma: Forma | null; recomendaciones: []; aviso: string; version_reglas: string | null }
 ```
 
-**Resolución en el frontend (un único punto, como `clinicoDe`):** `estado`
-desconocido, un `ok` sin recomendaciones o una recomendación sin `nombre` o
-`descripcion` de texto no vacío (solo espacios cuenta como vacío) → toda la
-respuesta es `sin_datos`. `aviso` vacío o no texto → el texto fijo.
-`motivo_general` desconocido → texto genérico de «general». **Una foto rota no
-rompe la recomendación:** una foto sin sha256 de 64 hex, con `url` que no
-empiece por `https://`, o repetida dentro de la misma recomendación se
-descarta sola; `fotos` ausente o no lista equivale a `[]`; más de 6 se
-recortan a las 6 primeras. La UI no lee `frecuencia`, `afinidad` ni
-`imagenes`.
+**Petición en el frontend:** tiempo de espera de **10 s**; pasado ese tiempo
+cuenta como error de red (estado de error con «Reintentar»).
+
+**Resolución en el frontend (un único punto, como `clinicoDe`), en este
+orden:**
+
+1. **Respuesta no 2xx** (cualquiera: 400 `forma_invalida`, 404 de una API
+   antigua sin el endpoint, 5xx), error de red o tiempo agotado → estado de
+   **error** con «Reintentar». No es `sin_datos`.
+2. **200 cuyo cuerpo no es JSON, o es JSON pero no un objeto** (lista,
+   número, `null`) → `sin_datos`.
+3. `estado` desconocido, un `ok` sin recomendaciones, o una recomendación sin
+   `nombre` o `descripcion` válidos según `esTexto` (solo espacios cuenta
+   como vacío) → toda la respuesta es `sin_datos`.
+4. `ok` con **más de 3** recomendaciones → se usan las 3 primeras, en el
+   orden recibido.
+5. **Línea de base:** `base: "forma"` con una `forma` que no es una de las 5,
+   o `motivo_general: "pocos_datos_forma"` con `forma` `null` o que no es
+   una de las 5, o
+   `motivo_general` desconocido → línea genérica de «general» («Estos son los
+   diseños más frecuentes en general.»).
+6. `aviso` vacío o no texto → el texto fijo.
+7. **Fotos de cada recomendación** (una foto rota no rompe la
+   recomendación): `fotos` ausente o no lista equivale a `[]`; **primero** se
+   descartan las inválidas (sha256 que no casa con `^[0-9a-f]{64}$`, `url` que
+   no empieza por `https://`) y las repetidas dentro de la misma
+   recomendación (se queda la primera); **después** se recorta a las 6
+   primeras.
+
+La UI no lee `frecuencia`, `afinidad`, `imagenes` ni `version_reglas`.
 
 ## Clasificador de forma (CNN)
 
@@ -404,8 +539,9 @@ descartan, no se reasignan) y no tiene recomendaciones propias en la
 agregación. Con muestra + A era solo `stiletto` (7); con el lote B se
 recuenta en 2.1. El dueño la llamó «outlier»; en rigor no es un valor
 atípico sino una clase con muestra insuficiente.
-- La regla es un umbral **en `config.toml`**, con su razón escrita al lado,
-  leído por el entrenamiento de forma y por la agregación. **Ningún nombre de
+- La regla es un umbral **en `config.toml`** (`[tareas.forma].umbral_clase_rara
+  = 30`), con su razón escrita al lado, leído por el entrenamiento de forma y
+  por la agregación. **Ningún nombre de
   clase codificado a mano**: si el lote B sube stiletto a 30, entra sola.
   Pedida por el dueño porque se evalúa sobre datos que aún cambian (lote B).
 - Por qué 30: con la partición 70/15/15 deja ~25 fotos en train+val, por
@@ -421,6 +557,36 @@ atípico sino una clase con muestra insuficiente.
 - Las imágenes de una clase excluida **siguen contando en `general`**: son
   diseños válidos; lo que falta es muestra para afirmar la forma.
 
+**Configuración en `config.toml` (sección `[tareas.forma]`).**
+- `umbral_clase_rara = 30` y `confianza_minima_forma = 0.6`, cada uno con su
+  razón al lado.
+- **Trampa:** `etiquetas_diseno.py:22` define
+  `FORMAS = tuple(tarea(cargar_config(), "forma")["clases"])`, y de ahí sale
+  el tipo `Forma` del validador. Si `otra_forma` se añadiera a
+  `[tareas.forma].clases`, `Forma` pasaría a tener 6 valores y el validador
+  aceptaría `otra_forma` donde el contrato pide una de las 5. Por eso
+  `[tareas.forma].clases` **sigue siendo exactamente las 5 formas**, y las
+  clases de entrenamiento (las 5 + `otra_forma`, antes de excluir raras) van
+  en una **clave aparte** de la misma sección. El nombre lo elige nv-vision;
+  el comportamiento exigido es que `FORMAS` siga valiendo las 5.
+
+**Modelo exportado.** Vive en `models/forma/` (variable de entorno
+`VISION_FORMA` para cambiar la ruta, como el clínico), con los mismos tres
+archivos que exporta el pipeline para el clínico:
+- `modelo.tflite`: la red exportada.
+- `etiquetas.json`: las clases del modelo, `{"0": clase, "1": clase, …}`
+  por índice de salida. De aquí se leen las clases (y sobre ellas se decide
+  si «no casan»); `metadatos.json` no trae clases.
+- `metadatos.json`: lo que sigue.
+- `tarea: "forma"`; `model.name` y `model.version` alimentan `modelo_forma`.
+- `confianza_minima_forma` obligatorio (ver más abajo).
+- `clases_no_fiables`: objeto `{clase: motivo}`, **opcional**; si falta,
+  equivale a `{}`.
+- **«Clases que no casan»** (el modelo cuenta como no cargado,
+  `modelo_no_entrenado`): etiquetas de clase repetidas, alguna fuera de
+  {las 5 formas, `otra_forma`}, menos de 2 clases, o ninguna de las 5 formas.
+  **No se exige** que esté `otra_forma` (un modelo sin ella es válido).
+
 **Partición.** 70/15/15 de `config.toml`, agrupando casi-duplicados con
 `casi_duplicados.py` para que dos fotos del mismo carrusel no queden en
 particiones distintas. Test se lee **una sola vez**, para **informar** (Q6),
@@ -428,9 +594,10 @@ y su resultado queda en la FICHA. No decide nada.
 
 **Abstención** (decide entre recomendar «por forma» o «en general», nunca
 entre analizar o no):
-- la clase más probable se acepta como forma si su probabilidad es ≥
-  **`confianza_minima_forma`** de `config.toml`; si no,
-  `no_concluyente/confianza_baja`. Ver «Confianza mínima» más abajo;
+- la clase más probable se acepta como forma si su probabilidad redondeada a
+  3 decimales es ≥ **`confianza_minima_forma`**; si no,
+  `no_concluyente/confianza_baja`. El orden entre motivos es la
+  «Precedencia de motivos» del contrato. Ver «Confianza mínima» más abajo;
 - el umbral calibrado del pipeline para `precision_objetivo = 0.90` se sigue
   calculando en val y se registra en la FICHA, pero **no se usa en el
   servicio**: si la calibración no alcanza 0,90 en ninguna confianza, el
@@ -493,8 +660,8 @@ respuesta:
 | Confianza ≥ `confianza_minima_forma`, forma con lista | `ok` | Por forma |
 | Confianza ≥ mínimo, forma sin lista (pocos datos) | `ok` | General, `pocos_datos_forma` |
 | Confianza < mínimo | `no_concluyente/confianza_baja` | General, `sin_forma` |
-| Predice `otra_forma` | `no_concluyente/otra_forma` | General, `sin_forma` |
-| Clase en `clases_no_fiables` | `no_concluyente/clase_no_fiable` | General, `sin_forma` |
+| Predice `otra_forma` (con cualquier confianza) | `no_concluyente/otra_forma` | General, `sin_forma` |
+| Clase en `clases_no_fiables`, confianza ≥ mínimo | `no_concluyente/clase_no_fiable` | General, `sin_forma` |
 | Modelo ausente, corrupto, sin `confianza_minima_forma` o con clases que no casan | `no_concluyente/modelo_no_entrenado` | General, `sin_forma` |
 | Excepción al clasificar, salida con NaN o que no es una distribución, o más de **2 s** | `no_concluyente/clasificacion_fallida` | General, `sin_forma` |
 
@@ -515,7 +682,9 @@ que no puede darse en el despliegue de la defensa.
 (`estado_clinico`) y `GET /salud` no dependen de la CNN de forma: con el
 modelo de forma ausente o fallando, el reporte clínico sale idéntico, y
 `/salud` responde 200 sin marcar el servicio como no sano, solo informando
-que el modelo de forma no está cargado. Así un fallo de la forma tampoco
+que el modelo de forma no está cargado: gana el campo
+`clasificador_forma_cargado: bool`, y `ok` sigue valiendo `true` en todo
+caso. Así un fallo de la forma tampoco
 puede hacer que Render reinicie el servicio por el health check.
 
 **Lo que esas métricas no prueban.** Test son capturas de Instagram: uñas
@@ -541,7 +710,8 @@ producción**. Se dice así en la FICHA y en la defensa.
 4. **Valores fijos** (cambiar uno es un diff revisado de esta spec): hasta 3
    recomendaciones, `n ≥ 5`, `N(f) ≥ 20`, hasta 6 fotos por recomendación, 2
    visibles sin expandir, firma de 3600 s, espera de firma de 3 s, tope de
-   2 s para clasificar la forma, copias de lado mayor ≤ 1080 px en JPEG
+   2 s para clasificar la forma, espera de 10 s de la petición de
+   recomendaciones en el frontend, copias de lado mayor ≤ 1080 px en JPEG
    calidad 80, 1 MB por objeto, tope de 500 MB. **Dos excepciones, ambas en
    `config.toml` por decisión del dueño:** el umbral de clase rara (30) y
    `confianza_minima_forma` (0,60, a validar).
@@ -595,6 +765,26 @@ producción**. Se dice así en la FICHA y en la defensa.
     decisión del dueño. **Reemplazado:** Q4 = a (2026-11-17), que fijaba la
     retención del zip y sus extracciones hasta el 2026-12-18. Coherente con
     `services/vision/README.md` §7.
+16. **Correcciones de contrato de nv-contracts tras 1.1 (2026-12-04).**
+    Incorporadas en este documento: `lote` con tres valores, regla única de
+    `publicable`, campos de `ResultadoAnalisis` con valor por defecto e
+    invariante en una sola dirección, precedencia de motivos sobre la
+    confianza redondeada, validación manual de `forma` y `forma_invalida` en
+    `ErrorApi`, ubicación y `version` del artefacto de reglas, resolución del
+    frontend ampliada, `/salud` con `clasificador_forma_cargado`, ubicación y
+    metadatos del modelo de forma, claves de `config.toml`, ranking sobre
+    valores exactos con desempate por `categoria`, construcción de la URL
+    firmada y espera de 10 s en el frontend.
+17. **La subida (2.5) solo sube las fotos que usa el artefacto (2026-12-04).**
+    Sube los sha256 que aparecen en alguna lista `fotos` del artefacto de
+    reglas vigente: como mucho 108 (6 listas × 3 recomendaciones × 6 fotos).
+    Sigue cumpliendo «Fotos del artefacto presentes». **Descartado:** subir
+    todas las aptas y publicables (~2.300). Motivo: con copias de hasta 1 MB
+    puede pasar el tope de 500 MB y el plan gratuito de 1 GB del proyecto,
+    para fotos que ninguna respuesta firma. Consecuencia aceptada: si se
+    regenera el artefacto y cambian las fotos elegidas, hay que volver a
+    ejecutar 2.5 (es idempotente; solo sube las nuevas). Las copias que dejan
+    de usarse no se borran solas.
 
 ## Política de datos
 
@@ -604,9 +794,9 @@ producción**. Se dice así en la FICHA y en la defensa.
 | Imágenes enviadas a Claude para etiquetar | Servicio de IA externo | El proveedor | La del proveedor | Autorizado por escrito (U.1) |
 | Etiquetas | Versionadas en `services/vision/datasets` | Quien accede al repo | Mientras se usen | Commit que las borra |
 | Modelo de forma (`.tflite` y metadatos) | Fuera de Git; `modelos.tar.gz` de Render | La API | Mientras se use | Reemplazando el tar |
-| Copias comprimidas | Bucket privado `referencias-diseno` | La API con la clave de servicio | Sin fecha de borrado (Q7, 2026-12-03; decisión 15, 2026-12-04). Se borra solo si la persona fotografiada lo pide | Una foto (la de quien lo pida): borrando su objeto. Todas, si algún día se decide: vaciando el bucket y aplicando el rollback |
+| Copias comprimidas (solo las fotos que usa el artefacto, ≤ 108; decisión 17) | Bucket privado `referencias-diseno` | La API con la clave de servicio | Sin fecha de borrado (Q7, 2026-12-03; decisión 15, 2026-12-04). Se borra solo si la persona fotografiada lo pide | Una foto (la de quien lo pida): borrando su objeto. Todas, si algún día se decide: vaciando el bucket y aplicando el rollback |
 | URLs firmadas | Navegador de la clienta | Cualquiera que abra la página | 3600 s | Caducan solas |
-| Artefacto de reglas | Repo y API | Público (números, textos y sha256) | Mientras se use | Reemplazándolo |
+| Artefacto de reglas | Repo (`services/api/app/vision/reglas_diseno.json`) y API | Público (números, textos y sha256) | Mientras se use | Reemplazándolo |
 | Foto de la clienta | Igual que hoy en `POST /vision/analizar`: no se guarda | Servicio, en memoria | Ninguna | — |
 | Petición de recomendaciones | Navegador → API | API | En logs solo la forma | — |
 

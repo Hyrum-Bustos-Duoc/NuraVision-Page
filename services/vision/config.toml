@@ -89,8 +89,27 @@ precision_objetivo = 0.90
 [tareas.forma]
 # Campo "feature" del contrato del pipeline de inferencia.
 feature = "forma_una"
+# Exactamente las 5 formas del contrato: de aqui sale FORMAS del validador de
+# etiquetas (etiquetas_diseno.py). otra_forma va en clases_entrenamiento.
 clases = ["almendra", "cuadrada", "ovalada", "redonda", "stiletto"]
 revision_profesional = []
+# Clases que se entrenan antes de quitar las raras: las 5 y otra_forma
+# (bailarina, squoval), que se entrena para que el modelo pueda decir «no es
+# ninguna de las 5» y nunca se muestra (design.md, decision 9). Clave aparte
+# para no meter otra_forma en `clases` (y por tanto en el tipo Forma).
+clases_entrenamiento = ["almendra", "cuadrada", "ovalada", "redonda", "stiletto", "otra_forma"]
+# Una forma con menos imagenes aptas que esto en el archivo de etiquetas no se
+# entrena ni tiene recomendaciones propias (decision del dueno, 2026-12-03).
+# Por que 30: con 70/15/15 deja ~25 fotos en train+val, sobre el
+# minimo_fotos_clase = 20 con que el pipeline nombra una clase; con 20 la clase
+# entraria con ~17 y quedaria marcada no fiable: entrenada para no decirla.
+# Lo leen la preparacion del dataset de forma y la agregacion de reglas.
+umbral_clase_rara = 30
+# Probabilidad minima (redondeada a 3 decimales) para dar la forma; por debajo,
+# no_concluyente/confianza_baja y recomendacion general. Va al metadatos.json
+# del modelo al exportar. Propuesta 0,60, a validar con la tabla de val de la
+# FICHA (0,50 / 0,60 / 0,70 / calibrado) antes de U.6.
+confianza_minima_forma = 0.6
 
 [tareas.estado]
 feature = "superficie_una"

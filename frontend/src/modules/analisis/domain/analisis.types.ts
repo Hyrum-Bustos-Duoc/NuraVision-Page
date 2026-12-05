@@ -164,6 +164,31 @@ export interface Modelo {
 
 export type MotivoNoConcluyente = 'sin_mano' | 'imagen_pequena' | 'unas_no_visibles'
 
+export type MotivoFormaUnas =
+  /** No hay clasificador de forma cargado (ausente o fallo al cargar). */
+  | 'modelo_no_entrenado'
+  | 'confianza_baja'
+  /** La clase predicha esta en clases_no_fiables del modelo. */
+  | 'clase_no_fiable'
+  /** La clase predicha es otra_forma (bailarina, squoval): nunca viaja como forma. */
+  | 'otra_forma'
+  /** Excepcion, mas de 2 s o salida ilegible al clasificar. */
+  | 'clasificacion_fallida'
+
+/**
+ * Forma de las unas segun la CNN de forma, una para toda la foto. No se lee directo:
+ * el JSON llega sin validar y se pasa por formaReconocida() (forma.ts).
+ */
+export type FormaUnas =
+  | {
+      estado: 'ok'
+      motivo: null
+      forma: Forma
+      /** Probabilidad bruta 0..1 con 3 decimales. No se muestra en la UI. */
+      confianza: number
+    }
+  | { estado: 'no_concluyente'; motivo: MotivoFormaUnas; forma: null; confianza: null }
+
 export interface ResultadoAnalisis {
   estado: 'ok' | 'no_concluyente'
   motivo: MotivoNoConcluyente | null
@@ -180,7 +205,79 @@ export interface ResultadoAnalisis {
   aviso_clinico: string
   /** null cuando el servicio no tiene clasificador clinico cargado. */
   modelo_clinico: Modelo | null
+  /**
+   * Opcional porque una API anterior no lo manda. null en no_concluyente. La UI no usa
+   * forma_predominante ni la forma por una: la forma que se muestra sale de aqui.
+   */
+  forma_unas?: FormaUnas | null
+  /** Modelo de forma cargado; null sin clasificador de forma. Opcional como forma_unas. */
+  modelo_forma?: Modelo | null
 }
+
+/**
+ * Contrato de GET /recomendaciones/diseno (design.md, «Contrato de respuesta»).
+ * `otro` existe en las etiquetas pero nunca se recomienda.
+ */
+export type CategoriaDiseno =
+  | 'color_solido'
+  | 'francesa'
+  | 'degradado'
+  | 'glitter'
+  | 'cromado'
+  | 'arte_a_mano'
+  | 'pedreria_3d'
+
+export interface FotoDiseno {
+  /** 64 hex en minusculas; identifica la foto, nunca un nombre de archivo. */
+  sha256: string
+  /** URL firmada https, valida 3600 s desde que se emite. */
+  url: string
+}
+
+export interface RecomendacionPublica {
+  categoria: CategoriaDiseno
+  /** frecuencia, afinidad e imagenes viajan en el contrato pero la UI no los muestra. */
+  frecuencia: number
+  afinidad: number
+  imagenes: number
+  nombre: string
+  descripcion: string
+  /** 0..6, en el orden del artefacto. */
+  fotos: FotoDiseno[]
+}
+
+/**
+ * Lo que dice el contrato, no lo que se pinta: la respuesta llega sin validar y se
+ * resuelve con resolverRecomendaciones() (recomendaciones.ts).
+ */
+export type RecomendacionesDiseno =
+  | {
+      estado: 'ok'
+      base: 'forma'
+      motivo_general: null
+      forma: Forma
+      recomendaciones: RecomendacionPublica[]
+      aviso: string
+      version_reglas: string
+    }
+  | {
+      estado: 'ok'
+      base: 'general'
+      motivo_general: 'sin_forma' | 'pocos_datos_forma'
+      forma: Forma | null
+      recomendaciones: RecomendacionPublica[]
+      aviso: string
+      version_reglas: string
+    }
+  | {
+      estado: 'sin_datos'
+      base: null
+      motivo_general: null
+      forma: Forma | null
+      recomendaciones: []
+      aviso: string
+      version_reglas: string | null
+    }
 
 /** Codigos de error del API, mas los que se originan en el navegador. */
 export type CodigoErrorAnalisis =

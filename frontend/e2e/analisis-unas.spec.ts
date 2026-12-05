@@ -54,7 +54,7 @@ async function irASubirFoto(page: Page) {
 }
 
 async function subirYAnalizar(page: Page) {
-  await page.locator('input[type=file]').setInputFiles(FOTO)
+  await page.locator('input[type=file]:not([capture])').setInputFiles(FOTO)
   await page.getByRole('button', { name: 'Analizar fotografía' }).click()
 }
 
@@ -86,7 +86,7 @@ test.describe('Analisis de unas', () => {
     ).toBeVisible()
   })
 
-  test('dice la forma predominante y la de cada una, marcando la poco fiable', async ({ page }) => {
+  test('dice la forma de forma_unas y ninguna forma por uña, aunque la regla geométrica traiga otra', async ({ page }) => {
     await page.route('**/vision/analizar', (route) =>
       route.fulfill({
         json: {
@@ -94,12 +94,15 @@ test.describe('Analisis de unas', () => {
           motivo: null,
           modo: 'mano_completa',
           manos: 1,
+          // La forma por uña y forma_predominante siguen en el contrato, pero la pantalla
+          // solo lee forma_unas: se mandan contradiciéndola para comprobarlo.
           unas: [
             conForma('pulgar', 'cuadrada'),
             conForma('indice', 'cuadrada'),
             conForma('medio', 'almendra', false),
           ],
           forma_predominante: 'cuadrada',
+          forma_unas: { estado: 'ok', motivo: null, forma: 'ovalada', confianza: 0.91 },
           aviso: AVISO,
           modelo: MODELO,
         },
@@ -109,25 +112,26 @@ test.describe('Analisis de unas', () => {
     await subirYAnalizar(page)
 
     const resumen = page.getByTestId('forma-resumen')
-    await expect(resumen).toContainText('Cuadrada')
-    await expect(resumen).toContainText('Medimos 3 de 3 uñas')
+    await expect(resumen).toContainText('Ovalada')
+    await expect(resumen).not.toContainText('Cuadrada')
     await expect(resumen).toContainText('orientativa')
-    const porUna = page.getByTestId('forma-una')
-    await expect(porUna.nth(0)).toHaveText('Cuadrada')
-    await expect(porUna.nth(2)).toContainText('poco fiable')
+    await expect(page.getByTestId('forma-una')).toHaveCount(0)
+    await expect(page.getByText(/poco fiable|contorno/)).toHaveCount(0)
   })
 
-  test('si no se pudo medir la forma lo dice en vez de inventar una', async ({ page }) => {
+  test('sin forma_unas (API antigua) dice que no pudo reconocerla en vez de inventar una', async ({ page }) => {
     await page.route('**/vision/analizar', (route) =>
       route.fulfill({
-        json: { estado: 'ok', motivo: null, modo: 'mano_completa', manos: 1, unas: [una('indice')], forma_predominante: null, aviso: AVISO, modelo: MODELO },
+        json: { estado: 'ok', motivo: null, modo: 'mano_completa', manos: 1, unas: [conForma('indice', 'redonda')], forma_predominante: 'redonda', aviso: AVISO, modelo: MODELO },
       }),
     )
     await irASubirFoto(page)
     await subirYAnalizar(page)
 
-    await expect(page.getByTestId('forma-resumen')).toContainText('No pudimos medir la forma')
-    await expect(page.getByTestId('forma-una')).toHaveText('Forma no medida')
+    const resumen = page.getByTestId('forma-resumen')
+    await expect(resumen).toContainText('No pudimos reconocer con seguridad la forma de tus uñas')
+    await expect(resumen).not.toContainText('Redonda')
+    await expect(page.getByTestId('forma-una')).toHaveCount(0)
   })
 
   test('sin mano en la foto se queda en la subida y dice que hacer, sin pasar a resultados', async ({
@@ -183,7 +187,7 @@ test.describe('Analisis de unas, servicio real', () => {
 
   test('detecta las unas de una foto real', async ({ page }) => {
     await irASubirFoto(page)
-    await page.locator('input[type=file]').setInputFiles(foto as string)
+    await page.locator('input[type=file]:not([capture])').setInputFiles(foto as string)
     await page.getByRole('button', { name: 'Analizar fotografía' }).click()
 
     await expect(page.getByRole('heading', { name: 'Tu orientación está lista' })).toBeVisible({
