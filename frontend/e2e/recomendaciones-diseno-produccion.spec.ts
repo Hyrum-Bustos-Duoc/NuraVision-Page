@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { simularTienda } from './fixtures/tienda'
+import { abrirSeccion } from './fixtures/resultado'
 
 /**
  * QA de R2 (tarea 7.2 de recomendaciones-diseno-unas) sobre el BUILD DE PRODUCCION.
@@ -135,11 +136,16 @@ test.describe('Recomendaciones de diseño en producción', () => {
     await saltarSiDev(page)
     const antes = await almacenamiento(page)
     await analizar(page)
+    await abrirSeccion(page, 'Recomendación de Diseño')
 
     await expect(bloque(page).getByTestId('linea-base')).toHaveText('Diseños frecuentes para uñas cuadradas')
+    await abrirSeccion(page, 'Análisis clínico')
     const boton = page.getByRole('button', { name: 'Ver reporte clínico' })
     await boton.click()
     await boton.click()
+    const diseno = page.getByRole('button', { name: 'Recomendación de Diseño' })
+    await diseno.click()
+    await diseno.click()
     await page.getByRole('button', { name: /Ver más ejemplos/ }).first().click()
     await page.waitForTimeout(1000)
     expect(enviadas).toHaveLength(1)
@@ -191,11 +197,14 @@ test.describe('Recomendaciones de diseño en producción', () => {
     )
     await saltarSiDev(page)
     await analizar(page)
+    await abrirSeccion(page, 'Recomendación de Diseño')
     await expect(bloque(page).getByText('Cargando recomendaciones…')).toBeVisible()
 
     analisis = analisisOk(formaOk('ovalada'))
     await page.getByRole('button', { name: 'Analizar otra foto' }).click()
     await analizar(page)
+    // El analisis nuevo llega con la seccion cerrada otra vez.
+    await abrirSeccion(page, 'Recomendación de Diseño')
     await expect(bloque(page).getByTestId('linea-base')).toHaveText('Diseños frecuentes para uñas ovaladas')
 
     soltarVieja()
@@ -216,9 +225,11 @@ test.describe('Recomendaciones de diseño en producción', () => {
     )
     await saltarSiDev(page)
     await analizar(page)
+    await abrirSeccion(page, 'Recomendación de Diseño')
     await expect(bloque(page).getByText('Cargando recomendaciones…')).toBeVisible()
     await expect(bloque(page).getByText('No pudimos cargar las recomendaciones.')).toBeVisible({ timeout: 13_000 })
     await expect(bloque(page).getByRole('button', { name: 'Reintentar' })).toBeVisible()
+    await abrirSeccion(page, 'Análisis clínico')
     await expect(page.getByRole('button', { name: 'Ver reporte clínico' })).toBeVisible()
   })
 

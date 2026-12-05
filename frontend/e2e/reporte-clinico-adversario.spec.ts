@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { simularTienda } from './fixtures/tienda'
+import { abrirSeccion } from './fixtures/resultado'
 
 /**
  * QA 2026-11-12 (tercera pasada, tarea 6.1): respuestas simuladas de /vision/analizar
@@ -73,6 +74,7 @@ async function analizar(page: Page, unas: unknown[], aviso_clinico: unknown) {
   await page.locator('input[type=file]:not([capture])').setInputFiles({ name: 'mano.png', mimeType: 'image/png', buffer: PNG_1X1 })
   await page.getByRole('button', { name: 'Analizar fotografía' }).click()
   await expect(page.getByRole('heading', { name: 'Tu orientación está lista' })).toBeVisible()
+  await abrirSeccion(page, 'Análisis clínico')
   await page.getByRole('button', { name: 'Ver reporte clínico' }).click()
   return errores
 }

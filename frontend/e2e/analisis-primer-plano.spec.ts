@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { simularTienda } from './fixtures/tienda'
+import { abrirSeccion } from './fixtures/resultado'
 
 /**
  * Modo primer_plano de punta a punta en un navegador real, con cada estado y motivo
@@ -150,6 +151,7 @@ test.describe('Análisis de uñas: primer plano', () => {
       await expect(page.getByTestId('forma-resumen')).toContainText('No pudimos reconocer con seguridad')
       await expect(page.getByTestId('forma-una')).toHaveCount(0)
 
+      await abrirSeccion(page, 'Análisis clínico')
       await page.getByRole('button', { name: 'Ver reporte clínico' }).click()
       const panel = page.getByTestId('reporte-clinico')
       await expect(page.getByTestId('clinico-una')).toHaveCount(1)
@@ -157,6 +159,10 @@ test.describe('Análisis de uñas: primer plano', () => {
       await expect(page.getByTestId('resumen-clinico')).toHaveText(caso.resumen)
       await expect(page.getByTestId('resumen-clinico')).not.toContainText('Mano')
 
+      // innerText salta lo oculto: se abre la foto con su recorte para revisarla tambien.
+      await abrirSeccion(page, 'Ver qué se analizó')
+      await expect(page.getByAltText('Tu uña vista de cerca')).toBeVisible()
+      await expect(page.getByText(/una sola uña vista de cerca/)).toBeVisible()
       const texto = await page.locator('main').innerText()
       for (const prohibido of ['undefined', 'null', 'NaN', '[object Object]', '%', '0.874', '0.81', ...OCULTOS]) {
         expect(texto, `la pantalla contiene "${prohibido}"`).not.toContain(prohibido)

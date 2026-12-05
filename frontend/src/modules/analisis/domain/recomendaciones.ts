@@ -5,7 +5,7 @@ import { esForma } from './forma'
 /** Texto fijo de design.md; tambien es el respaldo si `aviso` llega vacio o sin ser texto. */
 export const AVISO_RECOMENDACIONES =
   'Sugerencias orientativas según los diseños más frecuentes en publicaciones de uñas. ' +
-  'Las fotos son ejemplos publicados en redes sociales, no trabajos del estudio. ' +
+  'Las fotos son ejemplos de esos diseños. ' +
   'No evalúan el estado de tus uñas ni reemplazan la asesoría de tu manicurista.'
 
 /** Linea de base cuando la respuesta no permite decir nada mas preciso (regla 5). */
