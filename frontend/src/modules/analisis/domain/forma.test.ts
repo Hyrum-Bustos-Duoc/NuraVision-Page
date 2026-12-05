@@ -73,6 +73,11 @@ describe('formaDeResultado', () => {
     expect(formaDeResultado(undefined, [{ forma: 'cuadrada' }, { forma: 'ovalada' }])).toBe('cuadrada')
   })
 
+  it('sin CNN ignora las unas poco fiables', () => {
+    expect(formaDeResultado(NO, [{ forma: 'stiletto', forma_fiable: false }, { forma: 'ovalada', forma_fiable: true }])).toBe('ovalada')
+    expect(formaDeResultado(NO, [{ forma: 'stiletto', forma_fiable: false }])).toBeNull()
+  })
+
   it('sin CNN ni unas con forma valida es null', () => {
     expect(formaDeResultado(NO, [{ forma: null }, { forma: 'bailarina' }])).toBeNull()
     expect(formaDeResultado(NO, [])).toBeNull()

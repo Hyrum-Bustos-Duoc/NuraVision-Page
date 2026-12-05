@@ -23,18 +23,19 @@ export function formaReconocida(formaUnas: unknown): Forma | null {
 /**
  * Forma que se muestra y se manda a las recomendaciones: la de la CNN de la foto si
  * esta reconocida; si no, la forma mas frecuente entre las unas que traen una por la
- * regla geometrica (basta con una). Empate: gana la primera en aparecer. Sin ninguna
+ * regla geometrica (basta con una), sin contar las marcadas forma_fiable=false
+ * (almendra y stiletto: la regla las confunde con unas vistas de lado). Empate: gana la primera en aparecer. Sin ninguna
  * de las dos, null. Decision 2026-12-05: antes, sin CNN no habia recomendaciones aunque
  * alguna una tuviera forma.
  */
 export function formaDeResultado(
   formaUnas: unknown,
-  unas: ReadonlyArray<{ forma: unknown }>,
+  unas: ReadonlyArray<{ forma: unknown; forma_fiable?: boolean }>,
 ): Forma | null {
   const cnn = formaReconocida(formaUnas)
   if (cnn) return cnn
   const cuenta = new Map<Forma, number>()
-  for (const { forma } of unas) if (esForma(forma)) cuenta.set(forma, (cuenta.get(forma) ?? 0) + 1)
+  for (const { forma, forma_fiable } of unas) if (forma_fiable !== false && esForma(forma)) cuenta.set(forma, (cuenta.get(forma) ?? 0) + 1)
   let mejor: Forma | null = null
   for (const [f, n] of cuenta) if (mejor === null || n > (cuenta.get(mejor) ?? 0)) mejor = f
   return mejor
