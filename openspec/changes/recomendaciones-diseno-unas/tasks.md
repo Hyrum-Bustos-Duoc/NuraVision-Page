@@ -143,7 +143,7 @@ ella fusionada o rebasada (U.9).
   clientas. Ninguna métrica impide exportar. Objetivo: 2026-12-06.
   Depende de: 2.2.
 
-- [ ] 2.4 **(nv-vision)** Agregación en `ReglasDiseno` con selección de fotos
+- [x] 2.4 **(nv-vision)** Agregación en `ReglasDiseno` con selección de fotos
   y exclusión de clases raras (mismo umbral de `config.toml`), con los textos
   de las 7 categorías recomendables, escrita en
   `services/api/app/vision/reglas_diseno.json` (única ruta que entra en la
