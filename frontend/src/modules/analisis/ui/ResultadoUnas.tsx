@@ -20,10 +20,9 @@ import { ReporteClinico } from './ReporteClinico'
  * En primer_plano la foto es una sola una de cerca: no hay recuadro que dibujar (seria
  * el borde de la foto) ni dedo.
  *
- * La forma con las recomendaciones y el reporte clinico van cada uno en una
- * SeccionDesplegable, colapsadas al llegar; la foto y los recortes quedan siempre a
- * la vista. Ambas secciones llevan `key` por foto: un analisis nuevo las vuelve a
- * cerrar y monta de nuevo su contenido.
+ * La forma con las recomendaciones, la foto con los recortes y el reporte clinico
+ * van cada uno en una SeccionDesplegable, colapsadas al llegar. Las tres llevan
+ * `key` por foto: un analisis nuevo las vuelve a cerrar y monta de nuevo su contenido.
  */
 export function ResultadoUnas({
   resultado,
@@ -70,62 +69,64 @@ export function ResultadoUnas({
         <BloqueRecomendaciones forma={forma} />
       </SeccionDesplegable>
 
-      <div className="mt-5 grid gap-6 lg:grid-cols-[1fr_1.2fr]">
-        {/* El SVG ocupa exactamente la caja de la imagen y usa coordenadas 0..1,
-            las mismas en que el servicio entrega las esquinas. */}
-        <div className="relative overflow-hidden rounded-2xl border border-line-soft">
-          <img
-            src={fotoUrl}
-            alt={primerPlano ? 'Tu fotografía' : 'Tu fotografía con las uñas marcadas'}
-            className="block h-auto w-full"
-          />
-          {!primerPlano && (
-            <svg
-              viewBox="0 0 1 1"
-              preserveAspectRatio="none"
-              className="absolute inset-0 h-full w-full text-olive-600"
-              aria-hidden="true"
-            >
-              {unas.map((u) => (
-                <polygon
+      <SeccionDesplegable key={`analizado-${fotoUrl}`} titulo="Ver qué se analizó">
+        <div className="mt-5 grid gap-6 lg:grid-cols-[1fr_1.2fr]">
+          {/* El SVG ocupa exactamente la caja de la imagen y usa coordenadas 0..1,
+              las mismas en que el servicio entrega las esquinas. */}
+          <div className="relative overflow-hidden rounded-2xl border border-line-soft">
+            <img
+              src={fotoUrl}
+              alt={primerPlano ? 'Tu fotografía' : 'Tu fotografía con las uñas marcadas'}
+              className="block h-auto w-full"
+            />
+            {!primerPlano && (
+              <svg
+                viewBox="0 0 1 1"
+                preserveAspectRatio="none"
+                className="absolute inset-0 h-full w-full text-olive-600"
+                aria-hidden="true"
+              >
+                {unas.map((u) => (
+                  <polygon
+                    key={`${u.mano}-${u.dedo}`}
+                    points={u.esquinas.map(([x, y]) => `${x},${y}`).join(' ')}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2.5}
+                    vectorEffect="non-scaling-stroke"
+                  />
+                ))}
+              </svg>
+            )}
+          </div>
+
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {unas.map((u) => {
+              const rotulo = rotuloUna(u, variasManos)
+              return (
+                <li
                   key={`${u.mano}-${u.dedo}`}
-                  points={u.esquinas.map(([x, y]) => `${x},${y}`).join(' ')}
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={2.5}
-                  vectorEffect="non-scaling-stroke"
-                />
-              ))}
-            </svg>
-          )}
+                  className="overflow-hidden rounded-xl border border-line-soft bg-paper"
+                >
+                  <img
+                    src={u.recorte}
+                    alt={u.dedo ? `Uña del dedo ${ETIQUETA_DEDO[u.dedo].toLowerCase()}` : 'Tu uña vista de cerca'}
+                    className="aspect-square w-full object-cover"
+                  />
+                  {rotulo && <p className="px-3 py-2 text-xs text-muted">{rotulo}</p>}
+                </li>
+              )
+            })}
+          </ul>
         </div>
 
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {unas.map((u) => {
-            const rotulo = rotuloUna(u, variasManos)
-            return (
-              <li
-                key={`${u.mano}-${u.dedo}`}
-                className="overflow-hidden rounded-xl border border-line-soft bg-paper"
-              >
-                <img
-                  src={u.recorte}
-                  alt={u.dedo ? `Uña del dedo ${ETIQUETA_DEDO[u.dedo].toLowerCase()}` : 'Tu uña vista de cerca'}
-                  className="aspect-square w-full object-cover"
-                />
-                {rotulo && <p className="px-3 py-2 text-xs text-muted">{rotulo}</p>}
-              </li>
-            )
-          })}
-        </ul>
-      </div>
-
-      <p className="mt-4 text-xs text-muted-light">
-        {primerPlano
-          ? 'Analizamos la foto completa como una sola uña vista de cerca. Sin ver la mano no sabemos de qué dedo es.'
-          : 'Los recuadros son una zona aproximada de cada uña.'}{' '}
-        Tu foto se analiza al momento y no la conservamos.
-      </p>
+        <p className="mt-4 text-xs text-muted-light">
+          {primerPlano
+            ? 'Analizamos la foto completa como una sola uña vista de cerca. Sin ver la mano no sabemos de qué dedo es.'
+            : 'Los recuadros son una zona aproximada de cada uña.'}{' '}
+          Tu foto se analiza al momento y no la conservamos.
+        </p>
+      </SeccionDesplegable>
 
       <SeccionDesplegable key={`clinico-${fotoUrl}`} titulo="Análisis clínico">
         <ReporteClinico resultado={resultado} />

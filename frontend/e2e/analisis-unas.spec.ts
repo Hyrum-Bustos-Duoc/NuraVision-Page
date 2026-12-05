@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { simularTienda } from './fixtures/tienda'
+import { abrirSeccion } from './fixtures/resultado'
 
 /** PNG de 1x1: lo unico que importa es que se pueda subir como "foto". */
 const PNG_1X1 = Buffer.from(
@@ -79,6 +80,9 @@ test.describe('Analisis de unas', () => {
 
     await expect(page.getByRole('heading', { name: 'Tu orientación está lista' })).toBeVisible()
     await expect(page.getByRole('heading', { name: /Encontramos 2 uñas en 1 mano/ })).toBeVisible()
+    // La foto y los recortes llegan dentro de "Ver qué se analizó", cerrada.
+    await expect(page.getByAltText('Uña del dedo pulgar')).toBeHidden()
+    await abrirSeccion(page, 'Ver qué se analizó')
     await expect(page.getByAltText('Uña del dedo pulgar')).toBeVisible()
     await expect(page.getByAltText('Uña del dedo índice')).toBeVisible()
     await expect(

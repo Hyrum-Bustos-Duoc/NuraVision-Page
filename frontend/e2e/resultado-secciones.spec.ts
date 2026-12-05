@@ -86,6 +86,7 @@ test('cerradas: el contenido no está en el árbol de accesibilidad ni se alcanz
   await expect(page.getByRole('heading', { name: 'Recomendaciones de diseño' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Ver reporte clínico' })).toHaveCount(0)
   await expect(page.getByTestId('forma-resumen')).toBeHidden()
+  await expect(page.getByRole('img', { name: 'Tu fotografía con las uñas marcadas' })).toHaveCount(0)
 
   // Tab desde «Recomendación de Diseño» no entra en su panel cerrado.
   await diseno.focus()
@@ -106,6 +107,7 @@ test('cerradas: el contenido no está en el árbol de accesibilidad ni se alcanz
 test('ids únicos, aria-controls apunta a un panel existente y ningún encabezado dentro de otro', async ({ page }) => {
   await analizar(page, manoCompleta)
   await abrirSeccion(page, 'Recomendación de Diseño')
+  await abrirSeccion(page, 'Ver qué se analizó')
   await abrirSeccion(page, 'Análisis clínico')
   await page.getByRole('button', { name: 'Ver reporte clínico' }).click()
 
@@ -121,12 +123,42 @@ test('ids únicos, aria-controls apunta a un panel existente y ningún encabezad
   expect(informe).toEqual({ duplicados: [], rotos: [], anidados: 0 })
 })
 
-test('primer plano: las dos secciones existen, cerradas, y al abrir dicen que no hay forma', async ({ page }) => {
+test('"Ver qué se analizó" llega cerrada; al abrir muestra la foto con recuadros, los recortes y la nota', async ({
+  page,
+}) => {
+  await analizar(page, manoCompleta)
+  const foto = page.getByAltText('Tu fotografía con las uñas marcadas')
+  const recortes = page.getByAltText(/^Uña del dedo/)
+  const nota = page.getByText('Los recuadros son una zona aproximada de cada uña.')
+
+  await expect(foto).toBeHidden()
+  await expect(recortes).toHaveCount(2)
+  for (const r of await recortes.all()) await expect(r).toBeHidden()
+  await expect(nota).toBeHidden()
+
+  await abrirSeccion(page, 'Ver qué se analizó')
+  await expect(foto).toBeVisible()
+  await expect(page.locator('svg[viewBox="0 0 1 1"] polygon')).toHaveCount(2)
+  for (const r of await recortes.all()) await expect(r).toBeVisible()
+  await expect(nota).toBeVisible()
+  // Abrirla no abre las otras dos.
+  await expect(page.getByRole('button', { name: 'Recomendación de Diseño' })).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByRole('button', { name: 'Análisis clínico' })).toHaveAttribute('aria-expanded', 'false')
+
+  await page.getByRole('button', { name: 'Ver qué se analizó' }).click()
+  await expect(foto).toBeHidden()
+  await expect(nota).toBeHidden()
+})
+
+test('primer plano: las tres secciones existen, cerradas, y al abrir dicen que no hay forma', async ({ page }) => {
   await analizar(page, primerPlano)
   await expect(page.getByRole('button', { name: 'Recomendación de Diseño' })).toHaveAttribute('aria-expanded', 'false')
   await expect(page.getByRole('button', { name: 'Análisis clínico' })).toHaveAttribute('aria-expanded', 'false')
   await abrirSeccion(page, 'Recomendación de Diseño')
   await expect(page.getByTestId('forma-resumen')).toContainText('No pudimos reconocer con seguridad')
+  await abrirSeccion(page, 'Ver qué se analizó')
+  await expect(page.getByAltText('Tu fotografía', { exact: true })).toBeVisible()
+  await expect(page.locator('svg[viewBox="0 0 1 1"] polygon')).toHaveCount(0)
   await expect(page.getByTestId('forma-resumen')).toBeVisible()
 })
 

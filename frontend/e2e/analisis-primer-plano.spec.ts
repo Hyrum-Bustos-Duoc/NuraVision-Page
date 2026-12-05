@@ -159,6 +159,10 @@ test.describe('Análisis de uñas: primer plano', () => {
       await expect(page.getByTestId('resumen-clinico')).toHaveText(caso.resumen)
       await expect(page.getByTestId('resumen-clinico')).not.toContainText('Mano')
 
+      // innerText salta lo oculto: se abre la foto con su recorte para revisarla tambien.
+      await abrirSeccion(page, 'Ver qué se analizó')
+      await expect(page.getByAltText('Tu uña vista de cerca')).toBeVisible()
+      await expect(page.getByText(/una sola uña vista de cerca/)).toBeVisible()
       const texto = await page.locator('main').innerText()
       for (const prohibido of ['undefined', 'null', 'NaN', '[object Object]', '%', '0.874', '0.81', ...OCULTOS]) {
         expect(texto, `la pantalla contiene "${prohibido}"`).not.toContain(prohibido)
