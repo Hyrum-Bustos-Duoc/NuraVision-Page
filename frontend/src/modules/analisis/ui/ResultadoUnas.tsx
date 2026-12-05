@@ -2,7 +2,7 @@ import { useId, useState, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { Kicker } from '@/shared/ui/ui'
 import { ETIQUETA_DEDO, ETIQUETA_FORMA, rotuloUna, type ResultadoAnalisis } from '../domain/analisis.types'
-import { formaReconocida } from '../domain/forma'
+import { formaDeResultado } from '../domain/forma'
 import { BloqueRecomendaciones } from './BloqueRecomendaciones'
 import { ReporteClinico } from './ReporteClinico'
 
@@ -13,9 +13,9 @@ import { ReporteClinico } from './ReporteClinico'
  * ReporteClinico. Solo se monta con estado ok: un no_concluyente no llega aqui, asi
  * que tampoco se piden recomendaciones.
  *
- * La forma geometrica por una (forma, forma_fiable, contorno, forma_predominante)
- * sigue en el contrato pero no se lee: la regla del contorno ya no decide nada y
- * mostrarla junto a la de la CNN daria dos respuestas distintas a la misma pregunta.
+ * La forma geometrica por una solo se usa de respaldo (formaDeResultado): si la CNN
+ * no reconoce la foto, basta una una con forma para mostrarla y pedir recomendaciones.
+ * Nunca se muestra junto a la de la CNN: hay una sola respuesta.
  *
  * En primer_plano la foto es una sola una de cerca: no hay recuadro que dibujar (seria
  * el borde de la foto) ni dedo.
@@ -33,7 +33,7 @@ export function ResultadoUnas({
 }) {
   const { unas, manos } = resultado
   const variasManos = manos > 1
-  const forma = formaReconocida(resultado.forma_unas)
+  const forma = formaDeResultado(resultado.forma_unas, unas)
   const primerPlano = resultado.modo === 'primer_plano'
 
   return (

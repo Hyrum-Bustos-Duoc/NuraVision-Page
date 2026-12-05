@@ -123,7 +123,7 @@ test.describe('Analisis de unas', () => {
     await expect(page.getByText(/poco fiable|contorno/)).toHaveCount(0)
   })
 
-  test('sin forma_unas (API antigua) dice que no pudo reconocerla en vez de inventar una', async ({ page }) => {
+  test('sin forma_unas (API antigua) usa la forma de las unas', async ({ page }) => {
     await page.route('**/vision/analizar', (route) =>
       route.fulfill({
         json: { estado: 'ok', motivo: null, modo: 'mano_completa', manos: 1, unas: [conForma('indice', 'redonda')], forma_predominante: 'redonda', aviso: AVISO, modelo: MODELO },
@@ -133,8 +133,8 @@ test.describe('Analisis de unas', () => {
     await subirYAnalizar(page)
 
     const resumen = page.getByTestId('forma-resumen')
-    await expect(resumen).toContainText('No pudimos reconocer con seguridad la forma de tus uñas')
-    await expect(resumen).not.toContainText('Redonda')
+    await expect(resumen).toContainText('Redonda')
+    await expect(resumen).not.toContainText('No pudimos reconocer')
     await expect(page.getByTestId('forma-una')).toHaveCount(0)
   })
 
