@@ -128,7 +128,7 @@ ella fusionada o rebasada (U.9).
   marca como excluida toda forma con menos de 30. Objetivo: 2026-12-05.
   Depende de: 2.1.
 
-- [ ] 2.3 **(nv-vision)** Entrenar la CNN de forma con el pipeline existente
+- [x] 2.3 **(nv-vision)** Entrenar la CNN de forma con el pipeline existente
   y la partición agrupada por casi-duplicados; leer test una vez; añadir
   `confianza_minima_forma = 0.6` a `config.toml` con su razón y «a validar»
   al lado (en `[tareas.forma]`), y copiarlo al `metadatos.json` al exportar
