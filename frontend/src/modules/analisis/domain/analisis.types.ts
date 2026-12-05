@@ -188,7 +188,7 @@ export type FormaUnas =
       confianza: number
       /**
        * true si la CNN dudo (confianza baja, clase no fiable u otra_forma): `forma` es la
-       * mas cercana que dio el modelo y se muestra como aproximada. Ausente en una API anterior.
+       * mas cercana que dio el modelo. Solo informativo: la UI no lo muestra. Ausente en una API anterior.
        */
       baja_confianza?: boolean
     }
