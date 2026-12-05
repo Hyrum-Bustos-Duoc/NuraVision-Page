@@ -6,6 +6,7 @@ import { useCarrito } from '@/modules/carrito/ui/useCarrito'
 import { usePagoWebpay } from '@/modules/pagos/ui/usePagoWebpay'
 import { useIniciarReserva } from '@/modules/reservas/ui/useIniciarReserva'
 import { ProductoImagen } from '@/modules/tienda/ui/ProductoImagen'
+import { useCatalogo } from '@/modules/tienda/ui/useCatalogo'
 import { useScrollToTopOnChange } from '@/shared/components/ScrollToTop'
 import { formatPrice } from '@/shared/lib/format'
 import { useToast } from '@/shared/state/Toast'
@@ -37,6 +38,7 @@ export default function Checkout() {
   const carrito = useCarrito()
   const { toast } = useToast()
   const pedido = useCrearPedido()
+  const { recargar: recargarCatalogo } = useCatalogo()
   const webpay = usePagoWebpay()
   const { citas, cargando: cargandoCitas } = useProximasCitas(usuario?.id ?? null)
 
@@ -145,6 +147,9 @@ export default function Checkout() {
       metodoPago: pago,
     }))
     if (!creado) return
+    // El pedido ya descontó stock en la base: se vuelve a leer el catálogo para
+    // que la tienda muestre el stock real (y la cinta «Sin stock» si se agotó).
+    recargarCatalogo()
 
     if (pago === 'webpay') {
       setPedidoPendiente(creado)

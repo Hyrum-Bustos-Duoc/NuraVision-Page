@@ -57,6 +57,13 @@ export default function Landing() {
   const professionals = equipo.equipo
 
   const tienda = useCatalogo()
+  // El carrusel de la tienda se alimenta de las fotos de los productos del
+  // catalogo (una sola fuente). Si aun no cargan o ninguno tiene foto, quedan
+  // las del contenido del sitio.
+  const fotosProductos = tienda.productos
+    .map((p) => p.imagenUrl)
+    .filter((u): u is string => typeof u === 'string' && u !== '')
+  const fotosTienda = fotosProductos.length > 0 ? fotosProductos : c.carruseles.tienda
   const destacados = DESTACADOS_TIENDA.map((slug) => tienda.porSlug(slug)).filter((p) => p !== undefined)
 
   return (
@@ -120,7 +127,7 @@ export default function Landing() {
           />
           <TileHero
             to="/tienda"
-            fotos={c.carruseles.tienda}
+            fotos={fotosTienda}
             completas
             encuadre={ENCUADRE_FOTOS_TIENDA}
             eyebrow={c.portada.tarjetaTienda.eyebrow}

@@ -13,6 +13,7 @@ import { ProductoImagen } from './ProductoImagen'
 export function ProductCard({ producto }: { producto: Producto }) {
   const { agregar } = useCarrito()
   const ruta = `/tienda/${producto.slug}`
+  const agotado = producto.stock === 0
   // Sin foto no hay area de imagen (design.md §3): la insignia deja de flotar
   // sobre la foto y pasa a encabezar el texto, con borde porque el fondo es el
   // mismo que el de la tarjeta.
@@ -52,10 +53,11 @@ export function ProductCard({ producto }: { producto: Producto }) {
           <button
             type="button"
             onClick={() => agregar(producto.slug)}
-            aria-label={`Agregar ${producto.nombre} al carrito`}
-            className="flex-none rounded-full border border-nv-line3 px-[15px] py-2 text-[12.5px] text-nv-ink transition-colors hover:border-nv-ink hover:bg-nv-ink hover:text-nv-bg"
+            disabled={agotado}
+            aria-label={agotado ? `${producto.nombre}: sin stock` : `Agregar ${producto.nombre} al carrito`}
+            className="flex-none rounded-full border border-nv-line3 px-[15px] py-2 text-[12.5px] text-nv-ink transition-colors hover:border-nv-ink hover:bg-nv-ink hover:text-nv-bg disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-nv-line3 disabled:hover:bg-transparent disabled:hover:text-nv-ink"
           >
-            Agregar
+            {agotado ? 'Sin stock' : 'Agregar'}
           </button>
         </div>
       </div>

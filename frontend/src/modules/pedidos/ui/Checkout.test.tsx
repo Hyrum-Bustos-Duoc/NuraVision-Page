@@ -59,6 +59,7 @@ vi.mock('@/modules/carrito/ui/useCarrito', () => ({
 }))
 vi.mock('@/modules/reservas/ui/useIniciarReserva', () => ({ useIniciarReserva: () => () => {} }))
 vi.mock('@/modules/tienda/ui/ProductoImagen', () => ({ ProductoImagen: () => null }))
+vi.mock('@/modules/tienda/ui/useCatalogo', () => ({ useCatalogo: () => ({ recargar: vi.fn() }) }))
 vi.mock('./useProximasCitas', () => ({ useProximasCitas: () => ({ citas: [], cargando: false }) }))
 vi.mock('./useCrearPedido', () => ({
   useCrearPedido: () => ({ crear, enviando: false, error: null }),

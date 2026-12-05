@@ -59,7 +59,7 @@ export const CONTENIDO_POR_DEFECTO: ContenidoSitio = {
     eyebrow: 'NuraVision IA · análisis con IA',
     titulo: 'Una foto.\nTu rutina *completa*.',
     pasos: [
-      { titulo: 'Elige qué mirar', detalle: 'Manos, piel, cabello o cuero cabelludo.' },
+      { titulo: 'Elige qué mirar', detalle: 'Manos y uñas.' },
       { titulo: 'Sube una foto', detalle: 'Con luz natural. La analizamos en segundos.' },
       { titulo: 'Recibe tu rutina', detalle: 'Un servicio en el estudio y productos para casa.' },
     ],
