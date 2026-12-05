@@ -327,6 +327,31 @@ def test_supabase_url_sin_https_no_llama_a_storage(entorno):
     assert storage.llamadas == []
 
 
+@pytest.mark.parametrize(
+    "url, clave",
+    [
+        ("HTTPS://proyecto.supabase.co", CLAVE),
+        ("Https://proyecto.supabase.co/", CLAVE),
+        (" https://proyecto.supabase.co", CLAVE),
+        ("https://proyecto.supabase.co/\n", CLAVE),
+        (URL_SUPABASE, CLAVE + "\n"),
+        (URL_SUPABASE, f"  {CLAVE}\r\n"),
+    ],
+)
+def test_variables_con_mayusculas_o_espacios_se_normalizan(entorno, url, clave):
+    """Regresion QA 2026-12-05: antes 'HTTPS://' o un espacio delante daban 500 al validar FotoDiseno.url."""
+    cliente, storage = entorno(reglas_base(), url=url, clave=clave)
+    r = pedir(cliente, "forma=cuadrada")
+    assert r.status_code == 200
+    fotos = r.json()["recomendaciones"][0]["fotos"]
+    assert len(fotos) == 6
+    assert all(f["url"].startswith(f"{URL_SUPABASE}/storage/v1/object/sign/") for f in fotos)
+    destino, cabeceras, _ = storage.llamadas[0]
+    assert destino == f"{URL_SUPABASE}/storage/v1/object/sign/referencias-diseno"
+    # Con el \n, http.client real lanzaria ValueError al poner la cabecera.
+    assert cabeceras["Authorization"] == f"Bearer {CLAVE}" and cabeceras["apikey"] == CLAVE
+
+
 def test_objeto_borrado_se_omite(entorno):
     borrado = f"insta/{sha(3)}.jpg"
     cliente, _ = entorno(reglas_base(), storage=StorageFalso(faltan=(borrado,)))

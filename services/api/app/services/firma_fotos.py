@@ -36,8 +36,10 @@ class Storage:
 
 def desde_entorno() -> Storage | None:
     """Se llama una vez al arrancar: sin configuracion valida, todas las fotos salen [] y se avisa aqui."""
-    url = os.environ.get("SUPABASE_URL", "").rstrip("/")
-    clave = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
+    # strip: un espacio o salto de linea pegado al configurar la variable no puede
+    # romper la URL (espacio delante) ni la cabecera (http.client rechaza el \n).
+    url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+    clave = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
     if not url or not clave:
         log.warning("Falta SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY: las recomendaciones saldran sin fotos")
         return None
@@ -50,7 +52,10 @@ def desde_entorno() -> Storage | None:
     if partes is None or partes.scheme != "https" or not partes.hostname:
         log.warning("SUPABASE_URL no es una URL https:// con host: las recomendaciones saldran sin fotos")
         return None
-    return Storage(url, clave)
+    # Se guarda la URL reconstruida, no la cadena original: urlsplit ya bajo el
+    # esquema a minusculas y FotoDiseno.url exige ^https:// literal; con
+    # "HTTPS://..." la respuesta fallaria al validarse (500).
+    return Storage(urllib.parse.urlunsplit(partes), clave)
 
 
 class _Plazo:
