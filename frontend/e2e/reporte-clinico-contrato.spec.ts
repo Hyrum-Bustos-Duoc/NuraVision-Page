@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { simularTienda } from './fixtures/tienda'
+import { abrirSeccion } from './fixtures/resultado'
 
 /**
  * QA 2026-11-12 (reverificacion 6.1): un `ok` con el reporte roto por dentro
@@ -69,6 +70,7 @@ test('un ok con reporte vacío no deja la página en blanco al abrir el reporte'
   await page.getByRole('button', { name: 'Analizar fotografía' }).click()
   await expect(page.getByRole('heading', { name: 'Tu orientación está lista' })).toBeVisible()
 
+  await abrirSeccion(page, 'Análisis clínico')
   await page.getByRole('button', { name: 'Ver reporte clínico' }).click()
 
   // Lo esperado: la una sale como clasificacion_fallida y la forma sigue a la vista.

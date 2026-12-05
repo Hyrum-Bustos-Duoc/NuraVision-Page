@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { simularTienda } from './fixtures/tienda'
+import { abrirSeccion } from './fixtures/resultado'
 
 /**
  * Reporte clinico por una (openspec/changes/reporte-clinico-unas, requisito
@@ -123,6 +124,8 @@ async function analizar(page: Page, foto = FOTO_A) {
   await page.locator('input[type=file]:not([capture])').setInputFiles(foto)
   await page.getByRole('button', { name: 'Analizar fotografía' }).click()
   await expect(page.getByRole('heading', { name: 'Tu orientación está lista' })).toBeVisible()
+  // Cada analisis nuevo llega con la seccion cerrada: se abre para llegar al boton.
+  await abrirSeccion(page, 'Análisis clínico')
 }
 
 /** Responde con cada cuerpo en orden; el ultimo se repite. */

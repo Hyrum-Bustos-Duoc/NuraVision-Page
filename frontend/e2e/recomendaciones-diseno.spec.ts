@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { simularTienda } from './fixtures/tienda'
+import { abrirSeccion } from './fixtures/resultado'
 
 /**
  * Bloque de recomendaciones de diseno (openspec/changes/recomendaciones-diseno-unas,
@@ -176,6 +177,7 @@ test.describe('Recomendaciones de diseño', () => {
     page,
   }) => {
     const { pedidas } = await simular(page, analisisOk(formaOk('cuadrada')), { status: 200, json: okForma('cuadrada') })
+    await abrirSeccion(page, 'Recomendación de Diseño')
 
     await expect(bloque(page).getByTestId('linea-base')).toHaveText('Diseños frecuentes para uñas cuadradas')
     await expect(bloque(page)).toContainText(AVISO)
@@ -184,10 +186,14 @@ test.describe('Recomendaciones de diseño', () => {
     await expect(bloque(page)).not.toContainText(/\d/)
     await bloqueVaPrimero(page)
 
-    // Abrir y cerrar el reporte clinico no vuelve a pedir ni mezcla textos.
+    // Abrir y cerrar las secciones y el reporte clinico no vuelve a pedir ni mezcla textos.
+    await abrirSeccion(page, 'Análisis clínico')
     const boton = page.getByRole('button', { name: 'Ver reporte clínico' })
     await boton.click()
     await boton.click()
+    const diseno = page.getByRole('button', { name: 'Recomendación de Diseño' })
+    await diseno.click()
+    await diseno.click()
     await expect(categorias(page)).toHaveCount(2)
     await expect(bloque(page)).not.toContainText('profesional de la salud')
     await expect.poll(() => pedidas.map((u) => [...u.searchParams])).toEqual([[['forma', 'cuadrada']]])
@@ -195,6 +201,7 @@ test.describe('Recomendaciones de diseño', () => {
 
   test('general por sin_forma: sin forma_unas la petición va sin forma', async ({ page }) => {
     const { pedidas } = await simular(page, analisisOk(undefined), { status: 200, json: okGeneral('sin_forma', null) })
+    await abrirSeccion(page, 'Recomendación de Diseño')
 
     await expect(bloque(page).getByTestId('linea-base')).toHaveText(LINEA_SIN_FORMA)
     await expect(categorias(page).getByRole('heading')).toHaveText(['Color sólido', 'Degradado'])
@@ -234,10 +241,12 @@ test.describe('Recomendaciones de diseño', () => {
     page,
   }) => {
     await simular(page, analisisOk(formaOk('ovalada')), { status: 200, json: sinDatos })
+    await abrirSeccion(page, 'Recomendación de Diseño')
 
     await expect(bloque(page)).toContainText(SIN_DATOS)
     await expect(bloque(page)).not.toContainText(AVISO)
     await expect(categorias(page)).toHaveCount(0)
+    await abrirSeccion(page, 'Análisis clínico')
     await expect(page.getByRole('button', { name: 'Ver reporte clínico' })).toBeVisible()
   })
 
@@ -246,6 +255,7 @@ test.describe('Recomendaciones de diseño', () => {
       status: 500,
       json: { detail: 'boom' },
     })
+    await abrirSeccion(page, 'Recomendación de Diseño')
 
     await expect(bloque(page)).toContainText(ERROR)
     await expect(bloque(page)).not.toContainText(SIN_DATOS)
@@ -262,6 +272,7 @@ test.describe('Recomendaciones de diseño', () => {
       status: 404,
       json: { detail: 'Not Found' },
     })
+    await abrirSeccion(page, 'Recomendación de Diseño')
 
     await expect(bloque(page)).toContainText(ERROR)
     await expect(bloque(page)).not.toContainText(SIN_DATOS)
@@ -292,6 +303,7 @@ test.describe('Recomendaciones de diseño', () => {
       status: 200,
       json: okForma('cuadrada', [rec('francesa', 'Francesa', 6), rec('glitter', 'Glitter', 2), rec('cromado', 'Cromado', 0)]),
     })
+    await abrirSeccion(page, 'Recomendación de Diseño')
 
     const [seis, dos, cero] = [categorias(page).nth(0), categorias(page).nth(1), categorias(page).nth(2)]
     await expect(seis.getByRole('img')).toHaveCount(2)
@@ -328,6 +340,7 @@ test.describe('Recomendaciones de diseño', () => {
       { status: 200, json: okForma('cuadrada', [rec('francesa', 'Francesa', 2)]) },
       ['/francesa/0.jpg'],
     )
+    await abrirSeccion(page, 'Recomendación de Diseño')
 
     const imgs = categorias(page).first().getByRole('img')
     await expect(imgs).toHaveCount(1)
