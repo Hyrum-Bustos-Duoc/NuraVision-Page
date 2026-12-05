@@ -284,7 +284,10 @@ def _salud(monkeypatch, tmp_path, caplog, referencia) -> dict:
     monkeypatch.setattr(clinico, "Interpreter", _InterpreteConEmbedding())
     monkeypatch.setattr(main, "RUTA_CLINICO", carpeta)
     # Sin detector de manos real: /salud solo necesita saber que el analizador existe.
-    monkeypatch.setattr(main, "AnalizadorUnas", lambda _m, _s, c: SimpleNamespace(clasifica=c is not None, mide_forma=False))
+    monkeypatch.setattr(
+        main, "AnalizadorUnas",
+        lambda _m, _s, c, f: SimpleNamespace(clasifica=c is not None, mide_forma=False, clasifica_forma=f is not None),
+    )
     with caplog.at_level(logging.WARNING, logger="app.main"), TestClient(app) as c:
         cuerpo = c.get("/salud").json()
     assert cuerpo["clasificador_clinico_cargado"] is True  # degradado, no apagado entero

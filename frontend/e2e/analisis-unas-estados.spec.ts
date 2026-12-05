@@ -70,7 +70,7 @@ async function irASubirFoto(page: Page) {
   await expect(page.getByRole('heading', { name: 'Sube tu fotografía' })).toBeVisible()
 }
 
-const entrada = (page: Page) => page.locator('input[type=file]')
+const entrada = (page: Page) => page.locator('input[type=file]:not([capture])')
 const botonAnalizar = (page: Page) => page.getByRole('button', { name: /Analizar fotografía|Analizando/ })
 
 test.describe('Analisis de unas: estado entre acciones', () => {

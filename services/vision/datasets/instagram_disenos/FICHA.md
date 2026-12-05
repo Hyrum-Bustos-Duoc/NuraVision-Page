@@ -1,10 +1,10 @@
 # Ficha: capturas de Instagram de diseno de unas (`instagram_disenos`)
 
-> **Para recomendar disenos, no para analizar manos de clientas.** Las
-> etiquetas de este dataset alimentan la agregacion `ReglasDiseno` del cambio
-> `openspec/changes/recomendaciones-diseno-unas`. No entrena `forma`, `estado`
-> ni `estado_clinico`. Las imagenes no se versionan: aqui solo hay sha256 y
-> etiquetas.
+> **Para recomendar disenos y entrenar la CNN de forma.** Las etiquetas de
+> este dataset alimentan la agregacion `ReglasDiseno` y el dataset de la tarea
+> `forma` del cambio `openspec/changes/recomendaciones-diseno-unas`. No
+> entrenan `estado` ni `estado_clinico`. Las imagenes no se versionan: aqui
+> solo hay sha256 y etiquetas.
 
 ## 1. Origen
 
@@ -30,8 +30,10 @@ tarea U.7. Esta ficha no anota rutas locales.
 | 2026-12-01 (U.6) | El dueno declaro que la clienta autoriza publicar | Ampliacion para mostrar a visitantes las fotos que el usuario marque `publicable`. **La constancia escrita la conserva el dueno**; no esta en el repositorio |
 | 2026-12-01 | El dueno (Hyrum Bustos) | Asume el riesgo de derechos de terceros (decision 9 de `design.md`) |
 
-Hasta que la ampliacion de U.6 se cite con su constancia, rige el alcance de
-U.1: no se publica nada. Ningun registro tiene `publicable: true`.
+Desde el 2026-12-03 (U.8, `design.md`) `publicable` es una exclusion: `true`
+en toda imagen apta salvo las retiradas a mano. Las fotos solo se muestran
+firmadas desde el bucket privado y solo las elegidas en las listas `fotos` del
+artefacto de reglas.
 
 ## 3. Derechos de terceros
 
@@ -41,9 +43,8 @@ U.1: no se publica nada. Ningun registro tiene `publicable: true`.
 - Las capturas pueden contener usernames, marcas de agua, interfaz de
   Instagram y, en alguna, partes de rostros. Una de la muestra
   (`32a668eb…`) incluye la barra lateral de Instagram con fotos de perfil.
-- Mitigacion (`design.md`, decisiones 6 y 9): ninguna imagen se muestra salvo
-  las que el usuario marque `publicable` tras mirar la copia final, sin
-  recorte. Las etiquetas no guardan nombre de archivo, username ni texto libre.
+- Mitigacion (`design.md`, decisiones 6 y 9): una foto se retira con
+  `publicable: false` (hoy, 1: `32a668eb…`). Las etiquetas no guardan nombre de archivo, username ni texto libre.
 
 ## 4. Muestra de 100
 
@@ -194,19 +195,39 @@ linea (asi cada correccion de U.3 es un diff de una linea). Validador:
 ```
 
 Etiquetado a ojo por Claude el 2026-12-01, imagen por imagen a resolucion
-original, con las definiciones de `design.md` (`criterios: "2026-12-01"`,
-`etiquetado_por: "claude"`, `publicable: false` en todas). Validado por el
-usuario en U.3 el 2026-12-02 (seccion 8): 5 registros corregidos, que pasaron
-a `etiquetado_por: "usuario"`.
+original, con las definiciones de `design.md` (`criterios: "2026-12-01"`).
+Validado por el usuario en U.3 el 2026-12-02 (seccion 8): 5 registros
+corregidos.
 
-Conteos tras U.3, sacados del validador sobre `etiquetas.json` (2026-12-04):
+**Conversion del 2026-12-04 (tarea 2.1)**, una sola pasada con
+`etiquetas_diseno.convertir`: `lote` queda `"muestra"`; `etiquetado_por` pasa a
+`"claude"` en los 100 (los 5 corregidos en U.3 tenian `"usuario"`; quien
+reviso que queda en esta ficha, no en el registro); `publicable` pasa al nuevo
+sentido: `true` en las 99 aptas y `false` en la retirada `32a668eb…`
+(interfaz de Instagram con fotos de perfil). Ningun otro campo cambio.
+
+Los lotes A y B se incorporan con:
+
+```bash
+.venv/bin/python -m entrenamiento.etiquetas_diseno datasets/instagram_disenos/etiquetas.json \
+    --incorporar LOTE.json --lote a   # o b; --retirar SHA256 ... para no publicar alguna
+```
+
+Un sha256 ya versionado no se toca (conserva retiradas y correcciones a mano),
+asi que repetir la orden no cambia nada. Un registro que no valida se deja
+fuera y la orden imprime cuantos y por que motivo: esos conteos van a la
+seccion 9.
+
+Conteos sacados del validador sobre `etiquetas.json` (2026-12-04):
 
 | | Imagenes |
 |---|---|
 | Etiquetadas | 100 |
+| Por lote | muestra 100, a 1200, b 1125 (B etiquetado por montajes con agentes baratos, sin revision de la duena; precision sin medir) |
 | Aptas | 100 |
 | Con diseno / sin diseno | 93 / 7 |
-| Publicables | 0 |
+| Publicables | 99 |
+| Retiradas (aptas con `publicable: false`) | 1 |
 
 | Forma (aptas) | Imagenes | De ellas `con_diseno` (= `N(f)`) |
 |---|---|---|
@@ -290,6 +311,80 @@ Ademas, la frontera `almendra`/`ovalada` en unas largas de punta redondeada
 es la decision de forma menos estable de toda la muestra, y la que mas pesa
 en Q5 (>= 85/100 sin correccion en `forma`).
 
+### Clases de la CNN de forma (umbral de clase rara = 30)
+
+Salida de la preparacion (`entrenamiento.preparar_forma`) con las etiquetas
+versionadas al 2026-12-04, solo la muestra. Cuenta las aptas por forma de
+`[tareas.forma].clases_entrenamiento`; `no_determinable` (1) nunca entra.
+
+| Forma | Aptas | Estado |
+|---|---|---|
+| almendra | 30 | se entrena |
+| ovalada | 30 | se entrena |
+| redonda | 20 | **excluida** (< 30) |
+| cuadrada | 19 | **excluida** (< 30) |
+| stiletto | 0 | **excluida** (< 30) |
+| otra_forma | 0 | **excluida** (< 30) |
+
+**Con la muestra sola el modelo tendria 2 clases (almendra y ovalada)** y no
+podria decir ni `redonda` ni `cuadrada`. No es el dataset de la tarea 2.3: hace
+falta al menos el lote A (U.9). Con muestra + A, `design.md` cuenta stiletto 7
+como unica excluida. No se ha preparado el dataset con el zip real: no esta en
+esta maquina (2026-12-04).
+
+### Reglas de diseno (tarea 2.4) y copias del bucket (tarea 2.5)
+
+El artefacto versionado `services/api/app/vision/reglas_diseno.json` **no se
+ha generado todavia**: se genera cuando muestra + A (+ B) pasen el validador
+(U.9, 2.1). Desde `services/vision/`:
+
+```bash
+.venv/bin/python -m entrenamiento.reglas_diseno datasets/instagram_disenos/etiquetas.json
+```
+
+Escribe por defecto en la ruta de la API (`--salida` para otra), con el
+umbral de clase rara de `config.toml`, e imprime cada forma con su conteo,
+las excluidas con el umbral y cuantas fotos distintas usa. Mismas etiquetas
+=> mismos bytes. Se niega a escribir si `general` queda vacia. Ese resumen
+es el que se pega aqui para U.4.
+
+Prueba solo con la muestra (2026-12-04, escrita fuera del repo, no
+versionada): version `2026-12-01+48be5adaaf2c`, 100 etiquetadas, 100 aptas,
+93 con diseno.
+
+| Lista | Imagenes con diseno | Recomendaciones |
+|---|---|---|
+| almendra | 30 | arte_a_mano, francesa, pedreria_3d |
+| ovalada | 28 | arte_a_mano, color_solido, francesa |
+| cuadrada | 19 aptas | excluida (clase rara, < 30) |
+| redonda | 20 aptas | excluida (clase rara, < 30) |
+| stiletto | 0 aptas | excluida (clase rara, < 30) |
+| general | 93 | arte_a_mano, francesa, color_solido |
+
+40 fotos distintas en las listas. Pasa la validacion `ReglasDiseno` de la
+API. Solo 2 de 5 formas tienen lista con la muestra: no sirve para U.4.
+
+Subida de las copias (U.5, la ejecuta el dueno con la clave solo en su
+terminal; solo sube los sha256 de las listas `fotos` del artefacto vigente y
+no sobrescribe los que ya estan):
+
+```bash
+export SUPABASE_URL=https://<proyecto>.supabase.co
+read -rs SUPABASE_SERVICE_ROLE_KEY && export SUPABASE_SERVICE_ROLE_KEY
+.venv/bin/python -m entrenamiento.subir_referencias --zip RUTA/insta-dataset.zip
+# o, con el zip ya extraido (capturas sin tocar):
+.venv/bin/python -m entrenamiento.subir_referencias --carpeta RUTA/insta-dataset
+```
+
+Sin clave ni red, `--dry-run DIR_FUERA` escribe las copias en un directorio
+fuera del repo y no sube nada. No sirve `datasets/insta-limpio-v2/imagenes/`:
+son las versiones de 224 px para entrenar. Medido el 2026-12-05 con el
+artefacto vigente (72 fotos): 2,6 MB en total, la mayor 51.721 bytes.
+
+Imprime el total en MB antes de subir (aborta si pasa de 500 MB o si una
+copia pasa de 1 MB) y al final cuantas subio, cuantas ya estaban y cuantas
+fallaron. Si se regenera el artefacto, se vuelve a ejecutar.
+
 ## 6. Politica de datos
 
 Resumen de `design.md`, «Politica de datos». Retencion: las fotos se
@@ -312,6 +407,13 @@ No contiene datos biometricos de clientas del estudio.
 
 ## 7. Pendiente
 
+- **U.9**: entregar los archivos de los lotes A y B. Sin ellos, 2.1 queda
+  solo con la muestra convertida y 2.2 no tiene datos para 2.3 (seccion 5,
+  «Clases de la CNN de forma»).
+- **2.4**: generar `reglas_diseno.json` con muestra + A (+ B) en cuanto pasen
+  el validador (comando en la seccion 5, «Reglas de diseno»), y despues U.4.
+- **U.5**: subir las copias con `entrenamiento.subir_referencias` y anotar
+  aqui el total y la fecha.
 - **3.1**: versionar la extraccion de la muestra y resolver la semilla
   (seccion 4).
 - **3.3**: comparar la forma a ojo con `forma_predominante` del pipeline con
@@ -324,3 +426,8 @@ No contiene datos biometricos de clientas del estudio.
 El usuario reviso las 100 etiquetas: 95 confirmadas y 5 corregidas. Correcciones
 de `forma`: 4. Correcciones de `diseno`: 0. Una imagen paso de `duplicada` a
 apta. Ambos campos superan 85/100 sin correccion: se autoriza escalar al resto.
+
+## 9. Registros de los lotes A y B dejados fuera
+
+Ninguno todavia: los lotes no se han incorporado (U.9). Aqui van, por lote,
+cuantos registros dejo fuera `--incorporar` y por que motivo.

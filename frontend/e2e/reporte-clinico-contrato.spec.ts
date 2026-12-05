@@ -54,6 +54,7 @@ test('un ok con reporte vacío no deja la página en blanco al abrir el reporte'
         manos: 1,
         unas: [una('indice', okConReporte({}))],
         forma_predominante: 'ovalada',
+        forma_unas: { estado: 'ok', motivo: null, forma: 'ovalada', confianza: 0.91 },
         aviso: 'Observacion estetica orientativa. No es un diagnostico medico.',
         modelo: { nombre: 'mediapipe-hand-landmarker', version: '0.2.0' },
         aviso_clinico: 'Señal orientativa para consultar con un profesional de la salud.',
@@ -64,7 +65,7 @@ test('un ok con reporte vacío no deja la página en blanco al abrir el reporte'
   await simularTienda(page)
   await page.goto('/analisis-ia')
   await page.getByRole('button', { name: 'Continuar' }).click()
-  await page.locator('input[type=file]').setInputFiles({ name: 'mano.png', mimeType: 'image/png', buffer: PNG_1X1 })
+  await page.locator('input[type=file]:not([capture])').setInputFiles({ name: 'mano.png', mimeType: 'image/png', buffer: PNG_1X1 })
   await page.getByRole('button', { name: 'Analizar fotografía' }).click()
   await expect(page.getByRole('heading', { name: 'Tu orientación está lista' })).toBeVisible()
 

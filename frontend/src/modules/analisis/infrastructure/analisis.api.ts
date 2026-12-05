@@ -9,7 +9,7 @@ import { esObjeto } from '../domain/clinico'
  * Direccion del servicio de vision (services/api). En local es uvicorn en el
  * puerto 8000; se cambia con VITE_VISION_API_URL en frontend/.env.local.
  */
-const BASE = String(import.meta.env.VITE_VISION_API_URL ?? 'http://localhost:8000').replace(
+export const URL_API_VISION = String(import.meta.env.VITE_VISION_API_URL ?? 'http://localhost:8000').replace(
   /\/+$/,
   '',
 )
@@ -73,7 +73,7 @@ export async function analizarFoto(foto: File, senal?: AbortSignal): Promise<Res
 
   let respuesta: Response
   try {
-    respuesta = await fetch(`${BASE}/vision/analizar`, { method: 'POST', body: cuerpo, signal: senal })
+    respuesta = await fetch(`${URL_API_VISION}/vision/analizar`, { method: 'POST', body: cuerpo, signal: senal })
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw errorDe('cancelado')
     // Sin conexion, servicio apagado o CORS: para la clienta es lo mismo.

@@ -32,7 +32,7 @@ from mediapipe.tasks import python as mpp
 from PIL import Image, ImageOps
 from mediapipe.tasks.python import vision
 
-from . import clinico
+from . import clinico, forma_cnn
 from . import forma as modulo_forma
 from .esquemas import Modelo, ResultadoAnalisis, Una
 from .segmentador import LADO as LADO_SEGMENTADOR
@@ -272,6 +272,7 @@ class AnalizadorUnas:
         ruta_modelo: Path,
         ruta_segmentador: Path | None = None,
         clasificador: "clinico.ClasificadorClinico | None" = None,
+        clasificador_forma: "forma_cnn.ClasificadorForma | None" = None,
     ):
         if not ruta_modelo.is_file():
             raise ModeloNoDisponible(
@@ -296,12 +297,15 @@ class AnalizadorUnas:
         # Opcional como el segmentador; lo carga quien crea el analizador
         # (clinico.cargar_opcional) para poder inyectar uno falso en los tests.
         self._clasificador = clasificador
+        # Igual de opcional; lo carga quien crea el analizador (forma_cnn.cargar_opcional).
+        self._clasificador_forma = clasificador_forma
         # El detector es uno solo y FastAPI atiende en varios hilos.
         self._candado = threading.Lock()
 
     def analizar(self, contenido: bytes) -> ResultadoAnalisis:
         modelo = Modelo(nombre=NOMBRE_MODELO, version=VERSION)
         modelo_clinico = self._clasificador.modelo if self._clasificador else None
+        modelo_forma = self._clasificador_forma.modelo if self._clasificador_forma else None
         imagen = decodificar(contenido)
         alto, ancho = imagen.shape[:2]
 
@@ -314,6 +318,7 @@ class AnalizadorUnas:
                 unas=[],
                 modelo=modelo,
                 modelo_clinico=modelo_clinico,
+                modelo_forma=modelo_forma,
             )
         if max(alto, ancho) > LADO_MAXIMO:
             f = LADO_MAXIMO / max(alto, ancho)
@@ -390,6 +395,9 @@ class AnalizadorUnas:
                     unas=[una],
                     modelo=modelo,
                     modelo_clinico=modelo_clinico,
+                    # El recorte de primer plano ya es la foto entera normalizada.
+                    forma_unas=forma_cnn.clasificar(self._clasificador_forma, recorte),
+                    modelo_forma=modelo_forma,
                 )
         if not unas:
             # Con mano detectada pero sin una usable, decir "no hay mano" seria falso.
@@ -402,6 +410,7 @@ class AnalizadorUnas:
                 unas=[],
                 modelo=modelo,
                 modelo_clinico=modelo_clinico,
+                modelo_forma=modelo_forma,
             )
         # Sin resultado clinico agregado por foto ni por mano: cada una lleva el suyo.
         return ResultadoAnalisis(
@@ -412,12 +421,20 @@ class AnalizadorUnas:
             forma_predominante=_forma_predominante(unas),
             modelo=modelo,
             modelo_clinico=modelo_clinico,
+            # La CNN de forma ve la foto entera, con la normalizacion del entrenamiento.
+            forma_unas=forma_cnn.clasificar(self._clasificador_forma, recorte_primer_plano(imagen)),
+            modelo_forma=modelo_forma,
         )
 
     @property
     def clasifica(self) -> bool:
         """True si hay clasificador clinico; sin el, las unas salen con modelo_no_entrenado."""
         return self._clasificador is not None
+
+    @property
+    def clasifica_forma(self) -> bool:
+        """True si hay clasificador de forma; sin el, forma_unas sale con modelo_no_entrenado."""
+        return self._clasificador_forma is not None
 
     @property
     def mide_forma(self) -> bool:

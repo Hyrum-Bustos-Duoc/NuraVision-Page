@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
-import type { Forma, ResultadoAnalisis, UnaDetectada } from '../domain/analisis.types'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Forma, FormaUnas, ResultadoAnalisis, UnaDetectada } from '../domain/analisis.types'
 import { ResultadoUnas } from './ResultadoUnas'
 
 const ESQUINAS: [number, number][] = [
@@ -33,6 +33,24 @@ function una(forma: Forma | null, fiable = forma !== null): UnaDetectada {
   }
 }
 
+const OVALADA: FormaUnas = { estado: 'ok', motivo: null, forma: 'ovalada', confianza: 0.91 }
+
+// ResultadoUnas monta el bloque de recomendaciones, que pide solo al montar. Un fetch
+// que no responde deja el bloque cargando y permite leer que URL se pidio.
+let fetch: ReturnType<typeof vi.fn<(url: URL, opciones?: RequestInit) => Promise<Response>>>
+beforeEach(() => {
+  fetch = vi.fn(() => new Promise<Response>(() => {}))
+  vi.stubGlobal('fetch', fetch)
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+function urlPedida(): URL {
+  expect(fetch).toHaveBeenCalledTimes(1)
+  return fetch.mock.calls[0][0]
+}
+
 function resultado(unas: UnaDetectada[], forma_predominante: Forma | null): ResultadoAnalisis {
   return {
     estado: 'ok',
@@ -49,37 +67,62 @@ function resultado(unas: UnaDetectada[], forma_predominante: Forma | null): Resu
 }
 
 describe('ResultadoUnas: forma', () => {
-  it('sin segmentador (todas forma=null) dice "Forma no medida" en cada una y no inventa predominante', () => {
-    render(<ResultadoUnas resultado={resultado([una(null), una(null)], null)} fotoUrl="blob:x" />)
-    const porUna = screen.getAllByTestId('forma-una')
-    expect(porUna).toHaveLength(2)
-    porUna.forEach((p) => expect(p).toHaveTextContent('Forma no medida'))
-    const resumen = screen.getByTestId('forma-resumen')
-    expect(resumen).toHaveTextContent('No pudimos medir la forma')
-    expect(resumen).not.toHaveTextContent(/Medimos/)
-    // Sin contorno no se dibuja el poligono del contorno sobre el recorte.
-    expect(document.querySelectorAll('polygon[stroke-width="2"]')).toHaveLength(0)
-  })
-
-  it('muestra la forma predominante y cuantas se midieron', () => {
+  // La forma sale de forma_unas (CNN). forma_predominante y la forma por una siguen en
+  // el contrato pero la pantalla ya no los lee: se mandan con valores que contradicen
+  // a forma_unas para comprobarlo.
+  it('el resumen dice la forma de forma_unas y ninguna una muestra forma ni contorno', () => {
     render(
       <ResultadoUnas
-        resultado={resultado([una('redonda'), una('redonda'), una(null)], 'redonda')}
+        resultado={{ ...resultado([una('redonda'), { ...una('almendra', false), dedo: 'medio' }], null), forma_unas: OVALADA }}
         fotoUrl="blob:x"
       />,
     )
     const resumen = screen.getByTestId('forma-resumen')
-    expect(within(resumen).getByText('Redonda')).toBeInTheDocument()
-    expect(resumen).toHaveTextContent('Medimos 2 de 3 uñas')
+    expect(within(resumen).getByText('Ovalada')).toBeInTheDocument()
+    expect(resumen).toHaveTextContent('estimación orientativa')
+    expect(screen.queryAllByTestId('forma-una')).toHaveLength(0)
+    screen.getAllByRole('listitem').forEach((li) => expect(li).not.toHaveTextContent(/Redonda|Almendra|forma/i))
+    expect(screen.queryByText(/poco fiable/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/contorno/)).not.toBeInTheDocument()
+    // Sin contorno dibujado sobre los recortes; solo los recuadros de la foto.
+    expect(document.querySelectorAll('polygon[stroke-width="2"]')).toHaveLength(0)
+    expect(screen.getByText(/Los recuadros/)).toBeInTheDocument()
   })
 
-  it('una forma no fiable se marca como estimación poco fiable', () => {
-    render(<ResultadoUnas resultado={resultado([una('almendra', false)], null)} fotoUrl="blob:x" />)
-    expect(screen.getByTestId('forma-una')).toHaveTextContent('Almendra (estimación poco fiable)')
-    // Hay una medida pero ninguna fiable: no se presenta como "no pudimos medir".
+  it('con forma_unas valida pide recomendaciones con esa forma', () => {
+    render(<ResultadoUnas resultado={{ ...resultado([una(null)], null), forma_unas: OVALADA }} fotoUrl="blob:x" />)
+    expect(urlPedida().searchParams.get('forma')).toBe('ovalada')
+  })
+
+  it('sin forma_unas (API antigua) dice que no pudo reconocerla aunque forma_predominante traiga una', () => {
+    render(<ResultadoUnas resultado={resultado([una('redonda'), { ...una('redonda'), dedo: 'medio' }], 'redonda')} fotoUrl="blob:x" />)
     const resumen = screen.getByTestId('forma-resumen')
-    expect(resumen).toHaveTextContent('no podemos asegurar una forma')
-    expect(resumen).not.toHaveTextContent('No pudimos medir')
+    expect(resumen).toHaveTextContent('No pudimos reconocer con seguridad la forma de tus uñas')
+    expect(resumen).not.toHaveTextContent('Redonda')
+    expect(urlPedida().searchParams.has('forma')).toBe(false)
+  })
+
+  it.each([
+    ['forma fuera de las 5', { ...OVALADA, forma: 'bailarina' }],
+    ['confianza > 1', { ...OVALADA, confianza: 1.4 }],
+    ['confianza texto', { ...OVALADA, confianza: '0.9' }],
+    ['ok con motivo', { ...OVALADA, motivo: 'confianza_baja' }],
+    ['no_concluyente', { estado: 'no_concluyente', motivo: 'modelo_no_entrenado', forma: null, confianza: null }],
+    ['null', null],
+  ])('forma_unas rota (%s): no reconocida y la peticion va sin forma', (_, formaUnas) => {
+    // El JSON llega sin validar: se construye como llegaria, no como dice el tipo.
+    const r: ResultadoAnalisis = JSON.parse(JSON.stringify({ ...resultado([una(null)], null), forma_unas: formaUnas }))
+    render(<ResultadoUnas resultado={r} fotoUrl="blob:x" />)
+    expect(screen.getByTestId('forma-resumen')).toHaveTextContent('No pudimos reconocer con seguridad')
+    expect(urlPedida().searchParams.has('forma')).toBe(false)
+  })
+
+  it('las recomendaciones van antes del detalle de unas y del boton del reporte clinico', () => {
+    render(<ResultadoUnas resultado={resultado([una(null)], null)} fotoUrl="blob:x" />)
+    const bloque = screen.getByTestId('recomendaciones')
+    const antes = (otro: Element) => bloque.compareDocumentPosition(otro) & Node.DOCUMENT_POSITION_FOLLOWING
+    expect(antes(screen.getByAltText('Uña del dedo índice'))).toBeTruthy()
+    expect(antes(screen.getByRole('button', { name: 'Ver reporte clínico' }))).toBeTruthy()
   })
 })
 
@@ -97,18 +140,25 @@ describe('ResultadoUnas: primer_plano', () => {
     expect(screen.getByAltText('Tu uña vista de cerca')).toBeInTheDocument()
     const tarjeta = screen.getByRole('listitem')
     expect(tarjeta).not.toHaveTextContent(/null|undefined|mano/i)
-    expect(tarjeta.querySelectorAll('p')).toHaveLength(1)
+    // Ni rotulo ni forma por una: la tarjeta es solo el recorte.
+    expect(tarjeta.querySelectorAll('p')).toHaveLength(0)
   })
 
-  it('explica que no se mide la forma sin la mano y no dibuja el recuadro sobre la foto', () => {
-    render(<ResultadoUnas resultado={primerPlano} fotoUrl="blob:x" />)
-    const resumen = screen.getByTestId('forma-resumen')
-    expect(resumen).toHaveTextContent('no medimos la forma')
-    expect(resumen).not.toHaveTextContent('No pudimos medir')
+  it('la forma sale de forma_unas tambien de cerca, y no dibuja el recuadro sobre la foto', () => {
+    // La CNN de forma mira la foto entera: en primer_plano tambien puede reconocerla.
+    render(<ResultadoUnas resultado={{ ...primerPlano, forma_unas: OVALADA }} fotoUrl="blob:x" />)
+    expect(screen.getByTestId('forma-resumen')).toHaveTextContent('Ovalada')
+    expect(screen.queryAllByTestId('forma-una')).toHaveLength(0)
     expect(document.querySelectorAll('polygon')).toHaveLength(0)
     expect(screen.getByAltText('Tu fotografía')).toBeInTheDocument()
     expect(screen.queryByText(/Los recuadros/)).not.toBeInTheDocument()
     expect(screen.getByText(/una sola uña vista de cerca/)).toBeInTheDocument()
+    expect(screen.queryByText(/medimos su forma/)).not.toBeInTheDocument()
+  })
+
+  it('sin forma_unas de cerca dice que no pudo reconocerla', () => {
+    render(<ResultadoUnas resultado={primerPlano} fotoUrl="blob:x" />)
+    expect(screen.getByTestId('forma-resumen')).toHaveTextContent('No pudimos reconocer con seguridad')
   })
 
   it('mano_completa sigue dibujando recuadros y el rótulo del dedo', () => {

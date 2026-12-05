@@ -66,7 +66,7 @@ const CLASES_OCULTAS: readonly string[] = ['linea_mees', 'acropaquia']
 
 const CLINICO_OCULTO: Clinico = { ...CLINICO_NO_DISPONIBLE, motivo: 'senal_no_mostrada' }
 
-function esTexto(v: unknown): v is string {
+export function esTexto(v: unknown): v is string {
   return typeof v === 'string' && v.trim() !== ''
 }
 
@@ -91,7 +91,7 @@ function esClaseClinica(v: unknown): v is ClaseClinica {
 }
 
 /** Field(ge=0, le=1) de Pydantic. El rango ya excluye NaN e Infinity. */
-function esProbabilidad(v: unknown): v is number {
+export function esProbabilidad(v: unknown): v is number {
   return typeof v === 'number' && v >= 0 && v <= 1
 }
 
