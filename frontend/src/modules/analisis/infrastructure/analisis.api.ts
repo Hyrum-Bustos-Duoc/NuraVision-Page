@@ -4,15 +4,7 @@ import {
   type ResultadoAnalisis,
 } from '../domain/analisis.types'
 import { esObjeto } from '../domain/clinico'
-
-/**
- * Direccion del servicio de vision (services/api). En local es uvicorn en el
- * puerto 8000; se cambia con VITE_VISION_API_URL en frontend/.env.local.
- */
-export const URL_API_VISION = String(import.meta.env.VITE_VISION_API_URL ?? 'http://localhost:8000').replace(
-  /\/+$/,
-  '',
-)
+import { URL_API_VISION } from '@/shared/infrastructure/api-vision'
 
 /** Mismo tope que aplica el servicio: se avisa antes de subir 10 MB para nada. */
 export const MAX_BYTES_FOTO = 10 * 1024 * 1024

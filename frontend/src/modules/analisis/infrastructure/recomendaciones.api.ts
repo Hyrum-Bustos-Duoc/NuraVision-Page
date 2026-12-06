@@ -1,6 +1,6 @@
 import type { Forma } from '../domain/analisis.types'
 import { ErrorRecomendaciones, resolverRecomendaciones, type Recomendaciones } from '../domain/recomendaciones'
-import { URL_API_VISION } from './analisis.api'
+import { URL_API_VISION } from '@/shared/infrastructure/api-vision'
 
 /** Pasado este tiempo la peticion se aborta y cuenta como error de red (design.md). */
 export const TIEMPO_ESPERA_RECOMENDACIONES_MS = 10_000
