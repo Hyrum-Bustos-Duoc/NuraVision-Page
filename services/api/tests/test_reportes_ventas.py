@@ -356,6 +356,14 @@ def test_respuesta_fuera_de_contrato_es_503(entorno, crudo):
     assert r.status_code == 503 and r.json()["codigo"] == "datos_no_disponibles"
 
 
+def test_stock_negativo_se_recorta_a_cero_sin_503(entorno):
+    # 0013 deja el check de stock como `not valid`: puede haber filas antiguas con stock < 0.
+    cliente, _ = entorno(SupabaseFalso(productos=[{"id": 5, "nombre": "Aceite", "stock": -3}]))
+    r = pedir(cliente)
+    assert r.status_code == 200
+    assert r.json()["a_reponer"] == [{"producto_id": 5, "nombre": "Aceite", "stock": 0, "demanda_prevista": 10, "faltante": 10}]
+
+
 def test_producto_con_stock_null_es_503(entorno):
     cliente, _ = entorno(SupabaseFalso(productos=[{"id": 1, "nombre": "x", "stock": None}]))
     assert pedir(cliente).status_code == 503

@@ -7,7 +7,7 @@ aqui, hay que cambiarlo alla.
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 
 # \z y no $: $ acepta un salto de linea final.
 Mes = Annotated[str, StringConstraints(pattern=r"^\d{4}-(0[1-9]|1[0-2])\z")]
@@ -42,7 +42,10 @@ class ProductoStock(BaseModel):
     # La consulta ya filtra activo = true y stock no nulo; por eso aqui no hay activo ni null.
     id: int
     nombre: str
-    stock: int = Field(ge=0)
+    # Recortado a 0 y no ge=0: el check productos_stock_no_negativo de 0013 es
+    # `not valid`, asi que filas antiguas pueden traer stock negativo, y rechazarlas
+    # tumbaria todo el reporte con 503. Para reponer, negativo equivale a sin stock.
+    stock: Annotated[int, AfterValidator(lambda v: max(0, v))]
 
 
 # --- Salida ---------------------------------------------------------------
