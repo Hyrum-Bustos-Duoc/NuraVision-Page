@@ -262,9 +262,16 @@ select fecha, servicio_id, producto_id, u, round(u * precio)::integer
 --     cambia aqui, se cambia en 0022 y viceversa: los dos numeros deben cuadrar.
 --   · Producto: pedido_items de un pedido pagado, preparando, listo,
 --     despachado o entregado (fuera pendiente_pago y cancelado), con el dia de
---     `creado_en` EN HORA DE CHILE en el rango; monto = precio_unitario *
---     cantidad - descuento del item. El despacho y el descuento del pedido no
---     son venta de un producto.
+--     `creado_en` EN HORA DE CHILE en el rango; monto = greatest(0,
+--     precio_unitario * cantidad - descuento) del item. El despacho y el
+--     descuento del pedido no son venta de un producto.
+--     Por que greatest(0, ...): 0013 solo exige descuento >= 0, no
+--     descuento <= precio_unitario * cantidad, asi que un item puede valer
+--     menos que cero. La API valida monto >= 0 y UN solo mes negativo tumbaba
+--     todo el reporte con 503. Un item regalado vende 0, no resta ventas de
+--     otros items. Se recorta POR ITEM, antes de sumar, por esa misma razon.
+--     No se añade el check en pedido_items: es otra migracion, con limpieza
+--     previa de filas, y no corresponde a un cambio aditivo de reportes.
 --   · Producto borrado (pedido_items.producto_id es on delete set null, 0013):
 --     item_id NULL y el nombre copiado en el item. Si existe, nombre ACTUAL.
 --
@@ -323,7 +330,7 @@ begin
       coalesce(pr.nombre, i.nombre),
       false,
       i.cantidad,
-      i.precio_unitario * i.cantidad - i.descuento
+      greatest(0, i.precio_unitario * i.cantidad - i.descuento)
     from public.pedido_items i
     join public.pedidos pe       on pe.id = i.pedido_id
     left join public.productos pr on pr.id = i.producto_id
@@ -398,6 +405,12 @@ grant  execute on function public.ventas_mensuales(date, date) to authenticated;
 --   · diciembre_mejor / mayo_15 / feb_jul_bajos / crecimiento: por año dic-nov.
 --   · fin_de_semana: monto diario medio sab-dom >= 1,3x el de lun-vie.
 --   · seguridad: invoker, stable, search_path vacio, sin execute para anon.
+--   · monto_item_no_negativo: la funcion instalada recorta el monto de cada
+--     item de pedido con greatest(0, ...). Aqui no se puede llamar a la
+--     funcion (postgres no es personal: 42501) ni crear pedidos de prueba en
+--     una base real, asi que se comprueba el cuerpo instalado y la expresion
+--     sobre el peor caso que 0013 admite (precio 1, cantidad 1, descuento
+--     1.000). El caso funcional con pedido real esta probado en local.
 with por_mes as (
   select date_trunc('month', fecha::timestamp)                    as mes,
          extract(month from fecha)::integer                       as mes_cal,
@@ -447,7 +460,13 @@ select
           and not has_function_privilege('anon', p.oid, 'execute')
           and has_function_privilege('authenticated', p.oid, 'execute')
      from pg_proc p
-    where p.oid = 'public.ventas_mensuales(date, date)'::regprocedure) as seguridad;
+    where p.oid = 'public.ventas_mensuales(date, date)'::regprocedure) as seguridad,
+  (select position('greatest(0, i.precio_unitario * i.cantidad - i.descuento)'
+                   in p.prosrc) > 0
+          and (select greatest(0, c.precio_unitario * c.cantidad - c.descuento) = 0
+                 from (values (1, 1, 1000)) c (precio_unitario, cantidad, descuento))
+     from pg_proc p
+    where p.oid = 'public.ventas_mensuales(date, date)'::regprocedure) as monto_item_no_negativo;
 
 notify pgrst, 'reload schema';
 
