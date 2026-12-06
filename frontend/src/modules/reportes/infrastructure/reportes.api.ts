@@ -30,7 +30,7 @@ const MOTIVOS: readonly unknown[] = [
  * servicio que no habla design.md 1.2 y se trata como caido, no se pinta a medias.
  */
 export function esReporteVentas(d: unknown): d is ReporteVentas {
-  if (!esObjeto(d) || typeof d.generado_en !== 'string' || typeof d.ultimo_mes_cerrado !== 'string') return false
+  if (!esObjeto(d) || typeof d.generado_en !== 'string' || Number.isNaN(Date.parse(d.generado_en)) || typeof d.ultimo_mes_cerrado !== 'string') return false
   const f = d.fiabilidad
   if (!esObjeto(f) || (f.nivel !== 'baja' && f.nivel !== 'normal')) return false
   if (!Array.isArray(f.motivos) || !f.motivos.every((m) => MOTIVOS.includes(m))) return false
