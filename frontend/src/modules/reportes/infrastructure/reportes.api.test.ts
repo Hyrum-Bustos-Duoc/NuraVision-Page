@@ -109,6 +109,7 @@ describe('esReporteVentas', () => {
     ['monto en texto', { ...REPORTE, historico: [{ ...REPORTE.historico[0], monto_modelo: '1000' }] }],
     ['pronostico sin monto_max', { ...REPORTE, pronostico: [{ mes: '2026-12', monto: 1, monto_min: 0 }] }],
     ['tipo de item desconocido', { ...REPORTE, por_item: [{ ...REPORTE.por_item[0], tipo: 'combo' }] }],
+    ['item sin item_id', { ...REPORTE, por_item: [{ tipo: 'producto', nombre: 'Esmalte', unidades: 2, monto: 1000 }] }],
     ['a_reponer ausente', { ...REPORTE, a_reponer: undefined }],
   ])('rechaza %s', (_, cuerpo) => expect(esReporteVentas(cuerpo)).toBe(false))
 })

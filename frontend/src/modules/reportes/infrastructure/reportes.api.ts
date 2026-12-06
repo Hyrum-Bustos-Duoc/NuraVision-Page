@@ -37,12 +37,16 @@ export function esReporteVentas(d: unknown): d is ReporteVentas {
   if (!sonNumeros(f, ['meses_reales', 'meses_sinteticos'])) return false
   const conMes = (o: Objeto) => typeof o.mes === 'string'
   const conNombre = (o: Objeto) => typeof o.nombre === 'string'
+  // La tabla distingue el producto borrado con `item_id === null`: un campo
+  // ausente no es null y lo pintaria como item vigente.
+  const conItemId = (o: Objeto) => o.item_id === null || (typeof o.item_id === 'number' && Number.isFinite(o.item_id))
+  const esTipo = (o: Objeto) => o.tipo === 'servicio' || o.tipo === 'producto'
   return (
     listaDe(d.historico, ['monto_real', 'monto_sintetico', 'monto_modelo'], conMes) &&
     listaDe(d.pronostico, ['monto', 'monto_min', 'monto_max'], conMes) &&
     listaDe(d.mejores_meses, ['mes', 'indice']) &&
     listaDe(d.peores_meses, ['mes', 'indice']) &&
-    listaDe(d.por_item, ['unidades', 'monto'], (o) => conNombre(o) && (o.tipo === 'servicio' || o.tipo === 'producto')) &&
+    listaDe(d.por_item, ['unidades', 'monto'], (o) => conNombre(o) && esTipo(o) && conItemId(o)) &&
     listaDe(d.a_reponer, ['producto_id', 'stock', 'demanda_prevista', 'faltante'], conNombre)
   )
 }
