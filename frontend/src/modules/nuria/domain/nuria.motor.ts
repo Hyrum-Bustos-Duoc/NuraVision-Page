@@ -86,8 +86,14 @@ const TEMAS: Record<Tema, DefinicionTema> = {
  * Palabras de la clienta -> patrones del nombre del servicio en la base. El
  * orden importa: "pedicure" antes que "manicure", "esculpidas" antes que uñas.
  */
-const SERVICIOS: { claves: string[]; patrones: string[] }[] = [
+/** Quitar esmalte o uñas: un servicio, no retirar un pedido en el estudio. */
+const RETIRO_DE_UNAS = /retiro de(l)? (esmalt|acrilic|gel(?! limpiador)|polig|softgel|semiperm|unas)/
+
+const SERVICIOS: { claves: (string | RegExp)[]; patrones: string[] }[] = [
   { claves: ['pedicure', 'pedicura'], patrones: ['pedicur'] },
+  // Antes que esculpidas: "retiro de acrilico" es quitarlo, no ponerlo. Si el
+  // catalogo no tiene un servicio de retiro propio, se hace en la manicure.
+  { claves: [RETIRO_DE_UNAS], patrones: ['retiro', 'manicur'] },
   { claves: ['esculpid', 'poligel', 'softgel', 'acrilic'], patrones: ['esculp', 'poligel', 'softgel'] },
   { claves: ['manicure', 'manicura'], patrones: ['manicur'] },
   { claves: ['corte'], patrones: ['corte'] },
@@ -107,9 +113,16 @@ const SERVICIOS: { claves: string[]; patrones: string[] }[] = [
 /** Con limites de palabra: "hora" no debe cazar "ahora". */
 const VERBOS_RESERVA = /\b(reserv\w*|horas?|citas?|agend\w*|turnos?)\b/
 
-function contiene(texto: string, palabras: string[]): boolean {
-  return palabras.some((p) => texto.includes(p))
+function contiene(texto: string, palabras: (string | RegExp)[]): boolean {
+  return palabras.some((p) => (typeof p === 'string' ? texto.includes(p) : p.test(texto)))
 }
+
+/**
+ * Pedir que te lo manden. Solo cuenta si no se habla de un correo: "¿me envian
+ * la confirmacion al correo?" es de la reserva, no de la tienda.
+ */
+const PIDE_ENVIO = /\b(mand|envi)(an|as|en)\b.*\b(a|al|hasta)\b/
+const HABLA_DE_CORREO = /\b(correo|e-?mail|mail|confirmacion|comprobante|boleta|whatsapp)\b/
 
 function detectarTema(t: string): Tema | null {
   if (contiene(t, ['cuero', 'caspa'])) return 'cuero'
@@ -189,9 +202,17 @@ export function responder(entrada: string, contexto: ContextoNuria): RespuestaNu
   }
 
   // 3. Entrega
-  // 'envio' y 'despacho' siguen como disparadores aunque no haya despacho: quien
+  // 'envio' y 'despach' siguen como disparadores aunque no haya despacho: quien
   // lo pregunte tiene que recibir el "no" y las dos opciones reales.
-  if (contiene(t, ['envio', 'despacho', 'retiro', 'entrega', 'llega'])) {
+  // "Retiro de acrilico" es un servicio de uñas, no retirar un pedido. Y
+  // 'domicilio' o "me lo mandan a..." junto a un servicio ("manicure a
+  // domicilio") piden el servicio, no la tienda.
+  const nombroServicio = mencionaServicio(t)
+  const preguntaEntrega =
+    contiene(t, ['envio', 'despach', 'delivery', 'entrega', 'llega']) ||
+    (t.includes('retiro') && !RETIRO_DE_UNAS.test(t)) ||
+    (!nombroServicio && (t.includes('domicilio') || (PIDE_ENVIO.test(t) && !HABLA_DE_CORREO.test(t))))
+  if (preguntaEntrega) {
     return {
       mensaje: {
         texto:
@@ -226,7 +247,6 @@ export function responder(entrada: string, contexto: ContextoNuria): RespuestaNu
   // 6. Reservar un servicio concreto
   // Si se nombro un servicio concreto, no se cambia por el del tema: pedir una
   // pedicure y recibir una manicure seria peor que decir que no la hay.
-  const nombroServicio = mencionaServicio(t)
   const servicio = nombroServicio
     ? servicioPedido(t, contexto)
     : quiereReservar && tema

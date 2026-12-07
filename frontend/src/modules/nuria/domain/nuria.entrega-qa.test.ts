@@ -37,16 +37,24 @@ describe('Nuria sin despacho: preguntas de entrega', () => {
     expect(responder(pregunta, contexto).mensaje.texto).toBe(RESPUESTA_ENTREGA)
   })
 
-  // Los disparadores son subcadenas literales: "despachan", "despachos a" sin la
-  // o final, "delivery" o "a domicilio" no contienen 'despacho' ni 'envio' y
-  // caen en el respaldo ("Todavía estoy aprendiendo…"). No ofrecen despacho,
-  // pero tampoco dicen que no se hace. Hueco conocido, no exigido por la spec.
-  it.fails.each(['¿Despachan a Santiago?', '¿hacen delivery?', '¿me lo mandan a domicilio?'])(
-    '"%s" tambien recibe el no',
-    (pregunta) => {
-      expect(responder(pregunta, contexto).mensaje.texto).toBe(RESPUESTA_ENTREGA)
-    },
-  )
+  it.each([
+    '¿Despachan a Santiago?',
+    '¿hacen delivery?',
+    '¿me lo mandan a domicilio?',
+    '¿me lo envían a Viña?',
+    '¿puedo pasar a hacer el retiro de mi pedido?',
+    '¿puedo hacer el retiro del pedido en mi cita de manicura?',
+  ])('"%s" tambien recibe el no', (pregunta) => {
+    expect(responder(pregunta, contexto).mensaje.texto).toBe(RESPUESTA_ENTREGA)
+  })
+
+  it.each([
+    '¿me envían la confirmación al correo?',
+    '¿me mandan el comprobante a mi mail?',
+    '¿hacen manicura a domicilio?',
+  ])('"%s" no se lee como pregunta de entrega', (pregunta) => {
+    expect(responder(pregunta, contexto).mensaje.texto).not.toBe(RESPUESTA_ENTREGA)
+  })
 
   it('la respuesta no menciona costos, comunas ni plazos de despacho', () => {
     const texto = responder('¿hacen despacho a Viña?', contexto).mensaje.texto
@@ -85,16 +93,28 @@ describe('Nuria sin despacho: nada lo ofrece', () => {
 })
 
 describe('Nuria: "retiro" como servicio de uñas', () => {
-  // El disparador 'retiro' de la rama de entregas va antes que la de servicios,
-  // asi que preguntar por el retiro de esmaltado (una variante de servicio)
-  // recibe la respuesta de la tienda. Ya pasaba antes de 0029; con el cambio la
-  // respuesta abre con "No hacemos despacho a domicilio", que no viene al caso.
-  it.fails('"¿cuánto cuesta el retiro de esmaltado?" no cae en la respuesta de entregas', () => {
-    expect(responder('¿cuánto cuesta el retiro de esmaltado?', contexto).mensaje.texto).not.toBe(RESPUESTA_ENTREGA)
+  // "Retiro de esmaltado/acrilico" es quitarlo en el estudio, no retirar un
+  // pedido: va a la manicure, no a la respuesta de entregas.
+  it.each([
+    '¿cuánto cuesta el retiro de esmaltado?',
+    'quiero reservar manicura con retiro de acrílico',
+    'retiro de uñas de gel',
+    '¿hacen retiro del semipermanente?',
+  ])('"%s" ofrece horas de manicura', (pregunta) => {
+    const r = responder(pregunta, contexto)
+    expect(r.mensaje.texto).not.toBe(RESPUESTA_ENTREGA)
+    expect(r.mensaje.servicioId).toBe('6')
   })
 
-  it.fails('"quiero reservar manicura con retiro de acrílico" ofrece horas de manicura', () => {
-    const r = responder('quiero reservar manicura con retiro de acrílico', contexto)
-    expect(r.mensaje.servicioId).toBeDefined()
+  it('si el catalogo tiene un servicio de retiro propio, lo usa', () => {
+    const conRetiro: ContextoNuria = {
+      ...contexto,
+      servicios: [...contexto.servicios, { id: '9', nombre: 'Retiro de esmaltado', duracionMinutos: 30, precioTexto: '$5.000' }],
+    }
+    expect(responder('¿cuánto cuesta el retiro de esmaltado?', conRetiro).mensaje.servicioId).toBe('9')
+  })
+
+  it('"retiro del gel limpiador" es retirar un producto, no un servicio', () => {
+    expect(responder('¿cuándo puedo hacer el retiro del gel limpiador?', contexto).mensaje.texto).toBe(RESPUESTA_ENTREGA)
   })
 })
