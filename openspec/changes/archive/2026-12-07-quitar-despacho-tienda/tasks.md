@@ -10,7 +10,7 @@ igual. Las tareas 1.1 y 2.x no dependen entre sí (ver `design.md`, decisión 6)
 
 ## 1. Base de datos
 
-- [ ] 1.1 **(nv-supabase)** Migración `0029_tienda_sin_despacho.sql` (la 0028
+- [x] 1.1 **(nv-supabase)** Migración `0029_tienda_sin_despacho.sql` (la 0028
   ya está tomada en la rama de ventas; si al implementar el número siguiente
   libre es otro, usar ese y avisar). Solo `create or replace function
   public.crear_pedido` con la firma y el retorno exactos del contrato, más
@@ -40,18 +40,26 @@ igual. Las tareas 1.1 y 2.x no dependen entre sí (ver `design.md`, decisión 6)
   - Un pedido existente con `entrega = 'despacho'` se puede pasar de `listo` a
     `despachado` y de `despachado` a `entregado` con sesión de personal.
   Depende de: nada.
+  Hecho (2026-12-07, commit 03e3d4e): `0029_tienda_sin_despacho.sql`, solo
+  `create or replace` de `crear_pedido` con la firma de 0013, comentario y
+  rollback.
 
-- [ ] 1.2 **(nv-rls-auditor)** Auditar 1.1: `security definer` con
+- [x] 1.2 **(nv-rls-auditor)** Auditar 1.1: `security definer` con
   `search_path` fijo; misma firma (no queda una sobrecarga vieja con
   privilegios distintos); ningún camino inserta `despacho`; privilegios de
   `execute` iguales a 0013; nada en la migración escribe filas.
   Criterio: reporte sin hallazgos bloqueantes, o hallazgos devueltos a
   nv-supabase.
   Depende de: 1.1.
+  Hecho con veredicto `incomplete` (2026-12-07): el diff de 0029 contra 0013
+  solo contiene los cambios previstos (rechazo de despacho, envío en cero,
+  dirección y comuna nulas, comentario); sin hallazgos bloqueantes. Queda
+  `incomplete` porque no se ejecutó contra una base real: `pg_proc`,
+  privilegios y `search_path` efectivos no se comprobaron en ejecución.
 
 ## 2. Frontend
 
-- [ ] 2.1 **(nv-frontend)** Flujo de compra sin despacho: checkout, resumen,
+- [x] 2.1 **(nv-frontend)** Flujo de compra sin despacho: checkout, resumen,
   confirmación, drawer del carrito, espejo de reglas de dinero y panel de
   pedidos (requisitos «Modos de entrega», «Medios de pago», «Totales en el
   servidor» y «Gestión del estudio» de `specs/pedidos`, y el REMOVED de
@@ -78,8 +86,9 @@ igual. Las tareas 1.1 y 2.x no dependen entre sí (ver `design.md`, decisión 6)
   - `npx tsc --noEmit -p tsconfig.app.json`, `npm run build`, `npm run lint` y
     `npm test` en verde, salida pegada.
   Depende de: nada (la firma no cambia).
+  Hecho (2026-12-07, commit ce7d07b).
 
-- [ ] 2.2 **(nv-frontend)** Textos informativos sin despacho: ficha de
+- [x] 2.2 **(nv-frontend)** Textos informativos sin despacho: ficha de
   producto, contenido por defecto y franja de «Formas de entrega» de la
   portada, Nuria y link de Ayuda del pie (requisitos de `specs/tienda` y
   `specs/nuria`).
@@ -99,10 +108,12 @@ igual. Las tareas 1.1 y 2.x no dependen entre sí (ver `design.md`, decisión 6)
     el retiro y la entrega?» y obtiene esa misma respuesta.
   - Mismos cuatro comandos de 2.1 en verde, salida pegada.
   Depende de: nada.
+  Hecho (2026-12-07, commits ce7d07b y 1e6600e, este último corrige Nuria:
+  retiro de uñas y otras formas de preguntar por despacho).
 
 ## 3. Verificación
 
-- [ ] 3.1 **(nv-qa)** Verificar todos los escenarios de `specs/` y los
+- [x] 3.1 **(nv-qa)** Verificar todos los escenarios de `specs/` y los
   criterios de 1.1, 2.1 y 2.2. Los de SQL se ejecutan contra una base local o
   de pruebas, nunca contra producción.
   Criterios adicionales:
@@ -112,7 +123,9 @@ igual. Las tareas 1.1 y 2.x no dependen entre sí (ver `design.md`, decisión 6)
     panel); la palabra clave y el texto de la respuesta de Nuria; y tests que
     comprueban su ausencia. Cualquier otro hallazgo es fallo.
   - R1, en solo lectura sobre producción:
-    `select datos::text ilike '%despacho%' from contenido_sitio;`
+    `select s.key from contenido_sitio c, jsonb_each(c.datos) s where s.value::text ilike '%despach%';`
+    (`'%despach%'` y no `'%despacho%'`: así también encuentra «Despachamos»,
+    «despachado», etc.)
     Reportar el resultado; si es `true`, indicar en qué campo y que se quita
     desde Admin → Contenido.
   - R2, en solo lectura sobre producción:
@@ -121,12 +134,32 @@ igual. Las tareas 1.1 y 2.x no dependen entre sí (ver `design.md`, decisión 6)
   - Recorrido e2e: tienda → ficha → carrito → checkout con retiro y pago en el
     estudio → confirmación con el total devuelto por la base.
   Depende de: 1.2, 2.1, 2.2.
+  Hecho (2026-12-07): nv-qa `pass` sobre escenarios y criterios de 1.1, 2.1 y
+  2.2; tests de QA en el commit 8ce325e. R1 y R2 no se ejecutaron (requieren
+  producción): quedan como acciones pendientes del usuario, abajo.
+
+## Pendiente del usuario en producción (fuera del archivo del cambio)
+
+- [ ] R1 Ejecutar en solo lectura
+  `select s.key from contenido_sitio c, jsonb_each(c.datos) s where s.value::text ilike '%despach%';`
+  Si devuelve claves, quitar ese texto desde Admin → Contenido (el contenido
+  guardado tiene prioridad sobre el texto por defecto ya corregido).
+- [ ] R2 Ejecutar en solo lectura
+  `select estado, count(*) from pedidos where entrega = 'despacho' group by estado;`
+  Si hay pedidos con despacho no entregados ni cancelados, decide la dueña del
+  estudio (D2) cómo cerrarlos; el panel los sigue mostrando y permite
+  `despachado` → `entregado`.
+- [ ] Orden de despliegue: publicar el front primero, o junto con 0029.
+  Nunca 0029 antes que el front: un front viejo seguiría ofreciendo despacho y
+  la base lo rechazaría con «Los productos se retiran en el estudio.».
 
 ## 4. Cierre
 
-- [ ] 4.1 **(nv-pm)** Archivar el cambio con `/opsx:archive` y, en el mismo
+- [x] 4.1 **(nv-pm)** Archivar el cambio con `/opsx:archive` y, en el mismo
   paso, actualizar el `Purpose` de `openspec/specs/carrito/spec.md` y
   `openspec/specs/pedidos/spec.md`, que hoy mencionan el despacho.
   Criterio: en `openspec/specs`, toda mención de despacho afirma su ausencia,
   su rechazo o la lectura de pedidos históricos; ningún requisito lo ofrece.
   Depende de: 3.1.
+  Hecho (2026-12-07): `Purpose` de `carrito` y `pedidos` actualizados; cambio
+  validado con `--strict` y archivado.

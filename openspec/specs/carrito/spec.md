@@ -1,7 +1,7 @@
 # carrito Specification
 
 ## Purpose
-Estado del carrito de compras: agregar, cambiar cantidades, quitar, persistir entre visitas y mostrar el avance hacia el despacho gratis.
+Estado del carrito de compras: agregar, cambiar cantidades, quitar y persistir entre visitas. Desde el 2026-12-07 la tienda no hace despacho, así que el carrito no muestra avance hacia un despacho gratis.
 
 ## Requirements
 
@@ -18,10 +18,3 @@ El carrito SHALL persistir en el navegador y sobrevivir a recargas. Al restaurar
 #### Scenario: Producto descontinuado
 - **WHEN** un producto guardado en el carrito se desactiva en la base
 - **THEN** al volver, la línea ya no aparece y el subtotal no lo cuenta
-
-### Requirement: Barra de despacho gratis
-El drawer SHALL indicar cuánto falta para el despacho gratis ($40.000) o que ya se alcanzó, con una barra proporcional al subtotal con tope en 100 %.
-
-#### Scenario: Bajo el umbral
-- **WHEN** el subtotal es $29.700
-- **THEN** el texto dice «Te faltan $10.300 para despacho gratis.»
