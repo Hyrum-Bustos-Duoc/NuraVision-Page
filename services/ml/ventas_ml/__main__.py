@@ -116,10 +116,13 @@ def main(argv: list[str] | None = None) -> int:
         # En `finally`: ni un error inesperado al insertar pierde la corrida (design.md §6.2).
         if not insertado:
             print(f"artefacto: {_guardar(artefacto)}")
-    # Despues de guardar el resultado: un fallo aqui no lo pierde.
-    DOCUMENTO.parent.mkdir(exist_ok=True)
-    DOCUMENTO.write_text(generar_documento(artefacto, len(serie.montos)), encoding="utf-8")
-    print(f"documento: {DOCUMENTO}\nduracion: {time.monotonic() - inicio:.0f} s")
+    # Despues de guardar el resultado: un fallo aqui no lo pierde. Con ventas
+    # reales va a salidas/ (ignorada por git): DOCUMENTO esta versionado y no
+    # debe quedar con cifras del salon en el repo.
+    documento = DOCUMENTO if args.fuente == "sintetica" else SALIDAS / DOCUMENTO.name
+    documento.parent.mkdir(exist_ok=True)
+    documento.write_text(generar_documento(artefacto, len(serie.montos)), encoding="utf-8")
+    print(f"documento: {documento}\nduracion: {time.monotonic() - inicio:.0f} s")
     return 4 if escribe_base and not insertado else 0
 
 

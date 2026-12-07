@@ -178,15 +178,34 @@ def test_supabase_lee_con_la_sesion_e_inserta_con_la_service_role(supabase, sali
     assert cuerpo["corte"] == "2026-11" and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d", cuerpo["entrenado_en"])
     assert SECRETO not in json.dumps(cuerpo)
     # Insertada: no hay JSON local (design.md 1.2: un artefacto por corrida).
-    assert not (salidas / "salidas").exists()
+    assert [p.name for p in (salidas / "salidas").iterdir()] == ["tabla-conjunta.md"]
     _sin_secretos(salidas, capsys)
+
+
+@pytest.mark.parametrize("sin_service_role", [False, True])
+def test_supabase_documento_fuera_del_repo(supabase, salidas, monkeypatch, capsys, sin_service_role):
+    # Cifras de ventas reales: nunca en docs/ (versionado), si en salidas/ (ignorada por git).
+    if sin_service_role:
+        monkeypatch.delenv("SUPABASE_SERVICE_ROLE_KEY")
+    assert cli.main(["--fuente", "supabase"]) == 0
+    assert not (salidas / "docs").exists()
+    documento = salidas / "salidas" / "tabla-conjunta.md"
+    assert "Fuente: `supabase`" in documento.read_text(encoding="utf-8")
+    assert f"documento: {documento}" in capsys.readouterr().out
+
+
+def test_sintetica_documento_en_docs(salidas, monkeypatch):
+    monkeypatch.setattr(cli, "ejecutar", lambda *a: _resultados())
+    assert cli.main(["--fuente", "sintetica"]) == 0
+    assert (salidas / "docs" / "tabla-conjunta.md").is_file()
+    assert not (salidas / "salidas" / "tabla-conjunta.md").exists()
 
 
 def test_supabase_sin_service_role_deja_json(supabase, salidas, monkeypatch, capsys):
     monkeypatch.delenv("SUPABASE_SERVICE_ROLE_KEY")
     assert cli.main(["--fuente", "supabase"]) == 0
     assert [p[0] for p in supabase["peticiones"]] == ["/rest/v1/rpc/ventas_diarias", "/rest/v1/rpc/ventas_mensuales"]
-    [ruta] = list((salidas / "salidas").iterdir())
+    [ruta] = list((salidas / "salidas").glob("*.json"))
     assert json.loads(ruta.read_text())["fuente"] == "supabase"
     _sin_secretos(salidas, capsys)
 
@@ -195,7 +214,7 @@ def test_supabase_sin_service_role_deja_json(supabase, salidas, monkeypatch, cap
 def test_supabase_insercion_fallida_deja_json(supabase, salidas, capsys, codigo):
     supabase["respuestas"]["/rest/v1/entrenamientos_ventas"] = codigo
     assert cli.main(["--fuente", "supabase"]) == 4
-    [ruta] = list((salidas / "salidas").iterdir())
+    [ruta] = list((salidas / "salidas").glob("*.json"))
     artefacto = json.loads(ruta.read_text())
     assert artefacto["fuente"] == "supabase" and len(artefacto["resultados"]["modelos"]) == 4
     assert f"HTTP {codigo}" in _sin_secretos(salidas, capsys).err

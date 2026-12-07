@@ -42,10 +42,12 @@ Salidas:
   1.2 mas `fuente`. La carpeta la ignora git. Con `supabase` solo aparece si
   el resultado **no** se pudo guardar en la base (sin service role, o la
   insercion fallo).
-- `docs/tabla-conjunta.md`: tabla de ventas y bloque del CNN de salud, cada uno
-  con sus metricas. Se sobrescribe en cada corrida, tambien con `supabase`
-  (con cifras de ventas reales): revisar el diff antes de versionarlo, o
-  descartarlo con `git checkout -- docs/tabla-conjunta.md`.
+- `tabla-conjunta.md`: tabla de ventas y bloque del CNN de salud, cada uno
+  con sus metricas. Con `sintetica` se sobrescribe `docs/tabla-conjunta.md`
+  (versionado). Con `supabase` se escribe en `salidas/tabla-conjunta.md`
+  (ignorado por git) y `docs/` no se toca, para no dejar cifras de ventas
+  reales en el repositorio. No editarlo a mano: los cambios van en
+  `ventas_ml/tabla_conjunta.py`.
 
 Codigos de salida:
 
