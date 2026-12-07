@@ -28,6 +28,7 @@ const REPORTE: ReporteVentas = {
   peores_meses: [],
   por_item: [{ tipo: 'servicio', item_id: 7, nombre: 'Manicure permanente', unidades: 41, monto: 615_000 }],
   a_reponer: [],
+  comparacion: { estado: 'ausente' },
 }
 
 beforeEach(() => dobles.obtenerVentas.mockReset())

@@ -6,10 +6,14 @@ export { obtenerReporteVentas, ESPERA_MAXIMA_REPORTE_MS } from './obtener-report
 export { ErrorReportes } from '../domain/reportes.repository'
 export type { CodigoErrorReportes, ReportesRepository } from '../domain/reportes.repository'
 export type {
+  ComparacionModelos,
+  IdModelo,
   IndiceMes,
   MesHistorico,
   MesPronostico,
+  ModeloComparado,
   MotivoFiabilidad,
+  MotivoModelo,
   ProductoAReponer,
   ReporteVentas,
   VentaItem,
