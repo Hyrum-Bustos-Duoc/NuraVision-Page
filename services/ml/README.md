@@ -26,27 +26,110 @@ la cache de pip.
 
 ```bash
 cd services/ml
-.venv/bin/python -m ventas_ml --fuente sintetica
+.venv/bin/python -m ventas_ml --fuente sintetica   # o --fuente supabase
 ```
 
 - `--fuente` es obligatoria: `sintetica` o `supabase`. Sin ella, o con otro
   valor, termina con error de uso y no escribe nada.
 - `sintetica` genera 5 años diarios (2021-12-01 a 2026-11-30, semilla
   20261206, corte 2026-11), no lee ni escribe Supabase y no necesita ninguna
-  variable de entorno.
-- `supabase` **todavia no esta implementada** (tarea 3.8, espera a la base de
-  0.1): hoy termina con codigo 2 sin entrenar.
+  variable de entorno. Sirve para probar que todo funciona.
+- `supabase` usa las ventas reales del estudio (ver el runbook de abajo).
 
 Salidas:
 
 - `salidas/entrenamiento-<fuente>-<fecha>.json`: el artefacto de design.md
-  1.2 mas `fuente`. La carpeta la ignora git.
+  1.2 mas `fuente`. La carpeta la ignora git. Con `supabase` solo aparece si
+  el resultado **no** se pudo guardar en la base (sin service role, o la
+  insercion fallo).
 - `docs/tabla-conjunta.md`: tabla de ventas y bloque del CNN de salud, cada uno
-  con sus metricas. Se sobrescribe en cada corrida: tras una corrida
-  sintetica, revisar el diff antes de versionarlo.
+  con sus metricas. Se sobrescribe en cada corrida, tambien con `supabase`
+  (con cifras de ventas reales): revisar el diff antes de versionarlo, o
+  descartarlo con `git checkout -- docs/tabla-conjunta.md`.
 
-Codigos de salida: 0 bien; 1 historia menor de 36 meses (no escribe nada);
-2 uso incorrecto o fuente no implementada.
+Codigos de salida:
+
+| Codigo | Que paso | Que quedo escrito |
+|---|---|---|
+| 0 | bien | la fila en la base, o el JSON local si no habia service role |
+| 1 | historia menor de 36 meses | nada |
+| 2 | uso incorrecto o faltan variables de entorno para leer | nada |
+| 3 | no se pudo leer Supabase, o los dias no cuadran con los meses | nada |
+| 4 | el entrenamiento termino pero la insercion fallo | el JSON local |
+
+## Runbook: corrida mensual con datos reales
+
+**Quien y cuando:** una persona del equipo, una vez al mes, **despues del dia
+1** (cuando cierra el mes). No la empieces el ultimo dia del mes: si termina
+ya en el mes siguiente, el resultado nace viejo y el panel lo marca
+`obsoleto`. Si se corrige una venta de un mes cerrado, hay que volver a
+correrla.
+
+Pasos, en este orden:
+
+1. **La base tiene la migracion 0028** (`supabase/migrations/
+   0028_ventas_diarias_entrenamientos.sql`). Solo la primera vez. Sin ella la
+   corrida termina con codigo 3 y un mensaje de que no encuentra
+   `ventas_diarias`.
+2. **Entorno instalado** (seccion Instalacion; una vez por maquina).
+3. **Variables de entorno** en la misma terminal (los valores nunca van al
+   repo, a la linea de comandos de otro programa ni a un chat):
+
+   | Variable | Para que | De donde sale |
+   |---|---|---|
+   | `SUPABASE_URL` | el proyecto | Supabase, Project Settings -> API (la misma que usa la API) |
+   | `SUPABASE_ANON_KEY` | identificar el proyecto al leer | el mismo lugar (es publica, la misma del front) |
+   | `SUPABASE_ACCESS_TOKEN` | **leer** las ventas como personal | ver abajo |
+   | `SUPABASE_SERVICE_ROLE_KEY` | **guardar** el resultado | Project Settings -> API. Secreta |
+
+   Se usan dos credenciales porque las funciones de ventas solo responden a
+   una sesion del personal (`es_staff()` mira la sesion), y la service role no
+   es una sesion: con ella la lectura da 42501. La service role solo se usa
+   para el INSERT final.
+
+   **Como sacar `SUPABASE_ACCESS_TOKEN`:** entra al panel web con una cuenta
+   del personal; abre las herramientas del navegador (F12) -> Application ->
+   Local Storage -> la clave `sb-<proyecto>-auth-token` -> copia el valor de
+   `access_token`. Dura ~1 hora, pero solo se usa en el primer minuto de la
+   corrida: basta con que este vigente al empezar.
+
+   Para escribirlas sin que queden en el historial de la terminal:
+
+   ```bash
+   read -rs SUPABASE_ACCESS_TOKEN && export SUPABASE_ACCESS_TOKEN
+   read -rs SUPABASE_SERVICE_ROLE_KEY && export SUPABASE_SERVICE_ROLE_KEY
+   export SUPABASE_URL=https://<proyecto>.supabase.co SUPABASE_ANON_KEY=<clave publica>
+   ```
+
+   Sin `SUPABASE_SERVICE_ROLE_KEY` la corrida igual funciona: deja el JSON
+   local y termina con 0, pero el panel no vera el resultado.
+4. **Correr** (deja la maquina enchufada y sin suspender). Tarda como mucho
+   ~1 h 46 min (medido con la sintetica, que tiene mas dias; ver abajo):
+
+   ```bash
+   cd services/ml
+   .venv/bin/python -m ventas_ml --fuente supabase
+   ```
+
+   El corte es el mes anterior al mes en curso (hora de Chile), igual que el
+   panel. Si termina con codigo 4, el JSON de `salidas/` tiene el resultado:
+   arregla la causa que se imprimio y avisa al equipo (no hay comando para
+   reinsertarlo; se puede pegar en el SQL editor de Supabase).
+5. **Comprobar** en el SQL editor de Supabase que llego la fila:
+
+   ```sql
+   select id, entrenado_en, corte, version from public.entrenamientos_ventas
+   order by entrenado_en desc limit 1;
+   ```
+
+6. **Ver el panel**: Reportes -> Ventas -> Actualizar. La comparacion muestra
+   la hora `entrenado_en` de esta corrida. Una red puede salir sin metricas si
+   fallo al entrenar: queda asi en la fila, no es un error del panel. Si sale
+   `obsoleto`, la serie cambio desde que se entreno (otro mes, o una venta
+   corregida): vuelve al paso 3.
+
+Fuera de alcance: **no hay automatizacion** (cron, CI ni boton en el panel).
+El boton «Actualizar» del panel solo vuelve a leer la tabla; no entrena.
 
 ## Tiempo medido
 
