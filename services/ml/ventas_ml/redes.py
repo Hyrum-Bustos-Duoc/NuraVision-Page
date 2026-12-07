@@ -98,7 +98,18 @@ def predictor(red: str, parametros: dict, serie: Serie):
     """Predictor de backtest.py: suma por mes los dias previstos de `o+1 … o+6`."""
     def predecir(o: int) -> list[float]:
         corte = ultimo_dia(o)
-        dias = predecir_dias(red, parametros, serie, corte)
+        try:
+            dias = predecir_dias(red, parametros, serie, corte)
+        except RuntimeError as error:
+            # torch avisa de sus fallos con RuntimeError (memoria, forma, NaN, op no
+            # soportada). Aqui se convierten en el fallo controlado de design.md §4.1:
+            # busqueda marca el intento `fallido` y corrida deja la red en null, en vez
+            # de perder una corrida de ~1h46m sin JSON. Es el unico paso por el que
+            # entra torch, asi que basta con este punto. Lo demas (un error de
+            # programacion) sigue subiendo: taparlo daria una corrida "bien" con
+            # todas las redes en null.
+            primera_linea = (str(error).splitlines() or [""])[0][:200]
+            raise EntrenamientoFallido(f"{type(error).__name__}: {primera_linea}") from error
         totales = [0.0] * HORIZONTE
         for i, monto in enumerate(dias):
             h = mes_de(corte + timedelta(days=i + 1)) - o

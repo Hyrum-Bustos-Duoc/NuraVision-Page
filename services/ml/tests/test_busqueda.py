@@ -121,3 +121,31 @@ def test_red_elegida_que_falla_al_reentrenar(serie, monkeypatch):
     modelos = {m["id"]: m for m in resultados["modelos"]}
     assert modelos["lstm"]["mae"] is None and modelos["lstm"]["pronostico"] == []
     assert modelos["naive_estacional"]["mae"] is not None
+
+
+def test_error_generico_de_torch_no_tumba_la_corrida(serie, monkeypatch):
+    # Un RuntimeError de torch (memoria, NaN, op no soportada) a mitad de una corrida de
+    # ~1h46m: los intentos afectados quedan `fallido` y la red elegida que revienta al
+    # reentrenar queda en null, en vez de perder todo sin JSON.
+    def predecir_dias(red, parametros, s, corte):
+        if red == "lstm" and (parametros["dropout"] < 0.1 or corte > date(2025, 5, 31)):
+            raise RuntimeError("DefaultCPUAllocator: can't allocate memory\nmas detalle")
+        return np.full(redes.DIAS_HORIZONTE, s.hasta(corte)[-30:].mean())
+    monkeypatch.setattr(redes, "predecir_dias", predecir_dias)
+    mensajes = []
+    resultados, _ = corrida.ejecutar(serie, filas_sinteticas(serie), U, informar=mensajes.append)
+    estados = {i["estado"] for i in resultados["busqueda"]["lstm"]["intentos"]}
+    assert estados == {"ok", "fallido"}
+    modelos = {m["id"]: m for m in resultados["modelos"]}
+    assert modelos["lstm"]["mae"] is None and modelos["lstm"]["pronostico"] == []
+    assert modelos["tcn"]["mae"] is not None
+    assert any("RuntimeError: DefaultCPUAllocator" in m and "mas detalle" not in m for m in mensajes)
+
+
+def test_error_que_no_es_de_torch_sigue_subiendo(serie, monkeypatch):
+    # Un error de programacion no se disfraza de intento fallido.
+    def predecir_dias(*a):
+        raise KeyError("bug")
+    monkeypatch.setattr(redes, "predecir_dias", predecir_dias)
+    with pytest.raises(KeyError):
+        buscar("lstm", serie, verdad_de(serie), U, informar=lambda _: None)
