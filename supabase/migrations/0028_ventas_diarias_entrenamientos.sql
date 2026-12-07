@@ -2,7 +2,7 @@
 -- NuraVision · 0028 · ventas_diarias() y entrenamientos_ventas
 -- ============================================================================
 -- Contrato en openspec/changes/reportes-ventas-modelos-comparados/design.md
--- (1.1, 1.2 y 7). Tarea 2.1.
+-- (1.1, 1.2 y 7). Tareas 2.1 y 2.2.
 --
 -- Contenido:
 --   · public.ventas_diarias()        ventas reales + sinteticas por DIA y
@@ -164,6 +164,12 @@ grant  execute on function public.ventas_diarias(date, date) to authenticated;
 -- profundo duplicaria esa regla en dos sitios y haria fallar la insercion del
 -- script en vez de dejar el resultado guardado y visible como degradado.
 --
+-- entrenado_en no puede ir a futuro (holgura de 1 dia por relojes y zonas):
+-- la API toma la fila mas reciente, y una con fecha 2099 quedaria fijada para
+-- siempre tapando las corridas reales. `now()` en un CHECK es seguro aqui
+-- porque la condicion solo se relaja con el tiempo: una fila valida hoy sigue
+-- siendolo en cualquier revalidacion futura.
+--
 -- Sin indice sobre entrenado_en, aunque la API ordena por el (`order by
 -- entrenado_en desc limit 1`): entra una fila al mes. Con decenas de filas un
 -- seq scan es lo que elegiria el planificador de todos modos; el indice solo
@@ -184,7 +190,9 @@ create table public.entrenamientos_ventas (
   constraint entrenamientos_ventas_version_no_vacia
     check (btrim(version) <> ''),
   constraint entrenamientos_ventas_resultados_objeto
-    check (jsonb_typeof(resultados) = 'object')
+    check (jsonb_typeof(resultados) = 'object'),
+  constraint entrenamientos_ventas_entrenado_no_futuro
+    check (entrenado_en <= now() + interval '1 day')
 );
 
 comment on table public.entrenamientos_ventas is
