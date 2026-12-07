@@ -43,11 +43,13 @@ del CNN de salud sin mezclar dos tareas que no se comparan.
 
 La parte SQL, API y frontend **depende de `reportes-ventas-prediccion`**
 (rama `feature/reportes-ventas`, PR #75 a `develop`, sin mergear al
-2026-12-06; tarea 0.1). El módulo de entrenamiento (`services/ml/`, tareas
-3.1–3.7 y 3.9–3.11, más su QA 8.1 y el registro 9.1) **no** depende de 0.1 y
-puede empezar ya: trabaja con la fuente sintética y escribe un JSON local.
-Solo la fuente `supabase` (3.8) y el runbook (3.12) esperan a la base. El
-`/opsx:archive` de este cambio sigue bloqueado por 0.1.
+2026-12-06; tarea 0.1). Del módulo de entrenamiento (`services/ml/`) solo
+el entorno y el generador sintético (3.1, 3.2) no dependen de 0.1. Desde 3.3
+importa la lógica de `services/api/app/services/reportes_ventas.py`, que aún
+no está en `develop`: su rama se apila sobre `feature/reportes-ventas` y se
+rebasea cuando 0.1 entre a `develop`. La fuente `supabase` (3.8) y el runbook
+(3.12) esperan además a la base. El `/opsx:archive` de este cambio sigue
+bloqueado por 0.1.
 
 ## What Changes
 
