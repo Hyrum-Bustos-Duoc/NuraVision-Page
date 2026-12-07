@@ -4,10 +4,83 @@
 Que el personal vea en «Reportes» cuánto se equivoca cada modelo de
 pronóstico de ventas (dos líneas base y dos redes neuronales) medido con el
 mismo backtest, cuál gana y por qué, con el aviso de que sobre datos
-sintéticos es una demostración técnica, y que un fallo del lado neuronal
-nunca deje sin reporte.
+sintéticos es una demostración técnica; que el equipo pueda reproducir esa
+medición sin credenciales y presentarla junto al CNN de salud sin compararlos;
+y que un fallo del lado neuronal nunca deje sin reporte.
 
 ## ADDED Requirements
+
+### Requirement: Entorno aislado de la API
+El entrenamiento SHALL vivir en un módulo propio con su entorno virtual y sus
+dependencias fijadas, y MUST NOT añadir dependencias a la API ni ser copiado a
+su imagen.
+
+#### Scenario: Instalación limpia
+- **WHEN** se crea un entorno virtual nuevo y se instalan las dependencias del módulo
+- **THEN** `import torch, optuna, numpy, pandas` funciona y `pytest` del módulo se ejecuta
+
+#### Scenario: La API no cambia de dependencias
+- **WHEN** se compara la rama del cambio con la base en `services/api/requirements.txt`, `Dockerfile` y `arranque.sh`
+- **THEN** el diff de esos tres archivos está vacío y ningún archivo de `services/api/app/` importa `torch`, `optuna` ni el módulo de entrenamiento
+
+#### Scenario: Salidas fuera de git
+- **WHEN** una corrida escribe un JSON en `services/ml/salidas/`
+- **THEN** `git status` no lo lista como archivo nuevo
+
+### Requirement: Fuente sintética reproducible
+Con `--fuente sintetica`, el script SHALL generar 1.826 días del 2021-12-01 al
+2026-11-30 con semilla 20261206, estacionalidad semanal y anual, ruido y sin
+tendencia, y MUST NOT leer ni escribir Supabase.
+
+#### Scenario: Forma de la serie
+- **WHEN** se genera la serie
+- **THEN** tiene 1.826 días consecutivos, montos enteros `>= 0`, media diaria entre 100.000 y 200.000, el día de semana de mayor media supera en ≥ 30 % al de menor, el mes calendario de mayor media supera en ≥ 20 % al de menor, y dentro de cada (año, mes, día de semana) no todos los montos son iguales
+
+#### Scenario: Misma semilla, misma serie
+- **WHEN** se genera dos veces
+- **THEN** las dos series son idénticas día a día y la `serie_huella` es la misma
+
+#### Scenario: Sin red
+- **WHEN** se ejecuta `--fuente sintetica` sin acceso a la red y sin variables de entorno de Supabase
+- **THEN** la corrida termina con código 0
+
+### Requirement: Ejecución sin credenciales
+El script SHALL exigir `--fuente` y, cuando no pueda escribir en Supabase,
+SHALL escribir el artefacto de `design.md` 1.2 como JSON local en lugar de
+fallar.
+
+#### Scenario: Corrida sintética completa
+- **WHEN** se ejecuta `--fuente sintetica` sin variables de entorno
+- **THEN** termina con código 0, informa la ruta de un JSON nuevo en `services/ml/salidas/` con `fuente = 'sintetica'`, `corte = '2026-11'`, los 4 modelos en orden y 20 intentos por red en `busqueda`
+
+#### Scenario: Sin fuente
+- **WHEN** se ejecuta sin `--fuente` o con un valor distinto de `supabase` y `sintetica`
+- **THEN** termina con error de uso y código distinto de 0, sin entrenar ni escribir nada
+
+#### Scenario: Ningún secreto en la salida
+- **WHEN** se ejecuta con la service role y la sesión en variables de entorno
+- **THEN** ni la salida de consola ni el JSON contienen sus valores
+
+### Requirement: Fuente Supabase
+Con `--fuente supabase`, el script SHALL leer `ventas_diarias` y
+`ventas_mensuales` con la sesión del personal, aplicar la mezcla diaria de
+`design.md` §2.1 e insertar la fila con la service role si está disponible.
+
+#### Scenario: Sin sesión del personal
+- **WHEN** falta la variable de entorno de la sesión
+- **THEN** termina con error antes de entrenar y no escribe fila ni JSON
+
+#### Scenario: Sin service role
+- **WHEN** hay sesión pero no service role
+- **THEN** escribe el JSON local con `fuente = 'supabase'` y termina con código 0
+
+#### Scenario: Inserción fallida
+- **WHEN** la inserción en `entrenamientos_ventas` falla
+- **THEN** escribe el JSON local, informa el error y termina con código distinto de 0
+
+#### Scenario: Mezcla diaria cuadra con el mes
+- **WHEN** se suman por mes los días mezclados
+- **THEN** cada suma difiere del `monto_modelo` del mes en a lo sumo 1 peso por día del mes
 
 ### Requirement: Ventas diarias solo para el personal
 La base SHALL ofrecer `ventas_diarias(p_desde, p_hasta)` con la salida de
@@ -28,9 +101,9 @@ con `22023` / `rango_invalido` un rango nulo o invertido.
 - **THEN** cuenta en el día `2026-11-30`
 
 ### Requirement: Resultados de entrenamiento de solo lectura
-`entrenamientos_ventas` SHALL tener las columnas de `design.md` 1.2, ser
-legible solo por sesiones con `es_staff()` y MUST NOT ser escribible por
-`anon` ni `authenticated`.
+`entrenamientos_ventas` SHALL tener las columnas de `design.md` 1.2 (sin
+`fuente`), ser legible solo por sesiones con `es_staff()` y MUST NOT ser
+escribible por `anon` ni `authenticated`.
 
 #### Scenario: Personal intenta escribir
 - **WHEN** una sesión con `es_staff()` hace `insert`, `update` o `delete` en la tabla
@@ -44,6 +117,10 @@ legible solo por sesiones con `es_staff()` y MUST NOT ser escribible por
 El script y la API SHALL calcular `serie_huella` exactamente según `design.md`
 1.4 sobre `historico`.
 
+#### Scenario: Vector fijo
+- **WHEN** se calcula la huella del texto `"2023-12,4100000\n2024-01,3900000"`
+- **THEN** el script y la API devuelven `8fffdce1afe2f1c56eae5859643bf6f7f8ea38dac91b3d3f5cb49f4660049094`
+
 #### Scenario: Misma serie, misma huella
 - **WHEN** el script y la API calculan la huella con los mismos datos de `ventas_mensuales` y el reloj fijado en 2026-12-06 de Chile
 - **THEN** ambas son iguales, de 64 caracteres hexadecimales en minúscula
@@ -55,11 +132,11 @@ El script y la API SHALL calcular `serie_huella` exactamente según `design.md`
 ### Requirement: Backtest de origen rodante sin fuga
 El script SHALL evaluar los 4 modelos en los orígenes `U−12 … U−6` con
 horizonte de 6 meses (42 pares) contra `historico[].monto_modelo`, y MUST NOT
-usar en entrenamiento, validación, normalización ni entradas ningún dato
+usar en entrenamiento, parada temprana, normalización ni entradas ningún dato
 posterior al último día del origen.
 
 #### Scenario: Perturbación posterior al corte
-- **WHEN** con la misma semilla se multiplican por 10 todas las ventas diarias posteriores a 2025-11-30 y se repite la predicción desde el origen 2025-11
+- **WHEN** con la misma semilla y la configuración elegida se multiplican por 10 todas las ventas diarias posteriores a 2025-11-30 y se repite la predicción desde el origen 2025-11
 - **THEN** las predicciones de los 4 modelos para 2025-12 … 2026-05 son idénticas a las de la serie sin perturbar (con ≤ 0,1 % de diferencia relativa en las redes)
 
 #### Scenario: Escalado solo con el pasado
@@ -72,24 +149,56 @@ posterior al último día del origen.
 
 #### Scenario: Historia corta
 - **WHEN** `historico` tiene 30 meses
-- **THEN** el script termina con error y no escribe fila
+- **THEN** el script termina con error y no escribe fila ni JSON
 
 #### Scenario: Naive estacional
 - **WHEN** desde el origen 2025-11 se predice 2026-02
 - **THEN** `naive_estacional` predice el `monto_modelo` de 2025-02
 
-### Requirement: Métricas y ganador
-MAE SHALL regir la selección y MAPE SHALL excluir los pares con real 0, según
-`design.md` §3.3. El ganador SHALL ser el de menor MAE entre los modelos `ok`,
-con el desempate del 1 % a favor del más simple (§3.4).
+### Requirement: Búsqueda de hiperparámetros sin tocar el backtest
+Para cada red, el script SHALL ejecutar 20 intentos de muestreo aleatorio de
+Optuna (semilla 20261206) sobre los espacios de `design.md` §4.2, evaluados en
+los orígenes internos `U−24 … U−18`; SHALL registrar todos los intentos; SHALL
+llevar al backtest solo el intento `ok` de menor `mae_interno` (empate: menor
+`n`); y MUST NOT usar ningún dato posterior al último día de `U−12`.
 
-#### Scenario: MAE y MAPE
+#### Scenario: Ventana de búsqueda
+- **WHEN** se ejecuta con `U = 2026-11`
+- **THEN** `busqueda.ventana` es `{primer_origen: '2024-11', ultimo_origen: '2025-05', ultimo_dia: '2025-11-30'}`
+
+#### Scenario: Perturbación del tramo de medición
+- **WHEN** con la misma semilla se multiplican por 10 todas las ventas diarias posteriores a 2025-11-30
+- **THEN** los 20 intentos de cada red tienen los mismos `parametros` y `mae_interno` (≤ 0,1 % relativo) y el mismo `elegido`
+
+#### Scenario: Todos los intentos registrados
+- **WHEN** 3 de los 20 intentos de la LSTM producen valores no finitos
+- **THEN** `busqueda.lstm.intentos` tiene 20 elementos con `n` de 0 a 19, esos 3 con `estado = 'fallido'` y `mae_interno = null`, y `elegido` apunta a un intento `ok`
+
+#### Scenario: Elección con empate
+- **WHEN** los intentos 4 y 9 tienen el mismo `mae_interno` mínimo
+- **THEN** `elegido = 4`
+
+#### Scenario: Ningún intento válido
+- **WHEN** los 20 intentos de la TCN son `fallido`
+- **THEN** `busqueda.tcn.elegido` es `null` y el modelo `tcn` tiene `mae`, `rmse`, `mape` y `direccion` en `null` y `pronostico` vacío, y los demás modelos están completos
+
+#### Scenario: Valores dentro del espacio
+- **WHEN** se leen los `parametros` de todos los intentos
+- **THEN** cada valor pertenece al conjunto o intervalo de su parámetro en `design.md` §4.2
+
+### Requirement: Métricas y ganador
+MAE SHALL regir la selección; RMSE y MAPE SHALL calcularse como
+informativas y MAPE SHALL excluir los pares con real 0, según `design.md`
+§3.3. El ganador SHALL ser el de menor MAE entre los modelos `ok`, con el
+desempate del 1 % a favor del más simple (§3.5).
+
+#### Scenario: MAE, RMSE y MAPE
 - **WHEN** los reales son 100, 0 y 200 y las predicciones 110, 10 y 180
-- **THEN** `mae = 13` y `mape = 10.00` (solo pares 1 y 3)
+- **THEN** `mae = 13`, `rmse = 14` y `mape = 10.00` (solo pares 1 y 3)
 
 #### Scenario: Todos los reales en 0
 - **WHEN** los 42 reales valen 0
-- **THEN** `mape` es `null` y `mae` se calcula igual
+- **THEN** `mape` es `null` y `mae` y `rmse` se calculan igual
 
 #### Scenario: Red mejor por poco
 - **WHEN** `estadistico` tiene MAE 1.000.000 y `lstm` 995.000
@@ -99,37 +208,97 @@ con el desempate del 1 % a favor del más simple (§3.4).
 - **WHEN** `estadistico` tiene MAE 1.000.000 y `tcn` 900.000, y no hay otro menor
 - **THEN** gana `tcn`
 
+#### Scenario: RMSE no decide
+- **WHEN** `lstm` tiene menor MAE que `estadistico` por más del 1 % pero mayor RMSE
+- **THEN** gana `lstm`
+
+### Requirement: Métrica de dirección
+El script SHALL calcular precisión, recall y F1 de la clase «sube» sobre los
+42 pares según `design.md` §3.4, con las reglas de división por cero de esa
+sección, y MUST NOT usarlas para elegir ganador.
+
+#### Scenario: Cálculo
+- **WHEN** desde un origen con `real(o) = 100` los reales de `o+1 … o+3` son 120, 110, 130 y los previstos 115, 125, 120
+- **THEN** esos 3 pares dan 1 verdadero positivo, 1 falso positivo y 1 falso negativo (`precision = 0.50`, `recall = 0.50`, `f1 = 0.50` si fueran los únicos)
+
+#### Scenario: Empate cuenta como no sube
+- **WHEN** `real(o+1) = real(o)`
+- **THEN** ese par cuenta como «no sube» real
+
+#### Scenario: Nunca predice subida
+- **WHEN** un modelo no predice «sube» en ninguno de los 42 pares
+- **THEN** su `precision` y su `f1` son `null` y `recall` es `0.00` si hubo alguna subida real
+
+#### Scenario: F1 no cambia el ganador
+- **WHEN** `lstm` tiene mayor F1 que `estadistico` pero MAE mayor
+- **THEN** el ganador no es `lstm`
+
 ### Requirement: Modelos neuronales
-`lstm` y `tcn` SHALL entrenarse con la serie diaria mezclada y las
-covariables de `design.md` §2, predecir los 6 meses en una sola pasada
-(directo) y agregarse a mensual. Ninguna predicción MUST usarse como entrada
-de otra.
+`lstm` y `tcn` SHALL entrenarse con la serie diaria y las covariables de
+`design.md` §2.3, con el entrenamiento común de §4.1, predecir los 6 meses en
+una sola pasada (directo) y agregarse a mensual. Ninguna predicción MUST
+usarse como entrada de otra.
 
 #### Scenario: Horizonte directo
 - **WHEN** se predice desde un origen
 - **THEN** el modelo se invoca una vez y devuelve un valor por cada día de los 6 meses siguientes
 
 #### Scenario: Entrenamiento fallido
-- **WHEN** una red produce valores no finitos al entrenar
-- **THEN** la fila se escribe igual, con `mae`, `mape` en `null` y `pronostico` vacío para esa red, y los demás modelos completos
+- **WHEN** una red produce valores no finitos al reentrenar la configuración elegida
+- **THEN** el artefacto se escribe igual, con `mae`, `rmse`, `mape` y `direccion` en `null` y `pronostico` vacío para esa red, y los demás modelos completos
 
 ### Requirement: Reproducibilidad
-El script SHALL usar la semilla 20261206 en `random`, `numpy` y `torch`, con
-algoritmos deterministas en CPU y versiones fijadas, y SHALL registrar
-`semilla` y `version` en la fila.
+El script SHALL usar la semilla 20261206 en `random`, `numpy`, `torch`, el
+muestreo de Optuna y el generador sintético, con algoritmos deterministas en
+CPU y versiones fijadas, y SHALL registrar `semilla` y `version`.
 
 #### Scenario: Dos corridas iguales
-- **WHEN** se ejecuta dos veces en la misma máquina, mismas versiones y mismos datos
-- **THEN** MAE, MAPE y cada `monto` previsto difieren en ≤ 0,1 % relativo
+- **WHEN** se ejecuta dos veces en la misma máquina, mismas versiones, misma fuente y mismos datos
+- **THEN** `elegido` es el mismo por red y MAE, RMSE, MAPE, cada `mae_interno` y cada `monto` previsto difieren en ≤ 0,1 % relativo
 
 #### Scenario: Versión registrada
-- **WHEN** se lee la fila escrita
-- **THEN** `version` contiene la versión de Python, `torch.__version__` de la corrida y el commit corto del código
+- **WHEN** se lee el artefacto escrito
+- **THEN** `version` contiene la versión de Python, `torch.__version__`, `optuna.__version__` y el commit corto del código
+
+### Requirement: Tabla conjunta con el CNN de salud
+El módulo SHALL generar un documento con un bloque de ventas (las métricas de
+`design.md` §8 de una corrida) y un bloque de salud con las métricas ya
+documentadas en `services/vision/docs/`, cada una con su fuente, y MUST NOT
+declarar a uno mejor que el otro ni volver a medir el CNN.
+
+#### Scenario: Cifras del CNN trazables
+- **WHEN** se toma cualquier cifra del bloque de salud
+- **THEN** aparece literalmente en el archivo y la sección de `services/vision/docs/` que el documento cita junto a ella
+
+#### Scenario: Sin ranking entre tareas
+- **WHEN** se leen las tablas del documento
+- **THEN** ninguna tabla contiene a la vez un modelo de ventas y uno del CNN, y el documento dice que las dos tareas no son comparables
+
+#### Scenario: Test no oficial excluido
+- **WHEN** se buscan en el documento las cifras de las columnas de test de `experimentos-cabeza.md`
+- **THEN** no aparece ninguna
+
+#### Scenario: Aviso sintético
+- **WHEN** el artefacto usado tiene `fuente = 'sintetica'`
+- **THEN** el bloque de ventas lleva el aviso de que ganar sobre datos sintéticos demuestra el método y no el rendimiento con ventas reales
+
+### Requirement: Runbook ejecutable
+El módulo SHALL tener un runbook que permita a otra persona ejecutar la
+corrida mensual con `--fuente supabase` sin preguntar nada.
+
+#### Scenario: Seguir el runbook al pie de la letra
+- **WHEN** nv-qa sigue solo el runbook en una máquina con las variables de entorno que nombra
+- **THEN** obtiene una fila nueva en `entrenamientos_ventas` cuya `serie_huella` coincide con la de la API ese día
+
+#### Scenario: Contenido mínimo
+- **WHEN** se lee el runbook
+- **THEN** nombra las variables de entorno sin valores, el momento del mes en que se ejecuta, el tiempo medido de una corrida con la máquina en que se midió, y el aviso de búsqueda débil con 36 meses
 
 ### Requirement: Comparación en el endpoint
 `GET /reportes/ventas` SHALL añadir `comparacion` con el shape de `design.md`
 1.3 y MUST NOT cambiar el nombre, tipo ni valor de ningún campo existente. La
-API MUST NOT importar `torch` ni añadir dependencias a la imagen.
+API MUST NOT importar `torch`, `optuna` ni el módulo de entrenamiento, ni
+añadir dependencias a la imagen.
 
 #### Scenario: Campos actuales intactos
 - **WHEN** se pide el reporte con y sin filas en `entrenamientos_ventas`
@@ -142,6 +311,10 @@ API MUST NOT importar `torch` ni añadir dependencias a la imagen.
 #### Scenario: Ventana informada
 - **WHEN** la fila vigente tiene `corte = '2026-11'`
 - **THEN** `ventana_backtest` es `{primer_origen: '2025-11', ultimo_origen: '2026-05', horizonte_meses: 6, puntos: 42}`
+
+#### Scenario: Campos extra ignorados
+- **WHEN** la fila vigente no tiene `busqueda` ni `rmse` ni `direccion`
+- **THEN** los modelos válidos salen `ok` y la respuesta no incluye esos campos
 
 ### Requirement: Degradación sin errores
 Ningún problema con `entrenamientos_ventas` SHALL producir una respuesta 4xx o
