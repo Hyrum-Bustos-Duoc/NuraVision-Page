@@ -9,7 +9,7 @@ import pytest
 from comun import CORTE, ORIGEN
 from ventas_ml import redes
 from ventas_ml.redes import DIAS_HORIZONTE, EntrenamientoFallido, predecir_dias, predictor
-from ventas_ml.serie import Serie
+from ventas_ml.serie import Serie, mes_de
 
 CONFIGS = {
     "lstm": {"capas": 1, "neuronas": 16, "dropout": 0.1, "lr": 0.003, "ventana_dias": 28},
@@ -57,6 +57,19 @@ def test_horizonte_directo(serie, monkeypatch):
     assert dias.shape == (DIAS_HORIZONTE,)
     # 2025-12-01 … 2026-05-31 = 182 dias: los dos ultimos de la salida no cuentan.
     assert sum(meses) == pytest.approx(dias[:182].sum())
+
+
+@pytest.mark.parametrize(("origen", "dias_por_mes"), [
+    (date(2026, 6, 1), [31, 31, 30, 31, 30, 31]),  # jul … dic: 184, el maximo de 6 meses
+    (date(2023, 11, 1), [31, 31, 29, 31, 30, 31]),  # dic … may con 2024 bisiesto: 183
+    (date(2024, 11, 1), [31, 31, 28, 31, 30, 31]),  # dic … may sin bisiesto: 181
+])
+def test_meses_del_horizonte_en_los_bordes(serie, monkeypatch, origen, dias_por_mes):
+    # Dia i del horizonte vale i + 1: cada mes debe sumar exactamente sus dias, ni uno de mas ni de menos.
+    monkeypatch.setattr(redes, "predecir_dias", lambda *a: np.arange(1.0, DIAS_HORIZONTE + 1))
+    meses = predictor("lstm", CONFIGS["lstm"], serie)(mes_de(origen))
+    limites = np.cumsum([0] + dias_por_mes)
+    assert meses == [sum(range(a + 1, b + 1)) for a, b in zip(limites, limites[1:])]
 
 
 def test_dos_entrenamientos_iguales(serie):

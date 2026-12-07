@@ -6,6 +6,7 @@ alrededor de ella.
 """
 
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -69,6 +70,8 @@ def test_corrida_sintetica_escribe_json(salidas, monkeypatch, capsys):
     assert [m["id"] for m in artefacto["resultados"]["modelos"]] == list(MODELOS)
     for parte in ("python ", "torch ", "optuna "):
         assert parte in artefacto["version"]
+    # El commit corto tambien es obligatorio; "commit desconocido" lo omitiria en silencio.
+    assert re.search(r"; [0-9a-f]{7,}(\+cambios)?$", artefacto["version"])
     salida = capsys.readouterr()
     assert str(ruta) in salida.out
     for contenido in (texto, salida.out, salida.err, (salidas / "docs" / "tabla-conjunta.md").read_text()):

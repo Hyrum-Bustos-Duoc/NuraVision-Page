@@ -13,9 +13,10 @@ import pytest
 
 from comun import U, perturbar, verdad_de
 from ventas_ml import busqueda, corrida, redes
-from ventas_ml.backtest import MODELOS, filas_sinteticas
+from ventas_ml.backtest import MODELOS, filas_sinteticas, origenes
 from ventas_ml.busqueda import buscar, elegir, ventana
 from ventas_ml.redes import EntrenamientoFallido
+from ventas_ml.serie import ultimo_dia
 
 ULTIMO_DIA_BUSQUEDA = date(2025, 11, 30)
 
@@ -55,6 +56,17 @@ def test_busqueda_no_ve_el_tramo_de_medicion(serie, monkeypatch, red):
     perturbada = perturbar(serie, ULTIMO_DIA_BUSQUEDA)
     alterada = buscar(red, perturbada, verdad_de(perturbada), U, informar=lambda _: None)
     assert alterada == resultado
+
+
+def test_cada_intento_entrena_solo_hasta_su_origen_interno(serie, monkeypatch):
+    # El test anterior acota los cortes a 2025-11-30; este exige el ultimo dia de cada
+    # origen interno (2024-11 … 2025-05), que es lo que impide que un origen vea su propio horizonte.
+    cortes = []
+    monkeypatch.setattr(redes, "predecir_dias", doble(cortes))
+    buscar("lstm", serie, verdad_de(serie), U, informar=lambda _: None)
+    esperados = [ultimo_dia(o) for o in origenes(U, busqueda.DESDE, busqueda.HASTA)]
+    assert esperados[0] == date(2024, 11, 30) and esperados[-1] == date(2025, 5, 31)
+    assert cortes == esperados * busqueda.INTENTOS
 
 
 @pytest.mark.parametrize("red", ["lstm", "tcn"])

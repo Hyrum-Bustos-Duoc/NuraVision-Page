@@ -80,6 +80,27 @@ def test_ganador(maes, esperado):
     assert ganador(maes) == esperado
 
 
+@pytest.mark.parametrize(("estadistico_mae", "esperado"), [
+    (909_000, "lstm"),  # diferencia = 1 % exacto del menor: no es "menor que el 1 %", gana la red
+    (908_999, "estadistico"),  # un peso menos: dentro del 1 %, gana el mas simple
+])
+def test_desempate_en_el_borde_del_1_por_ciento(estadistico_mae, esperado):
+    maes = {"naive_estacional": None, "estadistico": estadistico_mae, "lstm": 900_000, "tcn": None}
+    assert ganador(maes) == esperado
+
+
+@pytest.mark.xfail(strict=True, raises=StopIteration,
+                   reason="ganador() con MAE minimo 0: 0 < 0.01 * 0 es falso para todos y next() se agota")
+def test_ganador_con_mae_cero():
+    assert ganador({"naive_estacional": 0, "estadistico": 0, "lstm": 10, "tcn": None}) == "naive_estacional"
+
+
+def test_direccion_precision_y_recall_en_cero():
+    # Predice una subida que no ocurre y no ve la que si: P = R = 0 y F1 = 0 (no null, §3.4).
+    assert direccion({0: [90, 100]}, {0: 100, 1: 120, 2: 110}) == {
+        "precision": 0.0, "recall": 0.0, "f1": 0.0, "pares": 2}
+
+
 def test_rmse_y_f1_no_deciden():
     # lstm: menor MAE por > 1 %, mayor RMSE y menor F1. Solo el MAE entra en ganador().
     assert ganador({"naive_estacional": None, "estadistico": 1_000_000, "lstm": 980_000, "tcn": None}) == "lstm"
