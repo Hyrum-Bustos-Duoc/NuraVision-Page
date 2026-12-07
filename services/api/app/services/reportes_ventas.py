@@ -15,8 +15,8 @@ from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from ..schemas.reportes import (
-    Fiabilidad, FilaVenta, IndiceMes, MesHistorico, MesPronostico, MotivoFiabilidad,
-    ProductoAReponer, ProductoStock, ReporteVentas, VentaItem,
+    CalculoVentas, Fiabilidad, FilaVenta, IndiceMes, MesHistorico, MesPronostico, MotivoFiabilidad,
+    ProductoAReponer, ProductoStock, VentaItem,
 )
 
 ZONA = ZoneInfo("America/Santiago")
@@ -106,7 +106,7 @@ def _ajustar(serie: list[int], inicio: int) -> tuple[float, float, list[float], 
     return a, b, indices, sigma
 
 
-def generar(filas: list[FilaVenta], productos: list[ProductoStock], ahora: datetime) -> ReporteVentas:
+def generar(filas: list[FilaVenta], productos: list[ProductoStock], ahora: datetime) -> CalculoVentas:
     actual = ahora.year * 12 + ahora.month - 1
     ultimo = actual - 1
     # Revalidacion: una fila fuera de la ventana pedida no es del contrato y se ignora.
@@ -199,7 +199,7 @@ def generar(filas: list[FilaVenta], productos: list[ProductoStock], ahora: datet
     ]
     motivos = [motivo for motivo, aplica in candidatos if aplica]
 
-    return ReporteVentas(
+    return CalculoVentas(
         generado_en=ahora.isoformat(timespec="seconds"),
         ultimo_mes_cerrado=_texto(ultimo),
         fiabilidad=Fiabilidad(nivel="baja" if motivos else "normal", motivos=motivos,

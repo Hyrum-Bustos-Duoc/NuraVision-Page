@@ -38,7 +38,9 @@ rules:
     - Cero opciones de configuracion sin un segundo valor pedido hoy.
   tasks:
     - Cada tarea tiene un unico dueno y toca una sola ruta del repo.
-    - Todo criterio de aceptacion debe ser falsable: tiene que poder escribirse un test que lo rompa.
+    # Entre comillas: sin ellas, el ": " convierte la linea en un mapa YAML y
+    # openspec ignora todas las reglas de tasks ("must be an array of strings").
+    - "Todo criterio de aceptacion debe ser falsable: tiene que poder escribirse un test que lo rompa."
     - La verificacion de cada tarea la ejecuta nv-qa, no el implementador.
 
 operations:

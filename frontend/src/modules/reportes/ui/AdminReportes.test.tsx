@@ -39,6 +39,7 @@ function reporte(cambios: Partial<ReporteVentas> = {}): ReporteVentas {
     ],
     por_item: [{ tipo: 'servicio', item_id: 7, nombre: 'Manicure permanente', unidades: 41, monto: 615_000 }],
     a_reponer: [{ producto_id: 3, nombre: 'Aceite de cutícula', stock: 3, demanda_prevista: 10, faltante: 7 }],
+    comparacion: { estado: 'ausente' },
     ...cambios,
   }
 }

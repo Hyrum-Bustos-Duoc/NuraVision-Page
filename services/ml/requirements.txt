@@ -1,0 +1,19 @@
+# Entorno del entrenamiento offline (services/ml/). Separado de
+# services/api/requirements.txt a proposito: torch y optuna no entran a la
+# imagen de Render (openspec/changes/reportes-ventas-modelos-comparados).
+# Probado con Python 3.14.4 el 2026-12-06.
+#
+# torch se instala desde el indice CPU de PyTorch (ver README.md):
+#   pip install --no-cache-dir -r requirements.txt \
+#     --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+torch==2.15.0
+optuna==5.1.0
+# Misma version que la API: el modelo estadistico se importa de alli.
+numpy==2.5.4
+# La spec exige que `import pandas` funcione en el entorno (escenario
+# "Instalacion limpia"); el codigo actual no lo usa.
+pandas==3.1.2
+# Lo que exige importar app.services.reportes_ventas de la API (design.md §7 D4).
+pydantic==2.14.3
+tzdata==2026.6
+pytest==9.2.0

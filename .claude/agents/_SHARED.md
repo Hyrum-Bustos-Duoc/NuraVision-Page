@@ -17,7 +17,7 @@ No los deduzcas ni los supongas. Son estos:
 | Tipos | TypeScript ~6, tipos de base en `frontend/src/shared/types/supabase.ts` |
 | Base | Supabase/Postgres, migraciones 0001–0006 en `supabase/migrations/` |
 | Tenancy | **Un solo salon.** No hay columna de tenant en ninguna tabla |
-| Python | `services/api/` **no existe todavia** |
+| Python | FastAPI en `services/api/`; modulo de entrenamiento offline en `services/ml/` |
 | Tests | No hay runner configurado en `frontend/package.json` |
 | Specs | OpenSpec en `openspec/`, CLI via `npx openspec` |
 | Rama base | `develop`, no `main` |
@@ -210,6 +210,7 @@ nadie detecta hasta el merge.
 | `supabase/migrations/` | nv-supabase |
 | `services/api/app/` salvo `vision/` | nv-fastapi |
 | `services/api/app/vision/` | nv-vision |
+| `services/ml/` | nv-fastapi |
 | CI, Docker, Vercel | nv-devops |
 | nada (solo lectura) | nv-tech-lead, nv-qa, nv-rls-auditor |
 

@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from ..repositories import ventas
 from ..schemas.reportes import ErrorReporte, ReporteVentas
-from ..services import reportes_ventas
+from ..services import comparacion_modelos, reportes_ventas
 
 router = APIRouter(prefix="/reportes", tags=["reportes"])
 
@@ -30,12 +30,18 @@ def ahora() -> datetime:
     responses={estado: {"model": ErrorReporte} for estado, _ in FALLOS.values()},
 )
 def reporte_ventas(request: Request) -> ReporteVentas:
-    """Ventas mensuales, pronostico de 6 meses y productos a reponer. Solo personal (lo decide Supabase)."""
+    """Ventas mensuales, pronostico de 6 meses, productos a reponer y comparacion de modelos.
+
+    Solo personal (lo decide Supabase). La comparacion nunca produce 4xx/5xx: degrada.
+    """
     momento = ahora()
     try:
         token = ventas.token_de(request.headers.get("authorization"))
-        filas, productos = ventas.leer(request.app.state.supabase_publico, token, *reportes_ventas.ventana(momento))
+        filas, productos, entrenamiento = ventas.leer(
+            request.app.state.supabase_publico, token, *reportes_ventas.ventana(momento),
+        )
     except ventas.FalloDatos as exc:
         estado, detalle = FALLOS[exc.codigo]
         raise HTTPException(estado, detail=ErrorReporte(codigo=exc.codigo, detalle=detalle).model_dump()) from None
-    return reportes_ventas.generar(filas, productos, momento)
+    calculo = reportes_ventas.generar(filas, productos, momento)
+    return ReporteVentas(**dict(calculo), comparacion=comparacion_modelos.comparar(calculo, entrenamiento))

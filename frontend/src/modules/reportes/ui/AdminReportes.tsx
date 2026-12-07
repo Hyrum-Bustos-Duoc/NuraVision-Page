@@ -3,6 +3,7 @@ import { formatPrice, MONTHS_SHORT } from '@/shared/lib/format'
 import { Button, Card, EmptyState } from '@/shared/ui/ui'
 import { contenedorPanel, tabla } from '@/shared/ui/nv-estilos'
 import type { ErrorReportes, IndiceMes, MotivoFiabilidad, ReporteVentas } from '../application'
+import { ComparacionModelos } from './ComparacionModelos'
 import { GraficoVentas } from './GraficoVentas'
 import { useReporteVentas } from './useReporteVentas'
 
@@ -109,7 +110,13 @@ function Contenido({ reporte }: { reporte: ReporteVentas }) {
     )
   }
 
-  const { fiabilidad } = reporte
+  const { fiabilidad, comparacion } = reporte
+  // El estadistico ya es la linea y la banda del grafico (su pronostico es el
+  // de primer nivel, design.md 1.3): se superponen solo los demas modelos ok.
+  const comparados =
+    comparacion.estado === 'valida'
+      ? comparacion.datos.modelos.filter((m) => m.estado === 'ok' && m.id !== 'estadistico' && m.pronostico.length > 0)
+      : []
   return (
     <>
       {fiabilidad.nivel === 'baja' && (
@@ -131,8 +138,27 @@ function Contenido({ reporte }: { reporte: ReporteVentas }) {
         {reporte.pronostico.length === 0 && (
           <p className="mt-2 text-sm text-muted">Sin pronóstico: hace falta al menos 6 meses de historia.</p>
         )}
-        <GraficoVentas historico={reporte.historico} pronostico={reporte.pronostico} />
+        <GraficoVentas historico={reporte.historico} pronostico={reporte.pronostico} comparados={comparados} />
       </Card>
+
+      {comparacion.estado === 'valida' && (
+        <ComparacionModelos
+          comparacion={comparacion.datos}
+          usaDatosSinteticos={fiabilidad.motivos.includes('usa_datos_sinteticos')}
+        />
+      )}
+      {comparacion.estado === 'invalida' && (
+        <Card className="mt-6 p-6">
+          <h2 className="font-serif-display text-2xl text-ink">Comparación de modelos</h2>
+          <div className="mt-6">
+            <EmptyState
+              icon={AlertTriangle}
+              title="No se pudo leer la comparación de modelos"
+              description="El servicio envió los resultados del entrenamiento en un formato inesperado. El resto del reporte es correcto; prueba con «Actualizar» y, si sigue igual, avisa al equipo técnico."
+            />
+          </div>
+        </Card>
+      )}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <ListaMeses titulo="Mejores meses del año" meses={reporte.mejores_meses} />
