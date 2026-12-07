@@ -189,8 +189,17 @@ llevar al backtest solo el intento `ok` de menor `mae_interno` (empate: menor
 ### Requirement: Métricas y ganador
 MAE SHALL regir la selección; RMSE y MAPE SHALL calcularse como
 informativas y MAPE SHALL excluir los pares con real 0, según `design.md`
-§3.3. El ganador SHALL ser el de menor MAE entre los modelos `ok`, con el
-desempate del 1 % a favor del más simple (§3.5).
+§3.3. Entre los modelos `ok` con MAE, el ganador SHALL ser el primero en el
+orden `naive_estacional, estadistico, lstm, tcn` cuyo MAE sea igual al mínimo
+o lo supere en estrictamente menos del 1 % del mínimo (§3.5).
+
+#### Scenario: Desempate contra el mínimo
+- **WHEN** `naive_estacional` tiene MAE 1.009.000, `estadistico` 1.005.000 y `lstm` 1.000.000
+- **THEN** gana `naive_estacional`, porque está a menos del 1 % del mínimo, aunque `estadistico` esté más cerca
+
+#### Scenario: Exactamente el 1 %
+- **WHEN** `estadistico` tiene MAE 1.010.000 y `lstm` 1.000.000
+- **THEN** gana `lstm`: la diferencia no es estrictamente menor que el 1 % del mínimo
 
 #### Scenario: MAE, RMSE y MAPE
 - **WHEN** los reales son 100, 0 y 200 y las predicciones 110, 10 y 180
@@ -372,6 +381,10 @@ rendimiento con ventas reales.
 #### Scenario: Comparación malformada
 - **WHEN** la respuesta trae el resto del reporte válido pero `comparacion` no cumple el contrato
 - **THEN** el resto del reporte se muestra y solo el bloque de comparación muestra error
+
+#### Scenario: API sin campo `comparacion`
+- **WHEN** la respuesta trae el resto del reporte válido y no trae la clave `comparacion` (API anterior al despliegue de este cambio)
+- **THEN** el panel oculta el bloque de comparación, sin mensaje de error, y muestra el resto del reporte. Es una tolerancia deliberada del front aunque el contrato (`design.md` 1.3) declare el campo obligatorio
 
 #### Scenario: Actualizar no reentrena
 - **WHEN** el personal pulsa «Actualizar»

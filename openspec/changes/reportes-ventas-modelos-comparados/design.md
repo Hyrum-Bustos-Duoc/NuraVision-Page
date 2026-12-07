@@ -15,10 +15,23 @@ no cambia.
 Mismo patrón y mismos errores que `ventas_mensuales` (0027): `security
 invoker`, `stable`, `search_path = ''`, `es_staff()` antes de leer (`42501`),
 `22023` / `rango_invalido`, `execute` solo para `authenticated`, un único
-`jsonb`. **Misma definición de venta real** que `ventas_mensuales` (incluido
-`greatest(0, …)` por ítem de pedido); si una cambia, cambia la otra.
+`jsonb`. **Misma definición de venta real** que `ventas_mensuales`, copiada
+expresión por expresión en 0028; si una cambia, cambia la otra:
 
-Salida: una fila por (día, origen) **con ventas**, ascendente por día.
+- reserva con `estado <> 'cancelada'`, día = `reservas.fecha`, monto = precio
+  acordado de `detalles_extra.variante.precio` si es número en
+  `[0, 99999999.99]`, si no `servicios.precio_base`;
+- ítem de pedido con el pedido en `pagado`, `preparando`, `listo`,
+  `despachado` o `entregado`, día = `pedidos.creado_en` en hora de Chile,
+  monto = `greatest(0, precio_unitario × cantidad − descuento)` **por ítem**;
+- venta sintética, día = `ventas_sinteticas.fecha`, monto = `monto`.
+
+`monto` de la salida = `round(sum(...))` por (día, origen): se redondea la
+suma del día, no cada ítem.
+
+Salida: una fila por (día, origen) **con ventas**, ascendente por día y, dentro
+del día, la real (`sintetico = false`) antes que la sintética. Sin ventas en
+el rango: `[]`.
 
 ```json
 [{ "dia": "2026-11-28", "sintetico": true, "monto": 412000 }]
@@ -274,10 +287,21 @@ reporta, no se usa para elegir.
 
 ### 3.5 Ganador
 
-Entre los modelos con `estado = ok` y `mae` no nulo, gana el de menor MAE.
-**Desempate**: si la diferencia con el siguiente es menor que el 1 % del MAE
-menor, gana el más simple en el orden `naive_estacional < estadistico < lstm <
-tcn`. Una red tiene que mejorar a la línea base en al menos 1 % para ganar.
+Entre los modelos con `estado = ok` y `mae` no nulo, sea `menor` el MAE
+mínimo. Gana **el primero**, en el orden de simplicidad `naive_estacional,
+estadistico, lstm, tcn`, cuyo MAE cumpla `mae = menor` o `mae − menor < 0,01 ×
+menor`. Consecuencias que el texto anterior dejaba ambiguas:
+
+- Se compara cada modelo con el **mínimo**, no con «el siguiente»: con
+  `naive_estacional` 1.009.000, `estadistico` 1.005.000 y `lstm` 1.000.000
+  gana `naive_estacional`.
+- La desigualdad es **estricta**: un modelo a exactamente el 1 % del mínimo no
+  entra en el desempate y gana el de MAE mínimo. Una red tiene que mejorar al
+  más simple en al menos el 1 % del MAE de la red para ganar.
+- Con `menor = 0` solo empatan los de MAE 0, y gana el más simple de ellos.
+
+Mismo cálculo en `services/api/app/services/comparacion_modelos.py`
+(`_ganador`) y en `services/ml/ventas_ml/backtest.py` (`ganador`).
 Sin ningún modelo con MAE: `modelo_ganador = 'estadistico'`, `criterio =
 'sin_comparacion'`. Regla fijada el 2026-12-06, antes de cualquier corrida.
 La aplica la API (1.3) y, con los mismos números, el documento de la tabla
@@ -495,4 +519,9 @@ columna que declare a una mejor que la otra.
 - **Dos credenciales en la máquina de quien entrena** (sesión del personal
   para leer, service role para escribir). Nunca en el repo ni en logs.
 - **Despliegue**: la API cambia y su despliegue exige consentimiento
-  explícito sobre `feature/deploy-api-render`.
+  explícito sobre `feature/deploy-api-render`. Comprobado el 2026-12-07: esa
+  rama, la que Render despliega (último commit `c3896f0`, del 2026-12-05), no
+  contiene `GET /reportes/ventas` en absoluto (ni el endpoint de
+  `reportes-ventas-prediccion` ni `comparacion`). La tarea 7.1 lleva ambos
+  cambios a la vez y solo se ejecuta con consentimiento del usuario que nombre
+  esa rama.
