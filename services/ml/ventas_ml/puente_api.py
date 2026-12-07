@@ -17,6 +17,6 @@ if str(_API) not in sys.path:
     sys.path.append(str(_API))
 
 from app.schemas.reportes import FilaVenta  # noqa: E402
-from app.services.reportes_ventas import MAX_MESES, ZONA, generar  # noqa: E402
+from app.services.reportes_ventas import MAX_MESES, PESO_SINTETICO, ZONA, generar, ventana  # noqa: E402
 
-__all__ = ["FilaVenta", "MAX_MESES", "ZONA", "generar"]
+__all__ = ["FilaVenta", "MAX_MESES", "PESO_SINTETICO", "ZONA", "generar", "ventana"]
