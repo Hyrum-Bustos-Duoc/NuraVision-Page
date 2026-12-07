@@ -25,7 +25,7 @@ export const PROMPTS_DESTACADOS = [
 
 /** Preguntas de los links de Ayuda del footer. */
 export const PREGUNTAS_AYUDA = {
-  despacho: '¿Cómo son los despachos y retiros?',
+  entrega: '¿Cómo funcionan el retiro y la entrega?',
   devoluciones: '¿Cómo son los cambios y devoluciones?',
   cancelacion: '¿Cuál es la política de cancelación?',
 } as const
@@ -164,7 +164,7 @@ export function responder(entrada: string, contexto: ContextoNuria): RespuestaNu
       mensaje: {
         texto: `Listo, agregué ${slugs.length} ${slugs.length === 1 ? 'producto' : 'productos'} a tu carrito.`,
         acciones: ['ver-carrito', 'ir-a-pagar'],
-        chips: ['¿Cómo es el despacho?', 'Reservar una hora'],
+        chips: ['¿Cómo es la entrega?', 'Reservar una hora'],
       },
     }
   }
@@ -189,11 +189,13 @@ export function responder(entrada: string, contexto: ContextoNuria): RespuestaNu
   }
 
   // 3. Entrega
+  // 'envio' y 'despacho' siguen como disparadores aunque no haya despacho: quien
+  // lo pregunte tiene que recibir el "no" y las dos opciones reales.
   if (contiene(t, ['envio', 'despacho', 'retiro', 'entrega', 'llega'])) {
     return {
       mensaje: {
         texto:
-          'Tienes tres opciones: despacho en 24–72 h (gratis sobre $40.000 en Viña del Mar y Valparaíso), retiro gratis en el estudio en 2 horas, o te lo entregamos en tu próxima cita.',
+          'No hacemos despacho a domicilio. Puedes retirar gratis en el estudio (listo en 2 horas) o te lo entregamos en tu próxima cita.',
         chips: ['Reservar una hora', 'Ver mi carrito'],
       },
     }
@@ -205,7 +207,7 @@ export function responder(entrada: string, contexto: ContextoNuria): RespuestaNu
       mensaje: {
         texto:
           'Puedes cambiar o devolver productos sin abrir dentro de 10 días desde que los recibes. Escríbenos por WhatsApp o tráelos al estudio con tu número de pedido.',
-        chips: ['¿Cómo es el despacho?', 'Ver mi carrito'],
+        chips: ['¿Cómo es la entrega?', 'Ver mi carrito'],
       },
     }
   }
@@ -266,7 +268,7 @@ export function responder(entrada: string, contexto: ContextoNuria): RespuestaNu
     const sugerido = buscarServicio(contexto, definicion.servicio)
     const chips = productos.length > 0 ? ['Agregar todo al carrito'] : []
     if (sugerido) chips.push(`Reservar ${sugerido.nombre.toLowerCase()}`)
-    chips.push('¿Cómo es el despacho?')
+    chips.push('¿Cómo es la entrega?')
     return {
       recomendacion: productos,
       mensaje: { texto: definicion.texto, productos, chips },
@@ -298,7 +300,7 @@ export function respuestaUpsell(producto: { slug: string; nombre: string }): Res
   return {
     recomendacion: [producto.slug],
     mensaje: {
-      texto: `¿Te dejo listo el ${producto.nombre} para entregártelo en tu cita? Así mantienes el resultado en casa, sin despacho.`,
+      texto: `¿Te dejo listo el ${producto.nombre} para entregártelo en tu cita? Así mantienes el resultado en casa, sin un viaje aparte al estudio.`,
       productos: [producto.slug],
       paraLaCita: true,
       chips: ['No, gracias', 'Ir a pagar'],

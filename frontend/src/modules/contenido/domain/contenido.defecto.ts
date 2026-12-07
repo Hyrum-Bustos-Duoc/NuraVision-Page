@@ -50,7 +50,6 @@ export const CONTENIDO_POR_DEFECTO: ContenidoSitio = {
     titulo: 'El ritual continúa en casa',
     enlace: 'Ver toda la tienda →',
     entregas: [
-      { titulo: 'Despacho en 24–72 h', detalle: 'Gratis sobre $40.000 en Viña del Mar y Valparaíso' },
       { titulo: 'Retiro en el estudio', detalle: 'Listo en 2 horas, sin costo' },
       { titulo: 'Entrega en tu cita', detalle: 'Te lo dejamos listo para tu próxima reserva' },
     ],
