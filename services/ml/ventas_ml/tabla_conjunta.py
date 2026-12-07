@@ -40,13 +40,26 @@ AVISOS_SALUD = [
     ("Metricas OOF sobre recortes web de una sola una (Kaggle `arthitaya/nail-dataset`, licencia «Unknown»): "
      "no dicen como se comporta el modelo con fotos de celular.", "parrilla-cabezal.md"),
     ("Observación estética orientativa. No es un diagnóstico médico.", "modelo-forma.md"),
+    ("Las métricas **no condicionan la instalación** (U.6: se instala siempre) y **no miden fotos de clientas**.",
+     "modelo-forma.md"),
+    ("**⚠ La precisión a 0.60 en val es 0.678 < 0.80.**", "modelo-forma.md"),
 ]
+
+# No se cita el F1 de test 0,678 de estado_clinico: sale de la FICHA del modelo,
+# que no es una de las fuentes que fija design.md §8 (decision revisable, 2026-12-07).
 
 AVISO_SINTETICO = (
     "**Aviso: datos sinteticos.** La serie se genero con nivel x estacionalidad semanal x "
     "estacionalidad anual x ruido, casi la misma forma que ajusta el modelo estadistico. Que un "
     "modelo gane aqui demuestra que el metodo de comparacion funciona, no como rinde con ventas reales: "
-    "el modelo pudo aprender la formula que genero los datos."
+    "cualquier modelo pudo aprender la fórmula que generó los datos; el orden de esta tabla no anticipa "
+    "el orden con datos reales. Ninguna cifra de esta sección proviene de ventas reales del salón."
+)
+
+AVISO_NO_REPRODUCIBLE = (
+    "**Version no reproducible:** la corrida se hizo con cambios sin commitear, así que el commit citado no "
+    "contiene el código ejecutado. Para regenerarla, con `git status --porcelain -- services/ml "
+    "services/api/app` vacío: `cd services/ml && .venv/bin/python -m ventas_ml --fuente sintetica`."
 )
 
 NOMBRES = {"naive_estacional": "Naive estacional", "estadistico": "Estadistico (API)",
@@ -74,9 +87,12 @@ def generar_documento(artefacto: dict, dias: int) -> str:
         "Generado por `python -m ventas_ml` desde el artefacto de una corrida "
         "(design.md §8 de `openspec/changes/reportes-ventas-modelos-comparados`). No editar a mano.",
         "",
-        "**Las dos tareas no son comparables.** Ventas es regresion de una serie temporal (error en pesos); "
-        "el CNN es clasificacion de imagenes (F1, exactitud). Distintos datos, distintas metricas y distinto "
-        "tipo de salida: este documento no declara a una mejor que la otra.",
+        "**Las dos tareas no son comparables.** Ventas es regresión de una serie temporal (MAE, RMSE en pesos; "
+        "MAPE en %). Su precisión, recall y F1 son **binarios**, de la clase «el mes siguiente sube», sobre 42 "
+        "pares mes a mes que se solapan entre orígenes. El CNN es clasificación de imágenes y su F1 es **macro "
+        "multiclase** sobre fotos. Comparten nombre, no definición: un F1 de ventas y uno del CNN no se pueden "
+        "poner lado a lado. Distintos datos, métricas y tipo de salida: este documento no declara a una mejor "
+        "que la otra.",
         "",
         "## Ventas (regresion de series)",
         "",
@@ -85,6 +101,8 @@ def generar_documento(artefacto: dict, dias: int) -> str:
         f"- Dias de historia diaria: {dias}. Backtest: 7 origenes x 6 meses = 42 pares.",
         "",
     ]
+    if artefacto["version"].endswith("+cambios"):
+        lineas += [AVISO_NO_REPRODUCIBLE, ""]
     if artefacto["fuente"] == "sintetica":
         lineas += [AVISO_SINTETICO, ""]
     lineas += [

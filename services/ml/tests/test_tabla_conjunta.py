@@ -71,3 +71,12 @@ def test_sin_ranking_entre_tareas():
 def test_aviso_sintetico():
     assert "demuestra que el metodo de comparacion funciona" in generar_documento(_artefacto("sintetica"), 1826)
     assert "demuestra que el metodo" not in generar_documento(_artefacto("supabase"), 1826)
+
+
+def test_version_no_reproducible():
+    artefacto = _artefacto("sintetica")
+    assert "Version no reproducible" not in generar_documento(artefacto, 1826)
+    artefacto["version"] = "python 3.14.4; torch 2.9.0; optuna 4.5.0; b807620+cambios"
+    documento = generar_documento(artefacto, 1826)
+    assert "**Version no reproducible:** la corrida se hizo con cambios sin commitear" in documento
+    assert "`cd services/ml && .venv/bin/python -m ventas_ml --fuente sintetica`" in documento
