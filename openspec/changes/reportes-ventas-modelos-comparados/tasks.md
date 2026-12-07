@@ -9,8 +9,15 @@ decisiones en `design.md` §7. La verificación de cada tarea la ejecuta nv-qa
 
 **Qué depende de 0.1** (base, API, front y archivo): 2.1, 2.2, 3.8, 3.12,
 4.1, 5.1, 6.1, 7.1, 8.2, 9.2.
-**Qué no depende de 0.1 y puede empezar ya** (módulo `services/ml/` con la
-fuente sintética): 1.1, 3.1–3.7, 3.9–3.11, 8.1, 9.1.
+**Qué depende del código de 0.1 aunque no de la base:** 3.3–3.7, 3.9–3.11 y
+8.1. La 3.3 importa la función de cálculo de
+`services/api/app/services/reportes_ventas.py` (`design.md` §7 D4), que solo
+existe en `feature/reportes-ventas` y en las ramas apiladas sobre ella, no en
+`develop` (comprobado 2026-12-06); el resto la arrastra.
+**Qué no depende de 0.1 y puede empezar ya:** 1.1, 3.1, 3.2, 9.1.
+
+La rama de `services/ml/` se apila sobre `feature/reportes-ventas` y se
+rebasea sobre `develop` cuando 0.1 entre a `develop`.
 
 ## 0. Prerrequisitos (no son tareas de este cambio)
 
@@ -21,12 +28,14 @@ fuente sintética): 1.1, 3.1–3.7, 3.9–3.11, 8.1, 9.1.
 
 ## 1. Enrutado
 
-- [ ] 1.1 **(nv-tech-lead)** Confirmar la ruta `services/ml/` y su dueño
+- [x] 1.1 **(nv-tech-lead)** Confirmar la ruta `services/ml/` y su dueño
   nv-fastapi (`design.md` §7, Q5). Criterio: la ruta elegida no está bajo
   `services/api/app/` ni `services/api/scripts/`, no la copia el
-  `Dockerfile` de la API, y tiene un único dueño. Si elige otra ruta, nv-pm
-  sustituye `services/ml/` en los cuatro artefactos de este cambio antes de
-  3.1. Depende de: nada.
+  `Dockerfile` de la API, y tiene un único dueño. Depende de: nada.
+  **Hecha 2026-12-06:** nv-tech-lead confirma `services/ml/` con dueño
+  nv-fastapi; `.gitignore` propio por servicio; la lógica de la API se
+  importa con `pythonpath = . ../api` en la configuración de pytest; el
+  entorno de `services/ml/` fija `pydantic==2.14.3`.
 
 ## 2. Base de datos (depende de 0.1)
 
@@ -163,7 +172,7 @@ fuente sintética): 1.1, 3.1–3.7, 3.9–3.11, 8.1, 9.1.
 
 ## 9. Documentación y cierre
 
-- [ ] 9.1 **(nv-pm)** Registrar en `.claude/agents/_SHARED.md` §9 la ruta
+- [x] 9.1 **(nv-pm)** Registrar en `.claude/agents/_SHARED.md` §9 la ruta
   confirmada en 1.1 con su dueño. Criterio: la tabla de dueños tiene una fila
   para esa ruta y ninguna otra fila la cubre. Depende de: 1.1.
 

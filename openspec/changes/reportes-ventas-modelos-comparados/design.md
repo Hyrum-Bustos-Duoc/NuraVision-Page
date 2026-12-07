@@ -423,7 +423,7 @@ con 36 meses. La automatización queda fuera de alcance.
 
 Del usuario, confirmadas: Q1 offline; Q2 diaria con calendario; Q4 LSTM + TCN
 con las dos líneas base; Q5 módulo propio, propuesta `services/ml/` con dueño
-nv-fastapi, **ruta final la confirma nv-tech-lead** (tarea 1.1); Q3 se
+nv-fastapi, **confirmada por nv-tech-lead el 2026-12-06** (tarea 1.1); Q3 se
 resuelve como **monolito modular**: `services/ml/` solo se comunica en
 ejecución con el resto por `entrenamientos_ventas`; el endpoint sigue en la
 API actual y el front lo llama como hoy.
@@ -443,7 +443,10 @@ Valores por defecto fijados por el orquestador y por nv-pm el 2026-12-06,
   `estadistico` y `historico[].monto_modelo` salen de la función pública de
   cálculo del reporte de `services/api/app/`. Es una dependencia de código en
   tiempo de entrenamiento, no comunicación en ejecución, así que no rompe el
-  monolito modular de Q3. Alternativa descartada: copiar el modelo en
+  monolito modular de Q3. Esa función vive en
+  `services/api/app/services/reportes_ventas.py`, que llega con 0.1 y aún no
+  está en `develop`: la rama de `services/ml/` se apila sobre
+  `feature/reportes-ventas` y se rebasea cuando 0.1 entre. Alternativa descartada: copiar el modelo en
   `services/ml/` con un test de paridad (dos copias que divergen al primer
   ajuste del estadístico). La huella, en cambio, se implementa en cada lado
   (es una fórmula de una línea fijada con un vector de prueba, §1.4) para no
