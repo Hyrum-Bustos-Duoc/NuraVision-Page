@@ -55,7 +55,7 @@ fallar.
 
 #### Scenario: Sin fuente
 - **WHEN** se ejecuta sin `--fuente` o con un valor distinto de `supabase` y `sintetica`
-- **THEN** termina con error de uso y código distinto de 0, sin entrenar ni escribir nada
+- **THEN** termina con error de uso y código 2, sin entrenar ni escribir nada
 
 #### Scenario: Ningún secreto en la salida
 - **WHEN** se ejecuta con la service role y la sesión en variables de entorno
@@ -63,24 +63,49 @@ fallar.
 
 ### Requirement: Fuente Supabase
 Con `--fuente supabase`, el script SHALL leer `ventas_diarias` y
-`ventas_mensuales` con la sesión del personal, aplicar la mezcla diaria de
-`design.md` §2.1 e insertar la fila con la service role si está disponible.
+`ventas_mensuales` con la sesión del personal (`SUPABASE_ANON_KEY` +
+`SUPABASE_ACCESS_TOKEN`), comprobar el cuadre diario-mensual antes de
+entrenar, aplicar la mezcla diaria de `design.md` §2.1 e insertar la fila con
+la service role si está disponible, y SHALL terminar con los códigos de
+salida de `design.md` §7 D9. La lectura MUST NOT hacerse con la service role:
+`es_staff()` mira `app_metadata` del JWT y la service role no lo trae
+(`42501`, `design.md` §7 D8).
 
 #### Scenario: Sin sesión del personal
-- **WHEN** falta la variable de entorno de la sesión
-- **THEN** termina con error antes de entrenar y no escribe fila ni JSON
+- **WHEN** falta `SUPABASE_ANON_KEY` o `SUPABASE_ACCESS_TOKEN`
+- **THEN** termina con código 2 antes de entrenar y no escribe fila ni JSON
+
+#### Scenario: Historia insuficiente
+- **WHEN** `historico` tiene menos de 36 meses
+- **THEN** termina con código 1 y no escribe fila ni JSON
+
+#### Scenario: Lectura fallida o descuadre
+- **WHEN** falla la lectura de `ventas_diarias` o `ventas_mensuales`, o la suma mensual de la serie diaria mezclada se aleja del `monto_modelo` del mes más de 1 peso por día del mes
+- **THEN** termina con código 3 sin entrenar, nombra los meses descuadrados si los hay, y no escribe fila ni JSON
 
 #### Scenario: Sin service role
 - **WHEN** hay sesión pero no service role
 - **THEN** escribe el JSON local con `fuente = 'supabase'` y termina con código 0
 
+#### Scenario: Inserción correcta
+- **WHEN** la inserción en `entrenamientos_ventas` tiene éxito
+- **THEN** termina con código 0 y no escribe JSON local en `services/ml/salidas/`
+
 #### Scenario: Inserción fallida
 - **WHEN** la inserción en `entrenamientos_ventas` falla
-- **THEN** escribe el JSON local, informa el error y termina con código distinto de 0
+- **THEN** escribe el JSON local, informa el error y termina con código 4
 
 #### Scenario: Mezcla diaria cuadra con el mes
 - **WHEN** se suman por mes los días mezclados
 - **THEN** cada suma difiere del `monto_modelo` del mes en a lo sumo 1 peso por día del mes
+
+#### Scenario: Error de torch controlado
+- **WHEN** el entrenamiento de una red lanza `RuntimeError` de `torch`
+- **THEN** ese entrenamiento queda como fallido de forma controlada (intento `fallido` o modelo en `null`) y la corrida sigue
+
+#### Scenario: Error de programación no se esconde
+- **WHEN** el entrenamiento de una red lanza un error de programación (por ejemplo `TypeError` o `KeyError`)
+- **THEN** la corrida aborta con ese error y no escribe un artefacto con el modelo en `null`
 
 ### Requirement: Ventas diarias solo para el personal
 La base SHALL ofrecer `ventas_diarias(p_desde, p_hasta)` con la salida de
@@ -290,6 +315,10 @@ declarar a uno mejor que el otro ni volver a medir el CNN.
 #### Scenario: Aviso sintético
 - **WHEN** el artefacto usado tiene `fuente = 'sintetica'`
 - **THEN** el bloque de ventas lleva el aviso de que ganar sobre datos sintéticos demuestra el método y no el rendimiento con ventas reales
+
+#### Scenario: Cifras reales fuera de git
+- **WHEN** se genera el documento desde una corrida `--fuente supabase`
+- **THEN** se escribe en `services/ml/salidas/` y `git status` no muestra ningún archivo nuevo ni modificado en `docs/`
 
 ### Requirement: Runbook ejecutable
 El módulo SHALL tener un runbook que permita a otra persona ejecutar la

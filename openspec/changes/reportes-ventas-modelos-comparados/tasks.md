@@ -19,6 +19,24 @@ existe en `feature/reportes-ventas` y en las ramas apiladas sobre ella, no en
 La rama de `services/ml/` se apila sobre `feature/reportes-ventas` y se
 rebasea sobre `develop` cuando 0.1 entre a `develop`.
 
+## Pendiente del lado del usuario (estado al 2026-12-07)
+
+Nada de esto lo puede hacer un agente: requiere credenciales reales o
+consentimiento explícito. En orden:
+
+1. Aplicar la migración 0028 al Supabase real y comprobar
+   `has_table_privilege('service_role', 'public.entrenamientos_ventas',
+   'insert')` (2.2).
+2. Ejecutar `--fuente supabase` con las credenciales propias siguiendo el
+   runbook (corrida de ~1 h 45 min; códigos de salida en `design.md` §7 D9).
+3. Regenerar la tabla conjunta con el árbol limpio para que `version` sea
+   reproducible (3.11).
+4. 7.1 (Render), solo con consentimiento explícito sobre
+   `feature/deploy-api-render`.
+
+Siguen abiertas también 0.1 y 9.2 (dependen de archivar
+`reportes-ventas-prediccion`). Este cambio no se archiva hasta entonces.
+
 ## 0. Prerrequisitos (no son tareas de este cambio)
 
 - [ ] 0.1 `reportes-ventas-prediccion` mergeado a `develop` y archivado (su
@@ -46,11 +64,18 @@ rebasea sobre `develop` cuando 0.1 entre a `develop`.
   ejecutados en base local con la salida pegada. Depende de: 0.1.
   **Hecha 2026-12-07** (`ded6ea2`, migración 0028). La salida de los escenarios en base local no está versionada; la cubre 8.2.
 
-- [ ] 2.2 **(nv-rls-auditor)** Auditar 2.1: `es_staff()` antes de leer;
+- [x] 2.2 **(nv-rls-auditor)** Auditar 2.1: `es_staff()` antes de leer;
   invoker; `search_path = ''`; `execute` revocado a `public` y `anon`; la
   tabla sin `insert`/`update`/`delete` para `anon` ni `authenticated`; ningún
   privilegio existente cambia. Criterio: sin hallazgos bloqueantes, o
   devueltos a nv-supabase. Depende de: 2.1.
+  **Hecha 2026-12-07:** veredicto `safe`. Un hallazgo `low` (`entrenado_en`
+  sin tope) resuelto con `CHECK (entrenado_en <= now() + interval '1 day')`
+  dentro de 0028. **0028 aún no está aplicada en ningún Supabase real.** El
+  `insert` de `service_role` sobre la tabla no lo concede 0028: depende de
+  los privilegios por defecto de Supabase; se comprueba en el proyecto real
+  con `select has_table_privilege('service_role',
+  'public.entrenamientos_ventas', 'insert')` (debe dar `true`).
 
 ## 3. Módulo de entrenamiento `services/ml/` (dueño nv-fastapi, ruta según 1.1)
 
@@ -95,11 +120,15 @@ rebasea sobre `develop` cuando 0.1 entre a `develop`.
   escenarios de «Ejecución sin credenciales». Depende de: 3.4, 3.6.
   **Hecha 2026-12-07** (`f3c5772`, `8b1823d`).
 
-- [ ] 3.8 **(nv-fastapi, depende de 0.1)** `--fuente supabase`: lectura de
+- [x] 3.8 **(nv-fastapi, depende de 0.1)** `--fuente supabase`: lectura de
   `ventas_diarias` y `ventas_mensuales` con sesión del personal, mezcla
   diaria (§2.1) e inserción de la fila con la service role. Criterios:
   escenarios de «Fuente Supabase» contra base local. Primera corrida real
   solo después de 2.2. Depende de: 2.2, 3.7.
+  **Hecha 2026-12-07** (`fb92e3f`, `bdf6a42`), contra base local.
+  Decisiones de lectura, códigos de salida, cuadre y destino del documento:
+  `design.md` §7, D8–D13. La corrida real completa con redes sobre datos de
+  la base **no** se ha ejecutado (ver «Pendiente del lado del usuario»).
 
 - [x] 3.9 **(nv-fastapi)** Suite pytest de no fuga temporal: la
   perturbación posterior al corte aplicada a los 4 modelos, al escalado y a
@@ -115,16 +144,25 @@ rebasea sobre `develop` cuando 0.1 entre a `develop`.
   `sintetica` y con las cifras del CNN leídas de `services/vision/docs/`.
   Criterios: escenarios de «Tabla conjunta con el CNN de salud». Depende de:
   3.7.
-  **Hecha 2026-12-07** (`8b1823d`, `4bba378`). Falta la revisión de 3.11.
+  **Hecha 2026-12-07** (`8b1823d`, `4bba378`, `9f9cecd`).
 
-- [ ] 3.11 **(nv-vision, solo lectura)** Revisar que cada cifra del CNN en el
+- [x] 3.11 **(nv-vision, solo lectura)** Revisar que cada cifra del CNN en el
   documento de 3.10 coincide con su fuente y lleva sus avisos. Criterio:
   lista de discrepancias vacía, o devuelta a nv-fastapi con archivo y
   sección. No escribe en `services/ml/`. Depende de: 3.10.
+  **Hecha 2026-12-07:** 5 hallazgos. Aplicados el 1, 3, 4 y 5 (`9f9cecd`).
+  **Descartado el 2** (citar el F1 de test 0,678 de `estado_clinico`):
+  sale de la FICHA del modelo, que no es fuente de `design.md` §8; citarla
+  ampliaría las fuentes del documento sin decisión. Estado del documento:
+  `docs/tabla-conjunta.md` sigue con la corrida **sintética anterior** y
+  `version` `6fd1355+cambios` (no reproducible) hasta regenerarlo con el
+  árbol limpio (corrida sintética de ~1 h 46 min).
 
-- [ ] 3.12 **(nv-fastapi, depende de 0.1)** Runbook de la corrida mensual
+- [x] 3.12 **(nv-fastapi, depende de 0.1)** Runbook de la corrida mensual
   (`design.md` §6.3). Criterios: escenario «Runbook ejecutable». Depende de:
   3.8.
+  **Hecha 2026-12-07** (`b807620`). El escenario «Seguir el runbook al pie
+  de la letra» contra un Supabase real queda sin verificar.
 
 ## 4. API (depende de 0.1)
 
@@ -139,13 +177,14 @@ rebasea sobre `develop` cuando 0.1 entre a `develop`.
 
 ## 5. Contrato (depende de 0.1)
 
-- [ ] 5.1 **(nv-contracts)** Salida real de 2.1, fila escrita por 3.8, JSON de
+- [x] 5.1 **(nv-contracts)** Salida real de 2.1, fila escrita por 3.8, JSON de
   3.7, Pydantic de 4.1 y tipo TS de 6.1 coinciden con `design.md` §1 campo a
   campo (nulabilidad, enteros, enumerados, orden de `modelos`, huella).
   Criterio: lista de discrepancias vacía o devuelta a cada dueño. Depende
   de: 3.8, 4.1.
-  **Parcial 2026-12-07:** revisión hecha sin fila real; falta repetirla con
-  la fila que escriba 3.8 cuando exista.
+  **Hecha 2026-12-07:** primera pasada sin fila real; repetida con una fila
+  insertada por el script contra PostgREST local (nv-qa). `entrenado_en`
+  llega como `2026-12-07T14:07:48+00:00`. Sin discrepancias.
 
 ## 6. Frontend (depende de 0.1)
 
@@ -171,20 +210,39 @@ rebasea sobre `develop` cuando 0.1 entre a `develop`.
 
 ## 8. QA
 
-- [ ] 8.1 **(nv-qa)** Verificar el módulo `services/ml/` con la fuente
+- [x] 8.1 **(nv-qa)** Verificar el módulo `services/ml/` con la fuente
   sintética: todos los escenarios de 3.1–3.7 y 3.9–3.10. Atacar: dos
   corridas con la misma semilla, semilla distinta, perturbación posterior al
   corte, una red que diverge, sin variables de entorno, carpeta de salidas
   inexistente, `--fuente` ausente o inválida. Criterio: reporte con pasos de
   reproducción de cada fallo, o todo en pass con evidencia. Depende de:
   3.9, 3.11.
+  **Hecha 2026-12-07** (nv-qa). Recall 0,94 idéntico en los 4 modelos
+  revisado y correcto: 17 subidas reales en 42 pares, cada modelo detecta
+  16; `naive_estacional` y `estadistico` fallan el mismo par (origen
+  2025-11, h=2, enero de 2026).
 
-- [ ] 8.2 **(nv-qa)** Verificar de punta a punta contra base local, una
+- [x] 8.2 **(nv-qa)** Verificar de punta a punta contra base local, una
   corrida real `--fuente supabase`, API local y panel. Atacar: tabla vacía,
   fila de otro mes, fila con NaN y con `monto_min > monto`, JSON sin un
   modelo, fila sin `busqueda`, Supabase lento en la tercera lectura, permisos
   (anon, clienta, profesional). Criterio: reporte con pasos de reproducción
   de cada fallo, o todo en pass con evidencia. Depende de: 3.12, 6.1, 7.1.
+  **Hecha 2026-12-07 contra base local, con alcance reducido** (nv-qa):
+  - cuadre `ventas_diarias` vs `ventas_mensuales`: 39 pares (mes, origen),
+    diferencia máxima 0;
+  - RLS por PostgREST en `entrenamientos_ventas`: INSERT anon 401,
+    clienta/profesional/staff 403, service role 201; SELECT staff 200,
+    clienta y profesional `[]`; PATCH y DELETE 403;
+  - huella del script = huella de la API (fila `ok`), y la fila pasa a
+    `obsoleto` al cambiar una venta;
+  - `GET /reportes/ventas`: 13 casos de degradación en pass;
+  - panel con respuestas reales de la API: 7 tests (`33fb97f`).
+
+  **No verificado** (no marcar como hecho en otro sitio): la corrida real
+  de ~1 h 45 min con `--fuente supabase` y redes sobre datos de la base; un
+  Supabase real (GoTrue, Kong, zona horaria, privilegios por defecto); el
+  panel en un navegador real; y todo lo que depende de 7.1 (Render).
 
 ## 9. Documentación y cierre
 

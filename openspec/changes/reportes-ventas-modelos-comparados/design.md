@@ -56,7 +56,7 @@ fila salvo `id`, más `fuente`.
 | Columna / clave | Tipo | Regla |
 |---|---|---|
 | `id` | `bigint` identidad | solo en la fila |
-| `entrenado_en` | `timestamptz not null` | fin de la corrida, ISO 8601 con zona |
+| `entrenado_en` | `timestamptz not null` | fin de la corrida, ISO 8601 con zona (PostgREST la devuelve como `2026-12-07T14:07:48+00:00`); `CHECK (entrenado_en <= now() + interval '1 day')`, para que una fila con fecha futura no quede como «la más reciente» indefinidamente (hallazgo low de 2.2) |
 | `semilla` | `integer not null` | 20261206 (§6.1) |
 | `version` | `text not null` | contiene la versión de Python, de `torch`, de `optuna` y el commit corto del código ejecutado |
 | `corte` | `text not null` `YYYY-MM` | `U` al entrenar; en `sintetica`, siempre `2026-11` |
@@ -114,7 +114,10 @@ fila salvo `id`, más `fuente`.
 - Seguridad de la tabla: RLS activa; `select` para `authenticated` con
   `es_staff()`; ningún privilegio de escritura para `anon` ni
   `authenticated`. Escribe solo la service role, desde la máquina de quien
-  ejecuta el script. Nunca se actualiza ni se borra una fila desde la
+  ejecuta el script. 0028 no concede nada a `service_role`: su `insert`
+  depende de los privilegios por defecto de Supabase y se comprueba con
+  `has_table_privilege('service_role', 'public.entrenamientos_ventas',
+  'insert')`. Nunca se actualiza ni se borra una fila desde la
   aplicación; la API lee la de `entrenado_en` más reciente.
 - Retiro: la tabla no es referenciada por nadie; vaciarla deja la API en
   degradación (§5), no en error.
@@ -193,9 +196,15 @@ sin `--fuente` el script termina con error de uso y no escribe nada.
 ### 2.1 `--fuente supabase`
 
 - **Lectura**: `ventas_diarias` del primer día de `U−35` al último día de
-  `U`, y `ventas_mensuales` para `historico`. Requiere la sesión de una cuenta
-  del personal por variable de entorno; sin ella, termina con error, antes de
-  entrenar, y no escribe nada. Un día sin filas vale 0.
+  `U`, y `ventas_mensuales` para `historico`, con la sesión de una cuenta del
+  personal (`SUPABASE_ANON_KEY` + `SUPABASE_ACCESS_TOKEN`, §7 D8); sin ella,
+  termina con código 2, antes de entrenar, y no escribe nada. Un día sin
+  filas vale 0.
+- **Cuadre antes de entrenar** (§7 D10): la suma por mes de la serie diaria
+  ya mezclada se compara con `historico[].monto_modelo`; si algún mes se
+  aleja más de 1 peso por día del mes (la tolerancia del escenario «Mezcla
+  diaria cuadra con el mes»), termina con código 3 sin entrenar y nombra los
+  meses descuadrados.
 - **Mezcla real/sintético por día**: la regla de
   `reportes-ventas-prediccion/design.md` §2.1 aplicada a cada día según su
   mes (peso 0,3). Es lineal: la suma mensual de la serie diaria mezclada es el
@@ -232,8 +241,8 @@ sin `--fuente` el script termina con error de uso y no escribe nada.
   limita así (`MAX_MESES`); las redes, en cambio, ven toda la historia diaria
   `<=` origen. Es una asimetría deliberada: el `estadistico` medido es el que
   sirve la API, no uno mejorado para el backtest.
-- Si `historico` tiene menos de 36 meses, el script termina con error y no
-  escribe nada.
+- Si `historico` tiene menos de 36 meses, el script termina con código 1
+  (§7 D9) y no escribe nada.
 
 ## 3. Backtest y métricas
 
@@ -432,8 +441,10 @@ según el runbook; la pantalla muestra `entrenado_en`.
   artefacto como JSON en `services/ml/salidas/`, que git ignora, informa la
   ruta y termina con código 0. No falla por falta de credenciales de escritura.
 - Si la inserción en Supabase falla, escribe el JSON local, informa el error y
-  termina con código distinto de 0: el resultado no se pierde y el fallo no
-  pasa desapercibido.
+  termina con código 4: el resultado no se pierde y el fallo no pasa
+  desapercibido.
+- Si la inserción tiene éxito, **no** escribe JSON local (§7 D13).
+- Códigos de salida completos en §7 D9.
 
 ### 6.3 Runbook
 
@@ -479,11 +490,52 @@ Valores por defecto fijados por el orquestador y por nv-pm el 2026-12-06,
 - **D6. 20 intentos por red y los espacios de §4.2.**
 - **D7. Generador sintético sin tendencia**, §2.2.
 
+Fijadas al implementar 3.8 (2026-12-07):
+
+- **D8. Lee con la sesión del personal, escribe con la service role.** La
+  lectura usa `SUPABASE_ANON_KEY` + `SUPABASE_ACCESS_TOKEN` (JWT de una
+  cuenta del personal, vida ~60 min); la inserción usa la service role.
+  Motivo: `ventas_diarias` y `ventas_mensuales` llaman a `es_staff()`, que
+  mira `app_metadata` del JWT; el JWT de la service role no lo trae y la
+  lectura falla con `42501`. Descartado: leer con la service role (exigiría
+  tocar `es_staff()` o las funciones para dejar pasar a `service_role`,
+  ampliando quién lee ventas para ahorrar una variable de entorno).
+  Consecuencia: el token caduca; la lectura va al principio de la corrida,
+  así que basta con que sea válido al arrancar.
+- **D9. Códigos de salida.** `0` bien (fila insertada, o JSON local cuando
+  no hay service role o la fuente es `sintetica`); `1` historia insuficiente
+  (§2.3); `2` error de uso o faltan variables de entorno; `3` falla la
+  lectura o el cuadre diario-mensual (D10), sin entrenar; `4` falla el
+  INSERT (queda el JSON local, §6.2). Motivo: el runbook y quien lo ejecute
+  distinguen «no se entrenó» (1–3, repetir es barato) de «se entrenó y no
+  llegó» (4, no repetir ~1 h 45 min: subir el JSON).
+- **D10. Cuadre diario-mensual antes de entrenar.** Si las dos funciones
+  dejan de coincidir (por ejemplo, alguien cambia la definición de venta en
+  una y no en la otra, §1.1), las redes entrenarían con una serie y se
+  medirían contra otra. Comprobarlo cuesta dos lecturas ya hechas; no
+  comprobarlo cuesta una corrida larga con métricas sin sentido.
+- **D11. Con `--fuente supabase` el documento de la tabla conjunta se
+  escribe en `services/ml/salidas/`** (ignorada por git), no en `docs/`.
+  Motivo: contendría cifras de ventas reales del salón y no deben quedar
+  versionadas. El documento versionado en `docs/` (§8) solo se genera desde
+  la fuente `sintetica`.
+- **D12. Un `RuntimeError` de `torch` es un fallo controlado**
+  (`EntrenamientoFallido`: intento `fallido` o modelo en `null`, §4.1). Un
+  error de programación (`TypeError`, `KeyError`, etc.) **sigue subiendo a
+  propósito** y aborta la corrida: convertirlo en `null` escondería un bug
+  como si fuera una red que no converge.
+- **D13. INSERT con éxito no escribe JSON local.** La fila es la fuente de
+  verdad; un JSON duplicado en la máquina de quien entrena sería otra copia
+  de cifras reales sin uso.
+
 ## 8. Tabla conjunta con el CNN de salud
 
-Un documento markdown versionado, generado a partir de un artefacto de corrida
-(el de `--fuente sintetica` mientras no haya corrida real), con dos bloques
-separados:
+Un documento markdown generado a partir de un artefacto de corrida, con dos
+bloques separados. Solo se versiona el generado con `--fuente sintetica`; con
+`--fuente supabase` se escribe en `services/ml/salidas/` (§7 D11). Estado al
+2026-12-07: la copia versionada es de una corrida sintética anterior con
+`version` `6fd1355+cambios` (no reproducible) y debe regenerarse con el árbol
+limpio (~1 h 46 min).
 
 - **Ventas (regresión de series)**: los 4 modelos con MAE, RMSE, MAPE y
   precisión/recall/F1 de dirección; ganador según §3.5; `fuente`, `corte`,
