@@ -43,7 +43,8 @@ class Serie:
 
     def hasta(self, d: date) -> np.ndarray:
         """Dias <= d. Es la unica puerta de las redes a los datos: el corte de no fuga vive aqui."""
-        return self.montos[: self.indice(d) + 1]
+        # max(0, ...): con d anterior a `inicio` el corte seria negativo y contaria desde el final.
+        return self.montos[: max(0, self.indice(d) + 1)]
 
     def por_mes(self) -> dict[int, int]:
         totales: dict[int, int] = {}

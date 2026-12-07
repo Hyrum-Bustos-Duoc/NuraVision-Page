@@ -62,3 +62,10 @@ def test_solo_el_puente_importa_la_api():
     importadores = [p.name for p in (ML / "ventas_ml").glob("*.py")
                     if "from app" in p.read_text(encoding="utf-8") or "import app" in p.read_text(encoding="utf-8")]
     assert importadores == ["puente_api.py"]
+
+
+def test_hasta_antes_del_inicio_no_devuelve_dias():
+    serie = sintetica()
+    assert len(serie.hasta(serie.inicio - timedelta(days=1))) == 0
+    assert len(serie.hasta(serie.inicio - timedelta(days=400))) == 0
+    assert len(serie.hasta(serie.inicio)) == 1

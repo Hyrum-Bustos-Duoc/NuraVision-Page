@@ -120,7 +120,8 @@ def ganador(maes: dict[str, int | None]) -> str | None:
     if not validos:
         return None
     menor = min(validos.values())
-    return next(m for m in MODELOS if m in validos and validos[m] - menor < MARGEN_GANADOR * menor)
+    # `== menor` cubre el MAE 0: ningun margen es estrictamente menor que 0 y next() se agotaria.
+    return next(m for m in MODELOS if m in validos and (validos[m] == menor or validos[m] - menor < MARGEN_GANADOR * menor))
 
 
 def rango(predicciones: dict[int, list[float]], verdad: dict[int, int], pronostico: list[float],

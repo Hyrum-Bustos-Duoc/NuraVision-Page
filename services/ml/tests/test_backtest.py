@@ -89,10 +89,15 @@ def test_desempate_en_el_borde_del_1_por_ciento(estadistico_mae, esperado):
     assert ganador(maes) == esperado
 
 
-@pytest.mark.xfail(strict=True, raises=StopIteration,
-                   reason="ganador() con MAE minimo 0: 0 < 0.01 * 0 es falso para todos y next() se agota")
 def test_ganador_con_mae_cero():
     assert ganador({"naive_estacional": 0, "estadistico": 0, "lstm": 10, "tcn": None}) == "naive_estacional"
+
+
+def test_ganador_igual_que_la_api():
+    # Mismo caso en services/api/tests/test_comparacion_modelos.py::test_ganador: la API y el
+    # documento de §8 aplican la misma regla con codigo propio.
+    assert ganador({"naive_estacional": 1_009_000, "estadistico": None, "lstm": 1_005_000, "tcn": 1_000_000}) \
+        == "naive_estacional"
 
 
 def test_direccion_precision_y_recall_en_cero():
