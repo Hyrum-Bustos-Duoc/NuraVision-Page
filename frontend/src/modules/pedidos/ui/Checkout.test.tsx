@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import type { Producto } from '@/modules/tienda/domain/producto.types'
@@ -38,7 +38,6 @@ const PEDIDO: PedidoCreado = {
   id: '9',
   codigo: 'PD-0001',
   subtotal: 12000,
-  costoEnvio: 0,
   descuento: 0,
   total: 12000,
 }
@@ -68,16 +67,54 @@ vi.mock('@/modules/pagos/ui/usePagoWebpay', () => ({
   usePagoWebpay: () => ({ pagar, enviando: false, error: errorDeWebpay, yaPagado: false }),
 }))
 
-async function irAlPagoConRetiro(usuario: ReturnType<typeof userEvent.setup>) {
+function renderCheckout() {
   render(
     <MemoryRouter>
       <Checkout />
     </MemoryRouter>,
   )
-  // Retiro: es la entrega que permite "pagar en el estudio".
-  await usuario.click(screen.getByRole('radio', { name: /Retiro en Estudio Nura/ }))
+}
+
+async function irAlPagoConRetiro(usuario: ReturnType<typeof userEvent.setup>) {
+  renderCheckout()
+  // Sin tocar nada: el retiro es la entrega por defecto.
   await usuario.click(screen.getByRole('button', { name: 'Continuar al pago' }))
 }
+
+describe('Checkout: entrega sin despacho', () => {
+  beforeEach(() => {
+    crear.mockReset().mockResolvedValue(PEDIDO)
+    pagar.mockReset().mockResolvedValue(false)
+    errorDeWebpay = null
+  })
+
+  it('ofrece solo retiro y cita, con retiro elegido por defecto', () => {
+    renderCheckout()
+    const entregas = within(screen.getByRole('group', { name: 'Modo de entrega' })).getAllByRole('radio')
+    expect(entregas).toHaveLength(2)
+    expect(screen.getByRole('radio', { name: /Retiro en Estudio Nura/ })).toBeChecked()
+    expect(screen.queryByRole('radio', { name: /Despacho/ })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Comuna')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Calle y número')).not.toBeInTheDocument()
+  })
+
+  it('el resumen no tiene linea de envio y el total es el subtotal', () => {
+    renderCheckout()
+    const resumen = screen.getByRole('complementary')
+    expect(within(resumen).queryByText(/Envío|Despacho/)).not.toBeInTheDocument()
+    expect(within(resumen).getByText('Total').nextElementSibling).toHaveTextContent('$12.000')
+  })
+
+  it('con retiro se puede pagar en el estudio y el pedido sale como retiro', async () => {
+    const usuario = userEvent.setup()
+    await irAlPagoConRetiro(usuario)
+    await usuario.click(screen.getByRole('radio', { name: /Pagar en el estudio/ }))
+    await usuario.click(screen.getByRole('button', { name: 'Pagar $12.000' }))
+    expect(crear).toHaveBeenCalledWith(expect.objectContaining({ entrega: 'retiro', metodoPago: 'estudio' }))
+    expect(crear.mock.calls[0][0]).not.toHaveProperty('direccion')
+    expect(await screen.findByText('Pedido confirmado')).toBeInTheDocument()
+  })
+})
 
 describe('Checkout: Webpay que no abre', () => {
   beforeEach(() => {

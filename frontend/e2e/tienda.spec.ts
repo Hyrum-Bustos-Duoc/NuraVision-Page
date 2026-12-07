@@ -8,11 +8,12 @@ test.describe('tienda', () => {
 
     await page.getByRole('button', { name: 'Agregar Aceite de cutícula Nura al carrito' }).click()
     const carrito = page.getByRole('dialog', { name: 'Tu carrito' })
-    await expect(carrito).toContainText('Te faltan $30.100 para despacho gratis.')
+    await expect(carrito).not.toContainText(/despacho/i)
     await carrito.getByRole('button', { name: 'Ir a pagar' }).click()
 
     await expect(page.getByRole('heading', { name: '¿Cómo quieres recibirlo?' })).toBeVisible()
-    await page.getByText('Retiro en Estudio Nura').click()
+    // Retiro es la entrega por defecto: no hace falta elegirlo.
+    await expect(page.getByRole('radio', { name: /Retiro en Estudio Nura/ })).toBeChecked()
     await page.getByLabel('Nombre', { exact: true }).fill('Ana Pérez')
     await page.getByLabel('Correo', { exact: true }).fill('ana@correo.cl')
     await page.getByRole('button', { name: 'Continuar al pago' }).click()
@@ -29,22 +30,25 @@ test.describe('tienda', () => {
     const cuerpo = pedidos[0].postDataJSON()
     expect(cuerpo.p_items).toEqual([{ slug: 'aceite-de-cuticula-nura', cantidad: 1 }])
     expect(JSON.stringify(cuerpo)).not.toContain('9900')
-    expect(cuerpo).toMatchObject({ p_entrega: 'retiro', p_metodo_pago: 'estudio', p_direccion: null })
+    expect(cuerpo).toMatchObject({ p_entrega: 'retiro', p_metodo_pago: 'estudio' })
+    // Desde 0029 la base ignora direccion y comuna: el navegador ya no las manda.
+    expect(cuerpo).not.toHaveProperty('p_direccion')
+    expect(cuerpo).not.toHaveProperty('p_comuna')
   })
 
-  test('el despacho exige una comuna con cobertura', async ({ page }) => {
+  test('el checkout no ofrece despacho', async ({ page }) => {
     await simularTienda(page)
     await page.goto('/tienda/kit-ritual-manos')
+    await expect(page.getByText(/Despacho a domicilio/)).toHaveCount(0)
     await page.getByRole('button', { name: 'Comprar ahora' }).click()
 
-    await page.getByLabel('Nombre', { exact: true }).fill('Ana')
-    await page.getByLabel('Correo', { exact: true }).fill('ana@correo.cl')
-    await page.getByLabel('Calle y número').fill('Av. Uno 123')
-    await page.getByLabel('Comuna').fill('Santiago')
-    await page.getByRole('button', { name: 'Continuar al pago' }).click()
-
-    await expect(page.getByText('Por ahora despachamos solo en Viña del Mar y Valparaíso.')).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Pago' })).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: '¿Cómo quieres recibirlo?' })).toBeVisible()
+    const entregas = page.getByRole('group', { name: 'Modo de entrega' }).getByRole('radio')
+    await expect(entregas).toHaveCount(2)
+    await expect(page.getByRole('radio', { name: /Retiro en Estudio Nura/ })).toBeChecked()
+    await expect(page.getByText(/despacho/i)).toHaveCount(0)
+    await expect(page.getByLabel('Comuna')).toHaveCount(0)
+    await expect(page.getByLabel('Calle y número')).toHaveCount(0)
   })
 
   test('el filtro viaja en la URL', async ({ page }) => {

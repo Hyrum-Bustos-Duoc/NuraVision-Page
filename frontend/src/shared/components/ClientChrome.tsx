@@ -448,8 +448,8 @@ export function ClientFooter() {
               en el chat, asi que no hay dos versiones de la politica. */}
           <ColumnaFooter titulo="Ayuda">
             <li>
-              <button type="button" onClick={() => enviar(PREGUNTAS_AYUDA.despacho)} className={claseLinkFooter}>
-                Despachos y retiros
+              <button type="button" onClick={() => enviar(PREGUNTAS_AYUDA.entrega)} className={claseLinkFooter}>
+                Retiro y entrega
               </button>
             </li>
             <li>

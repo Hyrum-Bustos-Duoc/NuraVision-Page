@@ -3,6 +3,16 @@ import type { EntregaPedido, EstadoPedido, MetodoPagoPedido } from '@/shared/typ
 export type { EntregaPedido, EstadoPedido, MetodoPagoPedido }
 
 /**
+ * Entregas que se pueden pedir hoy.
+ *
+ * `despacho` sigue en el enum de la base porque hay pedidos historicos que lo
+ * usan (Postgres no permite quitar un valor de un enum sin recrear el tipo),
+ * pero desde 0029_tienda_sin_despacho.sql crear_pedido() lo rechaza. Por eso
+ * lo que se escribe usa este tipo y lo que se lee sigue usando EntregaPedido.
+ */
+export type EntregaTienda = Exclude<EntregaPedido, 'despacho'>
+
+/**
  * Lo que el navegador manda para crear un pedido.
  *
  * NO lleva precios a proposito: crear_pedido() los lee de la base. Mandarlos
@@ -13,10 +23,7 @@ export interface NuevoPedido {
   nombre: string
   email: string
   telefono?: string
-  entrega: EntregaPedido
-  /** Solo con despacho. */
-  direccion?: string
-  comuna?: string
+  entrega: EntregaTienda
   /** Solo con entrega en cita: la reserva propia donde se entrega. */
   reservaId?: string
   metodoPago: MetodoPagoPedido
@@ -27,7 +34,6 @@ export interface PedidoCreado {
   id: string
   codigo: string
   subtotal: number
-  costoEnvio: number
   descuento: number
   total: number
 }
@@ -39,7 +45,12 @@ export interface ItemPedido {
   descuento: number
 }
 
-/** Pedido leido de la base (panel del estudio). */
+/**
+ * Pedido leido de la base (panel del estudio).
+ *
+ * Conserva `direccion`, `comuna` y `costoEnvio`: los pedidos con despacho
+ * anteriores a 0029 siguen en la base y el panel tiene que poder mostrarlos.
+ */
 export interface Pedido {
   id: string
   codigo: string

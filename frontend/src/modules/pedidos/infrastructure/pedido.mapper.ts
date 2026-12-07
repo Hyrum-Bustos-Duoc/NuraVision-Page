@@ -3,7 +3,12 @@ import type { NuevoPedido, Pedido } from '../domain/pedido.types'
 
 type PedidoConItems = Tables<'pedidos'> & { pedido_items: Tables<'pedido_items'>[] | null }
 
-/** Argumentos de crear_pedido(). Los opcionales viajan como null, no se omiten. */
+/**
+ * Argumentos de crear_pedido(). Los opcionales viajan como null, no se omiten.
+ *
+ * p_direccion y p_comuna ya no se mandan: desde 0029 la funcion los ignora y
+ * guarda NULL. Siguen en su firma solo para no crear una sobrecarga.
+ */
 export function toArgumentosCrearPedido(nuevo: NuevoPedido) {
   return {
     p_items: nuevo.items.map((i) => ({ slug: i.slug, cantidad: i.cantidad })),
@@ -11,8 +16,6 @@ export function toArgumentosCrearPedido(nuevo: NuevoPedido) {
     p_email: nuevo.email.trim(),
     p_entrega: nuevo.entrega,
     p_metodo_pago: nuevo.metodoPago,
-    p_direccion: nuevo.entrega === 'despacho' ? (nuevo.direccion?.trim() ?? null) : null,
-    p_comuna: nuevo.entrega === 'despacho' ? (nuevo.comuna?.trim() ?? null) : null,
     p_reserva_id: nuevo.entrega === 'cita' && nuevo.reservaId ? Number(nuevo.reservaId) : null,
     p_telefono: nuevo.telefono?.trim() || null,
   }
