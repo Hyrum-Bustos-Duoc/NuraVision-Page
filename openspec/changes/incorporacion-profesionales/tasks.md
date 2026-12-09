@@ -1,0 +1,50 @@
+# Tasks
+
+## 1. Base de datos
+
+- [ ] 1.1 `nv-supabase` · En `supabase/migrations/0030_vinculo_cuenta_profesional.sql`, escribir el saneamiento por regla: retirar la clave `profesional_id` de `raw_app_meta_data` de las cuentas que tienen `es_staff` y comparten ficha con una cuenta que no lo tiene. Verificar que es idempotente ejecutándolo dos veces seguidas y comprobando que la segunda no altera ninguna fila.
+- [ ] 1.2 `nv-supabase` · En el mismo archivo y después del saneamiento, añadir la guarda que cuenta las fichas con más de una cuenta y lanza una excepción nombrando esos `profesional_id` si queda alguna. Verificar que falla introduciendo a propósito un segundo duplicado en una copia de la base y comprobando que la migración aborta con ese mensaje.
+- [ ] 1.3 `nv-supabase` · Crear el índice único parcial sobre `perfiles (profesional_id) where profesional_id is not null`, con su `comment` explicando que garantiza una cuenta por ficha. Verificar que un `insert` o `update` que deje dos filas con el mismo `profesional_id` falla, y que varias filas con `profesional_id` nulo se admiten sin problema.
+- [ ] 1.4 `nv-supabase` · Crear la política de auto-edición sobre `profesionales` (`for update`, `using` y `with check` iguales a `id = mi_profesional_id()`) y el `grant update (biografia, avatar_url, avatar_encuadre)`. Verificar con tres sesiones distintas que una profesional cambia su reseña, su foto y su encuadre; que el mismo intento sobre `activo`, `nombre` y `experiencia_anios` no altera el valor; que un encuadre fuera de rango lo rechaza el `check` de `0024`; y que una cuenta sin ficha no modifica ninguna fila.
+- [ ] 1.5 `nv-supabase` · Acotar el `grant` de `perfiles` a `(nombre, telefono)`, cerrando el hallazgo de `0017`. Verificar que el personal sigue corrigiendo nombre y teléfono y que un intento de escribir `rol`, `email` o `profesional_id` desde una sesión de personal es rechazado por privilegios.
+- [ ] 1.6 `nv-supabase` · Escribir el bloque de rollback comentado, incluyendo el `profesional_id` que el saneamiento retiró, para que se pueda restituir. Verificar que al ejecutarlo sobre la base saneada se recupera el estado previo, duplicado incluido.
+- [ ] 1.7 `nv-supabase` · Aplicar `0030` al proyecto y dejar pegada la salida del comando. Verificar que la consulta de duplicados devuelve 0 y que `perfiles` quedó sincronizada con los metadatos sin haberla escrito directamente.
+
+## 2. Edge Function de administración de cuentas
+
+- [ ] 2.1 `nv-fastapi` · En `supabase/functions/admin-cuentas/index.ts`, añadir la acción de cambio de rol reutilizando la puerta `es_staff` existente, traduciendo el rol a las dos marcas y enviándolas **siempre las dos**, con `null` la que no corresponda. Verificar con un descenso real que al releer los metadatos desde el servidor la marca anterior ya no está.
+- [ ] 2.2 `nv-fastapi` · En el mismo archivo, validar la ficha destino antes de escribir nada: que el rol esté en la lista cerrada, que un ascenso a profesional traiga ficha, que la ficha exista y que no tenga ya cuenta. Verificar que los cuatro rechazos devuelven mensajes distinguibles entre sí y que en ninguno de los cuatro cambia ningún metadato.
+- [ ] 2.3 `nv-fastapi` · En el mismo archivo, rechazar que una cuenta cambie su propio rol. Verificar que una cuenta con `es_staff` recibe el rechazo al intentarlo sobre sí misma y lo acepta al hacerlo sobre otra cuenta que también tiene `es_staff`.
+- [ ] 2.4 `nv-fastapi` · En el mismo archivo, añadir la comprobación de ficha ya tomada también a la acción de alta, que hoy no la hace. Verificar que crear una cuenta de profesional sobre una ficha ya vinculada se rechaza con el mismo mensaje que el cambio de rol, en vez de fallar por el índice.
+- [ ] 2.5 `nv-fastapi` · Desplegar la función y comprobar contra la versión desplegada —no contra la librería local— el comportamiento de los metadatos. Verificar con un ascenso y un descenso sobre una cuenta de prueba, dejando pegada la respuesta del servidor en ambos casos.
+
+## 3. Contrato de datos y dominio
+
+- [ ] 3.1 `nv-contracts` · En `frontend/src/modules/usuarios/domain/usuario.types.ts`, quitar `rol` de `DatosPerfil` y añadir el tipo del cambio de rol, con la ficha obligatoria cuando el rol es profesional expresada en el propio tipo. Verificar con `npx tsc --noEmit -p tsconfig.app.json` que el tipo nuevo no admite un ascenso a profesional sin ficha.
+- [ ] 3.2 `nv-frontend` · En `frontend/src/modules/usuarios/domain/usuario.repository.ts`, declarar la operación de cambio de rol en `CuentasRepository`. Verificar que `tsc` señala la implementación que falta.
+- [ ] 3.3 `nv-frontend` · Añadir el caso de uso del cambio de rol en `frontend/src/modules/usuarios/application/`, validando lo que el dominio exige antes de llamar al repositorio. Verificar con tests de Vitest que rechaza un rol fuera de la lista y un ascenso a profesional sin ficha, sin llegar a invocar el repositorio.
+- [ ] 3.4 `nv-frontend` · En `frontend/src/modules/usuarios/infrastructure/supabase-cuentas.repository.ts`, implementar la llamada a la función, reutilizando la traducción del 404 de función no desplegada que ya existe. Verificar que los tests que ya cubren ese archivo (`supabase-cuentas.repository.test.ts`, añadido en `develop` el 2026-12-08) siguen pasando sin modificarlos, y añadir el caso del 404 para la operación nueva.
+- [ ] 3.5 `nv-frontend` · En `frontend/src/modules/usuarios/infrastructure/supabase-usuario.repository.ts`, quitar `rol` del `update` conservando la comprobación de respuesta correcta con lista vacía. Verificar con un test que una respuesta sin filas sigue produciendo error y que el objeto enviado ya no contiene `rol`.
+
+## 4. Panel de administración
+
+- [ ] 4.1 `nv-frontend` · En `frontend/src/pages/admin/AdminUsers.tsx`, sacar el rol del formulario de edición de datos y dejarlo como acción propia. Verificar que guardar nombre y teléfono ya no envía el rol y que el formulario no ofrece ningún control de rol.
+- [ ] 4.2 `nv-frontend` · En el mismo archivo, añadir el selector de ficha al cambiar a profesional, ofreciendo solo fichas sin cuenta y alimentándolo del equipo que la pantalla ya carga. Verificar que una ficha ya vinculada no aparece en la lista y que, sin fichas libres, se ofrece la salida a crear una ficha nueva.
+- [ ] 4.3 `nv-frontend` · En el mismo archivo, mostrar tras cada cambio de rol el aviso de que la persona debe cerrar y volver a abrir sesión, y pedir confirmación al descender indicando qué pierde. Verificar que el aviso aparece en el camino de éxito y que cancelar la confirmación no llama a la función.
+- [ ] 4.4 `nv-frontend` · En el mismo archivo, cubrir las tres ramas asíncronas del cambio de rol: en curso, error con su motivo y éxito. Verificar que un fallo de la función pinta el motivo devuelto por el servidor y no un mensaje genérico.
+
+## 5. Panel de la profesional
+
+- [ ] 5.1 `nv-frontend` · Añadir en `frontend/src/modules/profesionales/` la escritura de la reseña, la fotografía y su encuadre para la ficha propia, por las capas del módulo. Verificar con un test que la operación envía solo esos tres campos y ninguno más.
+- [ ] 5.2 `nv-frontend` · En `frontend/src/pages/professional/ProProfile.tsx`, sustituir el guardado en memoria del prototipo por el guardado real y retirar el campo de teléfono, que no tiene columna. Verificar que tras guardar y recargar la reseña persiste, y que el campo de teléfono ya no se pinta.
+
+## 6. Verificación
+
+- [ ] 6.1 `nv-qa` · Escribir el recorrido completo de Playwright del flujo de promoción: registro como clienta, ascenso desde el panel, reinicio de sesión y acceso al panel de profesional con su agenda real. Verificar que el recorrido pasa y que falla si se omite el reinicio de sesión.
+- [ ] 6.2 `nv-qa` · Cubrir los casos límite del cambio de rol: descenso que deja la marca anterior, ficha ya tomada, ficha inexistente, ascenso a profesional sin ficha, autodescenso y petición sin `es_staff`. Verificar que cada caso tiene un test que se pone rojo si se quita la comprobación que lo cubre.
+- [ ] 6.3 `nv-qa` · Comprobar que la coexistencia de `es_staff` y ficha vinculada sigue siendo válida tras todo el cambio. Verificar con un test que esa cuenta lee todas las reservas y además escribe el horario de su ficha.
+- [ ] 6.4 `nv-qa` · Ejecutar desde `frontend/` los tres comandos de `CLAUDE.md` con `-p tsconfig.app.json`, más la suite de Vitest y la de Playwright, y pegar la salida literal. Verificar que lo que no se pudo ejecutar queda declarado como no ejecutado y no como correcto.
+
+## 7. Auditoría de seguridad
+
+- [ ] 7.1 `nv-rls-auditor` · Auditar `0030` completa con modelo de atacante explícito: una clienta con cuenta, una profesional con ficha y una cuenta de personal degradada con sesión viva. Verificar que el informe se pronuncia sobre el `grant` por columnas, sobre la combinación por OR con la política del personal y sobre la ventana del token, y que no queda ningún hallazgo abierto de severidad alta antes del merge.
