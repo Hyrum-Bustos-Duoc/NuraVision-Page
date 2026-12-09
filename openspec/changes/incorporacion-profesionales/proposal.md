@@ -45,6 +45,20 @@ como clienta.
   desbloquea.
 - **Se retira el campo «Teléfono»** de «Mi perfil» de la profesional: no existe
   en la tabla y nunca se guardó.
+- **Se cierra la escritura abierta sobre el equipo y el catálogo**, un hallazgo
+  encontrado el 2026-12-09 *al implementar* esta propuesta, no previsto al
+  diseñarla. En el proyecto existían dos políticas que ninguna migración declara
+  —restos del prototipo, `all` con `using true` para `authenticated`— sobre
+  `profesionales` y `servicios`. Como las políticas permisivas del mismo comando
+  se combinan con OR, anulaban por completo las que exigen `es_staff()`:
+  cualquier cuenta registrada podía desactivar al equipo, borrar servicios o
+  poner `precio_base` y `abono` a cero, lo cual es cobrable, porque el trigger de
+  0019 congela en la reserva el precio del momento. Entra en este cambio y no en
+  otro porque sin ello el requisito «solo el personal escribe el equipo» no se
+  cumple y la operación acotada de la profesional no serviría de nada. Se
+  sustituyen por políticas de solo lectura, que mantienen las lecturas tal como
+  están hoy —incluidas las filas ya desactivadas, que el detalle de una reserva
+  pasada necesita— y dejan `es_staff()` como único camino de escritura.
 
 Lo que **no** cambia: el modelo de autorización. `app_metadata` sigue siendo la
 única fuente de verdad, `perfiles` sigue siendo su réplica legible y el trigger

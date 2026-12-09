@@ -130,29 +130,47 @@ no queda ningún duplicado y **falla con un mensaje que nombra las fichas
 afectadas** si queda alguno. Un índice no único, o un `on conflict do nothing`,
 convertirían un dato incoherente en un silencio.
 
-### 5. La auto-edición de la ficha se acota por columnas, no por confianza
+### 5. La auto-edición de la ficha va por una función, no por un `grant` por columnas
 
-Política `for update to authenticated using (id = mi_profesional_id()) with check
-(id = mi_profesional_id())` sobre `profesionales`, y `grant update (biografia,
-avatar_url, avatar_encuadre)`. Convive con «El personal gestiona el equipo»
-(0010:384): las políticas permisivas del mismo comando se combinan con OR, igual
-que ya ocurre en `disponibilidad` entre 0009 y 0010.
+**Corrección de la decisión aprobada el 2026-12-08.** El plan original era una
+política más `grant update (biografia, avatar_url, avatar_encuadre)`. No
+funciona, y se comprobó contra la base antes de escribir el SQL:
 
-El `with check` repite el `using` para que no se pueda reasignar la fila a otra
-ficha cambiándole el `id`. El `grant` excluye `activo`, `nombre`, `especialidad`,
-`experiencia_anios` y `categoria`: con `activo` una profesional podría darse de
-baja sola y desaparecer del flujo de reserva; con `nombre` o `categoria`, cambiar
-cómo aparece en el sitio público; con `experiencia_anios`, inflar su ficha. El
-`grant` del personal es independiente y sigue cubriendo la tabla entera.
+| Comprobación | Resultado |
+|---|---|
+| `has_table_privilege('authenticated','public.profesionales','UPDATE')` | `true` |
+| `has_column_privilege(... ,'activo','UPDATE')` | `true` |
+| Columnas que `information_schema.column_privileges` reporta actualizables | 10 de 10 |
 
-`avatar_encuadre` entra en el `grant` —no estaba en el plan original, porque la
-columna la añadió `0024` después— por una razón concreta: su propio comentario
-dice que el encuadre se pone a `null` al cambiar la foto, así que sin ese permiso
-una profesional cambiaría su retrato y el nuevo heredaría el recorte del
-anterior. Concederla no afloja nada: el `check`
-`profesionales_avatar_encuadre_valido` rechaza cualquier valor que no sea `null`
-o un `{x,y,zoom}` exacto en rango, y `authenticated` ya tiene `execute` del
-validador desde `0024:70`. La garantía la da la restricción, no la confianza.
+`0010:414` concedió `update` **de tabla** a `authenticated`. Un `grant` por
+columna se **suma** al de tabla, no lo acota, así que no restringiría nada. Y
+revocar el de tabla para que signifique algo le quitaría al panel la edición de
+`nombre`, `especialidad`, `activo`, `experiencia_anios` y `categoria`, porque
+clientela, profesionales y personal son el mismo rol `authenticated`. Es la
+trampa de `0006:140-160`, que además prescribe la salida: *«la solucion NO es
+ampliar este grant, sino un rol propio para el personal o una funcion `security
+definer` que haga ese cambio concreto»*.
+
+Decisión: **una función `security definer`**, `public.actualizar_mi_ficha(...)`,
+que escribe `biografia`, `avatar_url` y `avatar_encuadre` de la fila
+`id = mi_profesional_id()`. Ni política nueva sobre `profesionales` ni cambio de
+`grant`: el panel sigue exactamente como está. Lo que una profesional puede tocar
+queda fijado **en el cuerpo de la función**, que es un sitio que no se amplía por
+descuido, en vez de en un `grant` que sí. Es el patrón que `0020` ya usa para el
+perfil de la clienta, con la misma convención de errores `P0001` con mensaje
+listo para pantalla.
+
+`avatar_encuadre` entra entre las tres columnas —no estaba en el plan original,
+porque la columna la añadió `0024` después— por una razón concreta: su propio
+comentario dice que el encuadre se pone a `null` al cambiar la foto, así que sin
+él una profesional cambiaría su retrato y el nuevo heredaría el recorte del
+anterior. No afloja nada: el `check` `profesionales_avatar_encuadre_valido`
+rechaza cualquier valor que no sea `null` o un `{x,y,zoom}` exacto en rango.
+
+*Alternativa descartada:* un rol de Postgres propio para el personal. Es la
+solución de fondo y elimina la trampa para siempre, pero obliga a revisar los
+privilegios de las once tablas y las 34 políticas existentes. Merece su propia
+propuesta; esta no la necesita para cumplir su spec.
 
 ### 6. El cambio de rol es una operación aparte en la interfaz
 
@@ -165,6 +183,44 @@ miente, porque un fallo silencioso de una parte se leía como éxito de la otra.
 Separarlas tiene un segundo efecto, que es el que cierra el hallazgo de 0017:
 cuando el panel deja de escribir `rol`, el `grant` de `perfiles` se puede acotar a
 `(nombre, telefono)`.
+
+### 7. Las dos políticas abiertas se sustituyen por lectura, no se borran
+
+Decisión tomada el 2026-12-09, **al implementar**, no al diseñar. Al probar la
+decisión 5 contra el proyecto apareció que un `UPDATE` directo sobre
+`profesionales` desde una sesión sin `es_staff` afectaba a una fila. La causa no
+estaba en ninguna migración: dos políticas creadas a mano en el prototipo,
+
+    profesionales · "Permitir modificacion solo a autenticados"           all / true
+    servicios     · "Permitir modificacion solo a usuarios autenticados"  all / true
+
+cuyo nombre sugiere un límite que no existe, porque clientela, profesionales y
+personal son todos `authenticated`. Combinándose con OR, anulaban
+`es_staff()`. Los controles son lo que lo hace concluyente: la misma sesión
+simulada no podía tocar `perfiles` ni `reservas` (0 filas), así que no era una
+prueba con privilegios de más.
+
+**Se sustituyen por políticas de solo `select` en lugar de borrarse.** Siendo
+`for all`, también concedían la lectura de las filas con `activo = false`, que
+las políticas de lectura pública no cubren. Y esa lectura se usa:
+`BookingDetail.tsx` resuelve el nombre de la profesional de una reserva ya hecha
+con `listarPorIds`, que deliberadamente no filtra por `activo` —una reserva
+pasada apunta a quien la atendió, aunque hoy ya no esté en el equipo—. Borrarlas
+a secas habría dejado el historial de la clienta sin nombre de profesional ni de
+servicio: un fallo de interfaz introducido por un arreglo de seguridad, que es la
+forma más segura de que el arreglo se revierta.
+
+**Por qué entra en este cambio y no en uno propio.** Es alcance que no se
+aprobó al diseñar, y se consultó antes de absorberlo. Lo de `profesionales` no es
+opcional: sin ello, el escenario «una clienta intenta editar una ficha → ninguna
+fila se modifica» de esta misma propuesta no se cumple, y la función de la
+decisión 5 sería una cerradura junto a una pared abierta. Lo de `servicios` es la
+misma política con otro nombre, y dejarla viva mientras se despliega una
+migración que toca justo esa superficie era peor que un diff algo más ancho.
+
+**Lo que no se hace:** reponerlas en el rollback. Revertir el resto de 0030 es
+reversible; devolverle a cualquier cuenta la capacidad de poner los precios a
+cero no lo es.
 
 ## Risks / Trade-offs
 

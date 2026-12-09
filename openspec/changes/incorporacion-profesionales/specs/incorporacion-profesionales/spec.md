@@ -206,3 +206,38 @@ de cualquier perfil.
 #### Scenario: Una clienta intenta corregir su propio perfil por la vía del panel
 - **WHEN** una cuenta sin `es_staff` intenta escribir su fila de `perfiles` directamente
 - **THEN** ninguna fila se modifica
+
+### Requirement: Solo el personal escribe el equipo y el catálogo
+
+El sistema SHALL permitir crear, modificar, desactivar y borrar fichas del equipo
+y servicios únicamente a cuentas de personal. Una cuenta con sesión válida y sin
+`es_staff` MUST NOT modificar ninguna fila de ninguna de las dos tablas, ni
+siquiera la ficha vinculada a ella misma: su única vía es la operación acotada de
+reseña y fotografía. El sistema SHALL seguir permitiendo a cualquier cuenta con
+sesión LEER las fichas y los servicios ya desactivados, porque el detalle de una
+reserva pasada muestra a quien la atendió y qué servicio fue, aunque hoy ya no se
+ofrezcan.
+
+Este requisito recoge un hallazgo encontrado al implementar la propuesta, el
+2026-12-09, y no una capacidad nueva: en el proyecto existían dos políticas de
+escritura abierta a cualquier cuenta autenticada que ninguna migración declaraba.
+
+#### Scenario: Una clienta intenta editar una ficha del equipo
+- **WHEN** una cuenta sin `es_staff` intenta modificar una ficha de `profesionales`
+- **THEN** ninguna fila se modifica
+
+#### Scenario: Una clienta intenta cambiar el precio de un servicio
+- **WHEN** una cuenta sin `es_staff` intenta modificar un servicio
+- **THEN** ninguna fila se modifica, y el precio y el abono quedan como estaban
+
+#### Scenario: Una profesional intenta editar su ficha por la vía directa
+- **WHEN** una cuenta con ficha vinculada y sin `es_staff` intenta escribir su propia fila de `profesionales` sin pasar por la operación acotada
+- **THEN** ninguna fila se modifica
+
+#### Scenario: El historial de una reserva con un servicio ya retirado
+- **WHEN** una clienta abre el detalle de una reserva cuyo servicio o cuya profesional se desactivaron después
+- **THEN** sigue viendo el nombre del servicio y de la profesional
+
+#### Scenario: El personal conserva la gestión
+- **WHEN** una cuenta de personal modifica una ficha del equipo o un servicio
+- **THEN** el cambio se guarda
