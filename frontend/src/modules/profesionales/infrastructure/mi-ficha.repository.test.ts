@@ -16,7 +16,13 @@ vi.mock('@/shared/infrastructure/supabase/client', () => ({
   supabase: { rpc: (nombre: string, args: unknown) => rpc(nombre, args) },
 }))
 
-const ENCUADRE = { x: 10, y: -5, zoom: 1.4 }
+/**
+ * Un encuadre que la base ACEPTA: `es_encuadre_valido` (0024) exige x e y en
+ * [0,100] y zoom en [1,3]. El valor anterior de este fixture tenia `y: -5`, que
+ * el `check` rechaza; pasaba igualmente porque el repositorio esta doblado, y
+ * dejaba consagrado en la suite un dato que en produccion aborta el guardado.
+ */
+const ENCUADRE = { x: 10, y: 5, zoom: 1.4 }
 
 beforeEach(() => rpc.mockReset())
 
@@ -80,6 +86,31 @@ describe('actualizarMiFicha: lo que viaja a la base', () => {
     expect(guardado.avatarEncuadre).toBeNull()
   })
 
+  /**
+   * El front NO valida el rango del encuadre, y conviene que quede escrito: lo
+   * unico que comprueba `motivoParaNoGuardarMiFicha` es el largo de la reseña.
+   * Un encuadre fuera de [0,100]x[0,100] y zoom [1,3] viaja y lo rechaza la
+   * base, que traduce el `check` de 0024 a un P0001 con mensaje de pantalla. La
+   * interfaz solo produce valores validos —el recortador los calcula—, asi que
+   * el caso solo ocurre llamando a mano; aun asi el mensaje tiene que llegar.
+   */
+  it('un encuadre fuera de rango viaja tal cual y lo rechaza la base', async () => {
+    rpc.mockResolvedValue({
+      data: null,
+      error: { code: 'P0001', message: 'El encuadre de la foto no es válido.' },
+    })
+
+    await expect(
+      actualizarMiFicha(profesionalRepository, {
+        biografia: 'x',
+        avatarUrl: 'https://x/y.webp',
+        avatarEncuadre: { x: 10, y: -5, zoom: 1.4 },
+      }),
+    ).rejects.toThrow('El encuadre de la foto no es válido.')
+
+    expect(rpc.mock.calls[0][1]).toMatchObject({ p_avatar_encuadre: { x: 10, y: -5, zoom: 1.4 } })
+  })
+
   it('una resena mas larga que el tope no sale de casa', async () => {
     await expect(
       actualizarMiFicha(profesionalRepository, {
@@ -108,6 +139,62 @@ describe('actualizarMiFicha: los rechazos de la base', () => {
     ).rejects.toThrow(
       'Tu cuenta no tiene una ficha del equipo vinculada. Pídele al estudio que la vincule.',
     )
+  })
+
+  /**
+   * El rechazo que anadio la auditoria de seguridad: `actualizar_mi_ficha` ya no
+   * se fia solo de `mi_profesional_id()`, que lee la claim del JWT, sino que
+   * cruza `auth.uid()` con `perfiles.profesional_id`. La claim sobrevive a la
+   * degradacion de la cuenta hasta que el token se renueve, asi que sin ese
+   * cruce una cuenta descendida seguia reescribiendo la reseña y el retrato
+   * PUBLICOS de una ficha que a esas alturas podia ser ya de otra persona.
+   *
+   * Aqui lo que importa es que el mensaje llegue TAL CUAL: dice exactamente lo
+   * unico que esa persona puede hacer —cerrar sesion y volver a entrar—, y
+   * cambiarlo por el generico la deja sin saberlo.
+   */
+  it('el P0001 de «tu sesion ya no esta vinculada» llega literal', async () => {
+    rpc.mockResolvedValue({
+      data: null,
+      error: {
+        code: 'P0001',
+        message: 'Tu sesión ya no está vinculada a esa ficha. Cierra sesión y vuelve a entrar.',
+      },
+    })
+
+    await expect(
+      actualizarMiFicha(profesionalRepository, {
+        biografia: 'x',
+        avatarUrl: 'https://x/y.webp',
+        avatarEncuadre: null,
+      }),
+    ).rejects.toThrow('Tu sesión ya no está vinculada a esa ficha. Cierra sesión y vuelve a entrar.')
+  })
+
+  /**
+   * Tope de 500 caracteres en `avatar_url` (0030). El front no lo comprueba —la
+   * URL legitima la devuelve `getPublicUrl` y mide bastante menos—, asi que el
+   * unico camino es que el mensaje de la base llegue a la pantalla.
+   */
+  it('el P0001 de la direccion de foto demasiado larga llega literal', async () => {
+    rpc.mockResolvedValue({
+      data: null,
+      error: { code: 'P0001', message: 'La dirección de la foto es demasiado larga.' },
+    })
+
+    const larga = `https://x/${'a'.repeat(600)}.webp`
+
+    await expect(
+      actualizarMiFicha(profesionalRepository, {
+        biografia: 'x',
+        avatarUrl: larga,
+        avatarEncuadre: null,
+      }),
+    ).rejects.toThrow('La dirección de la foto es demasiado larga.')
+
+    // Viaja entera: el tope lo decide la base, no esta capa, y recortarla aqui
+    // guardaria una URL que no apunta a ninguna foto.
+    expect(rpc.mock.calls[0][1]).toMatchObject({ p_avatar_url: larga })
   })
 
   /**
