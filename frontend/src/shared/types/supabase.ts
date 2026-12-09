@@ -576,11 +576,6 @@ export interface Database {
         }[]
       }
       /**
-       * Unica via por la que una cuenta corrige su propia fila de `perfiles`
-       * (0020). Reemplazo completo: los tres argumentos son obligatorios.
-       * Devuelve una fila; arreglo vacio es un error, no un exito.
-       */
-      /**
        * Unica via por la que una profesional corrige su propia ficha (0030):
        * resena, fotografia y encuadre de la fila `mi_profesional_id()`, y nada
        * mas. Devuelve una fila; arreglo vacio es un error, no un exito.
@@ -604,6 +599,11 @@ export interface Database {
           avatar_encuadre: Json | null
         }[]
       }
+      /**
+       * Unica via por la que una cuenta corrige su propia fila de `perfiles`
+       * (0020). Reemplazo completo: los tres argumentos son obligatorios.
+       * Devuelve una fila; arreglo vacio es un error, no un exito.
+       */
       actualizar_mi_perfil: {
         Args: {
           p_nombre: string

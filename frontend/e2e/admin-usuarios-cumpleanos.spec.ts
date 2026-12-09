@@ -131,7 +131,15 @@ test.describe('columna Cumpleaños', () => {
     await modal.getByRole('button', { name: 'Guardar' }).click()
     await expect(celdaCumple(page, 'Ana Corregida')).toHaveText('4 de marzo')
     expect(patches).toHaveLength(1)
-    expect(Object.keys(patches[0].postDataJSON() as object).sort()).toEqual(['nombre', 'rol', 'telefono'])
+    /**
+     * `rol` ya NO viaja con los datos de contacto (incorporacion-profesionales,
+     * 2026-12-09): escribir esa columna no concedia ningun permiso y se
+     * deshacia sola, asi que el cambio de rol es otra operacion —la Edge
+     * Function `admin-cuentas`—. Desde 0030 el `grant` de `perfiles` solo cubre
+     * (nombre, telefono), de modo que colarlo aqui haria que la base rechazara
+     * la escritura entera por privilegios. Esto es el guarda de eso.
+     */
+    expect(Object.keys(patches[0].postDataJSON() as object).sort()).toEqual(['nombre', 'telefono'])
     await page.reload()
     await expect(celdaCumple(page, 'Ana Corregida')).toHaveText('4 de marzo')
   })
@@ -149,6 +157,15 @@ test.describe('filtro «Próximos cumpleaños»', () => {
       perfil('Sin Fecha', null),
       perfil('Tres Doce', '1996-10-20'),
     ])
+    /**
+     * Se espera a que las siete filas esten pintadas ANTES de leer el orden.
+     * `abrirPanel` solo aguarda el encabezado, asi que con la maquina cargada
+     * —la suite completa corre dos workers— este `ordenInicial` se leia vacio y
+     * la comprobacion final de la linea 175 no podia cumplirse nunca.
+     * Intermitente reproducido el 2026-12-09 en la pasada completa, verde al
+     * ejecutar este archivo solo.
+     */
+    await expect(page.locator('tbody tr td:first-child p.font-medium')).toHaveCount(7)
     const ordenInicial = await nombresVisibles(page)
     await capturar(page, 'escritorio-filtro-apagado')
 

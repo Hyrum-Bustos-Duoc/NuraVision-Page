@@ -20,7 +20,7 @@ function urlSupabase(): string {
 const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url')
 
 /** Lo que cambia de una cuenta simulada a otra. */
-interface CuentaSimulada {
+export interface CuentaSimulada {
   id: string
   email: string
   app_metadata: Record<string, unknown>
@@ -28,14 +28,13 @@ interface CuentaSimulada {
 }
 
 /**
- * Deja la sesion de `cuenta` en el almacenamiento de supabase-js antes de
- * cargar la app, y responde `/auth/v1/user` con ese mismo usuario. El token no
- * esta firmado: sirve solo porque las consultas a la base que usa la prueba
- * tambien estan simuladas. Devuelve el usuario, por si la prueba necesita
- * responder con el (por ejemplo, al refrescar la sesion).
+ * La sesion de `cuenta` con la forma que devuelve GoTrue, sin tocar la pagina.
+ *
+ * Se exporta aparte de `simularSesion` porque hay pruebas que no la inyectan en
+ * el almacenamiento sino que la devuelven como respuesta de `/auth/v1/signup`,
+ * que es como la app consigue su sesion al registrarse de verdad.
  */
-export async function simularSesion(page: Page, cuenta: CuentaSimulada) {
-  const ref = new URL(urlSupabase()).hostname.split('.')[0]
+export function sesionSimulada(cuenta: CuentaSimulada) {
   const expira = Math.floor(Date.now() / 1000) + 3600
   const usuario = {
     ...cuenta,
@@ -44,14 +43,34 @@ export async function simularSesion(page: Page, cuenta: CuentaSimulada) {
     created_at: '2026-01-01T00:00:00Z',
   }
   const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: usuario.id, role: 'authenticated', exp: expira, app_metadata: usuario.app_metadata })}.firma`
-  const sesion = {
-    access_token: token,
-    refresh_token: 'refresh-e2e',
-    token_type: 'bearer',
-    expires_in: 3600,
-    expires_at: expira,
-    user: usuario,
+  return {
+    usuario,
+    sesion: {
+      access_token: token,
+      refresh_token: 'refresh-e2e',
+      token_type: 'bearer',
+      expires_in: 3600,
+      expires_at: expira,
+      user: usuario,
+    },
   }
+}
+
+/**
+ * Deja la sesion de `cuenta` en el almacenamiento de supabase-js antes de
+ * cargar la app, y responde `/auth/v1/user` con ese mismo usuario. El token no
+ * esta firmado: sirve solo porque las consultas a la base que usa la prueba
+ * tambien estan simuladas. Devuelve el usuario, por si la prueba necesita
+ * responder con el (por ejemplo, al refrescar la sesion).
+ *
+ * Se puede llamar varias veces en la misma prueba: cada llamada añade su propio
+ * script de arranque y su propia ruta, y Playwright resuelve las dos por la
+ * ultima registrada, asi que la siguiente navegacion carga la sesion nueva. Es
+ * lo que permite simular un cierre y una reapertura de sesion.
+ */
+export async function simularSesion(page: Page, cuenta: CuentaSimulada) {
+  const ref = new URL(urlSupabase()).hostname.split('.')[0]
+  const { usuario, sesion } = sesionSimulada(cuenta)
 
   await page.addInitScript(
     ([clave, valor]) => window.localStorage.setItem(clave, valor),

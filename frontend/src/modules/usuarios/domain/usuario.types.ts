@@ -78,9 +78,16 @@ export type CambioDeRol =
 /**
  * Lo que el servidor dice que quedo, no lo que se le pidio.
  *
- * `esStaff` y `fichaVinculada` vienen releidos de `auth.users` despues de
- * escribir: son la prueba de que el descenso retiro la marca anterior, y no la
- * suposicion de que lo hizo. El panel los usa para confirmar en vez de confiar.
+ * CUALES SON PRUEBA Y CUALES SON ECO, porque mezclarlos vacia la comprobacion:
+ *
+ * - `esStaff` y `fichaVinculada` vienen RELEIDOS de `auth.users` despues de
+ *   escribir. Son la prueba de que el descenso retiro la marca anterior, y no
+ *   la suposicion de que lo hizo: GoTrue FUSIONA las claves de `app_metadata`
+ *   en vez de reemplazarlas, asi que una marca vieja puede quedar en pie. El
+ *   caso de uso compara estos dos contra lo que se pidio y falla si difieren.
+ * - `userId`, `rol` y `profesionalId` son ECO de la peticion, no lectura del
+ *   servidor. Sirven para que el panel sepa a que fila se refiere la respuesta;
+ *   no valen como confirmacion de nada.
  */
 export interface ResultadoCambioDeRol {
   userId: string
@@ -96,10 +103,12 @@ export interface ResultadoCambioDeRol {
 /**
  * Lo que una cuenta corrige de si misma desde «Mi perfil», ya normalizado.
  *
- * No reutiliza `DatosPerfil` a proposito: ese incluye `rol`, y el objeto que
- * viaja desde la clienta no debe poder ni representarlo. Reemplaza los tres
- * campos en cada guardado (no es un parche). `telefono` es el canonico
- * `+56XXXXXXXXX` o `''` (sin telefono), por lo mismo que en `DatosPerfil`.
+ * No reutiliza `DatosPerfil` porque no son el mismo contrato: ese es lo que el
+ * personal corrige de OTRA cuenta (`nombre` y `telefono`, por la tabla), y este
+ * es lo que una cuenta corrige de SI MISMA, con el cumpleaños incluido y por la
+ * funcion `actualizar_mi_perfil`. Reemplaza los tres campos en cada guardado
+ * (no es un parche). `telefono` es el canonico `+56XXXXXXXXX` o `''` (sin
+ * telefono), por lo mismo que en `DatosPerfil`.
  */
 export interface DatosPerfilPropio {
   nombre: string
