@@ -24,11 +24,23 @@
 -- su replica, la mantiene el trigger `sincronizar_perfil()` de 0010 y es una
 -- tabla de `public`, donde si se puede declarar.
 --
--- Que la garantia viva en la replica no la debilita: `perfiles` SOLO la escribe
--- ese trigger, que es `security definer`. Si la insercion viola el indice, lo
--- que falla es el UPDATE de `auth.users` que la disparo, es decir la operacion
--- que de verdad concede el permiso. La base rechaza la concesion, no solo la
--- copia.
+-- Que la garantia viva en la replica no la debilita, pero NO por el motivo que
+-- este archivo afirmaba antes. Decia que `perfiles` solo la escribe ese trigger,
+-- y era falso: 0010:265 concedio `insert`, `update` y `delete` DE TABLA a
+-- `authenticated`, y «El personal gestiona los perfiles» es `all using
+-- es_staff()`. Cualquier sesion con `es_staff` podia borrar la fila de la
+-- profesional de la ficha N, y con esa fila fuera la ficha N queda libre a ojos
+-- del indice unico Y del `revisarFicha` de `admin-cuentas`, que consulta esta
+-- misma replica: se acabaria con dos cuentas con `profesional_id = N` en
+-- `app_metadata`, que es justo lo que el indice existe para impedir.
+--
+-- El paso 6 lo cierra. A partir de el, la afirmacion correcta es: a `perfiles`
+-- solo la INSERTA y la BORRA ese trigger, y lo unico que una sesion puede
+-- escribir son `nombre` y `telefono`, que no son el vinculo.
+--
+-- Con eso en pie, si la insercion del trigger viola el indice lo que falla es el
+-- UPDATE de `auth.users` que la disparo, es decir la operacion que de verdad
+-- concede el permiso. La base rechaza la concesion, no solo la copia.
 --
 -- Comprobado el 2026-12-08 sobre el proyecto: 16 filas en `perfiles`, 0
 -- desincronizadas con `app_metadata` ni en `rol` ni en `profesional_id`.
@@ -87,6 +99,31 @@ update auth.users u
    set raw_app_meta_data = u.raw_app_meta_data - 'profesional_id'
  where u.id in (select user_id from _saneamiento_0030);
 
+-- El registro de lo desvinculado se emite AQUI, y no solo en el `comment on
+-- index` del paso 3, porque tiene que salir ANTES de la guarda del paso 2.
+--
+-- Si este archivo se aplica por el editor SQL del panel —que no abre
+-- transaccion explicita, y es el tipo de camino manual por el que llegaron las
+-- dos politicas del paso 4—, el UPDATE de arriba queda confirmado, la guarda aborta
+-- el resto y el `comment` no se escribe nunca: el `profesional_id` retirado se
+-- habria perdido y el rollback que este mismo archivo documenta se quedaria sin
+-- el valor que debe restituir. El CLI envuelve cada migracion en una
+-- transaccion, asi que el riesgo es solo del camino manual, pero es el camino
+-- que este proyecto ya uso.
+do $$
+declare
+  v_pares text;
+begin
+  select pg_catalog.string_agg(
+           pg_catalog.format('cuenta %s -> ficha %s', s.user_id, s.profesional_id),
+           '; ' order by s.user_id)
+    into v_pares
+  from _saneamiento_0030 s;
+
+  raise notice 'Saneamiento 0030: %',
+    coalesce(v_pares, 'no hubo que desvincular ninguna cuenta');
+end $$;
+
 -- ----------------------------------------------------------------------------
 -- 2. Guarda: si queda algun duplicado, esta migracion NO sigue
 -- ----------------------------------------------------------------------------
@@ -131,6 +168,10 @@ create unique index if not exists perfiles_una_cuenta_por_ficha
 -- El comentario se escribe con `execute` porque incorpora QUE se desvinculo al
 -- aplicar. No es decoracion: un jsonb al que se le quito una clave no guarda su
 -- valor anterior, asi que sin este registro el rollback no sabria que restituir.
+--
+-- Dice lo mismo que el `raise notice` del paso 1 a proposito: el NOTICE es el
+-- que sobrevive si la guarda aborta la aplicacion, y este es el que sobrevive al
+-- cierre de la consola.
 do $$
 declare
   v_pares text;
@@ -172,10 +213,15 @@ drop table _saneamiento_0030;
 -- sesion `authenticated` sin `es_staff` y sin ficha (asignacion a si misma, que
 -- no cambia ningun valor pero revela si la politica deja pasar el UPDATE):
 --
---   update profesionales        -> 1 fila    <- pasaba
---   update servicios            -> 1 fila    <- pasaba
+--   update profesionales        -> 7 filas   <- pasaba: TODO el equipo
+--   update servicios            -> 18 filas  <- pasaba: TODO el catalogo
 --   update perfiles ajenos      -> 0 filas   <- control: la RLS si bloquea
 --   update reservas ajenas      -> 0 filas   <- control: la RLS si bloquea
+--
+-- Esas dos primeras cifras son las filas que hay en cada tabla, no una muestra:
+-- este bloque decia «1 fila» y se quedaba corto describiendo su propio hallazgo.
+-- Una sola clienta registrada alcanzaba las 7 fichas del equipo y los 18
+-- servicios de una sentencia.
 --
 -- Los dos controles son lo que lo hace concluyente: la misma sesion es incapaz
 -- de tocar `perfiles` y `reservas`, asi que no es que la prueba tenga permisos
@@ -287,11 +333,55 @@ begin
       using errcode = 'P0001';
   end if;
 
+  -- El JWT conserva la ficha hasta que el token se renueve, asi que la claim
+  -- sola no basta: se cruza con la replica, que `sincronizar_perfil()` actualiza
+  -- en la misma transaccion en que cambia `app_metadata`, y que desde esta
+  -- migracion es ademas donde vive la unicidad del vinculo. El `select` corre
+  -- como dueña por el `security definer`, de modo que no depende de que alguna
+  -- politica de lectura de `perfiles` cubra el caso.
+  --
+  -- Sin este cruce, una cuenta degradada a cliente —o borrada— puede seguir
+  -- reescribiendo la reseña y la foto PUBLICAS de la ficha N durante lo que le
+  -- quede de token, y a esas alturas la ficha N puede ser ya de otra persona.
+  -- Medido el 2026-12-09 en transaccion revertida: con un `sub` inexistente en
+  -- `auth.users` y la claim de la ficha 1, la funcion sin el cruce escribia y
+  -- devolvia 1 fila; con el cruce da P0001. Y sin `sub` en el token, `auth.uid()`
+  -- es null, el cruce no encuentra nada y niega, que es la direccion segura.
+  --
+  -- LA CONTRAPARTIDA, que conviene saber antes de depurar el primer reporte: si
+  -- la replica se desincronizara, una profesional legitima quedaria bloqueada
+  -- con este mensaje. Hoy hay 0 desincronizadas de 16 filas de `perfiles`
+  -- (comprobado el 2026-12-09 cruzandolas con `raw_app_meta_data`).
+  --
+  -- Y esto NO cierra la ventana del token en general: la lectura de reservas de
+  -- 0007 y la escritura de disponibilidad de 0009 se siguen resolviendo solo por
+  -- la claim. Eso es la deuda declarada en `proposal.md` («Limite conocido que
+  -- este cambio NO resuelve»), no un descuido de aqui.
+  if not exists (
+    select 1 from public.perfiles p
+     where p.id = auth.uid()
+       and p.profesional_id = v_ficha
+  ) then
+    raise exception
+      'Tu sesión ya no está vinculada a esa ficha. Cierra sesión y vuelve a entrar.'
+      using errcode = 'P0001';
+  end if;
+
   -- Tope de la reseña. Sin el, nada impide guardar megabytes en una columna que
   -- se pinta en la ficha publica. El panel no lo aplica, asi que el personal
   -- puede escribir una mas larga; es deliberado, no una asimetria olvidada.
   if pg_catalog.char_length(coalesce(v_biografia, '')) > 2000 then
     raise exception 'La reseña admite hasta 2.000 caracteres.' using errcode = 'P0001';
+  end if;
+
+  -- Mismo motivo para la direccion de la foto, que no tenia ningun tope. No es
+  -- XSS: en `frontend/src` no hay un solo `dangerouslySetInnerHTML` y el valor
+  -- se usa unicamente como `src` de un `<img>`. Lo que acota es una cadena de
+  -- longitud arbitraria y, sobre todo, una URL de un tercero cargandose desde la
+  -- ficha publica del estudio. 500 sobran para lo que devuelve `getPublicUrl`
+  -- del bucket `contenido`, que es de donde sale la unica foto legitima.
+  if pg_catalog.char_length(coalesce(v_avatar, '')) > 500 then
+    raise exception 'La dirección de la foto es demasiado larga.' using errcode = 'P0001';
   end if;
 
   -- Se comprueba aqui para dar este mensaje en vez del 23514 del constraint
@@ -330,7 +420,9 @@ comment on function public.actualizar_mi_ficha(text, text, jsonb) is
   'biografia, avatar_url y avatar_encuadre de la fila mi_profesional_id() y '
   'devuelve lo guardado. Existe en vez de un grant por columnas porque 0010 '
   'concedio update de tabla y los tres perfiles comparten el rol authenticated '
-  '(ver 0006:140-160). Errores P0001 para mostrar.';
+  '(ver 0006:140-160). Cruza la claim del JWT con perfiles antes de escribir: la '
+  'claim sobrevive a la degradacion de la cuenta hasta que caduque el token. '
+  'Errores P0001 para mostrar.';
 
 -- Dueño explicito, por lo mismo que 0020: el UPDATE de esta funcion se apoya en
 -- los privilegios de `postgres`. Si quien aplica es otro rol, falla aqui en vez
@@ -362,6 +454,89 @@ grant execute on function public.actualizar_mi_ficha(text, text, jsonb) to authe
 revoke update on public.perfiles from authenticated;
 grant update (nombre, telefono) on public.perfiles to authenticated;
 
+-- Y el `insert` y el `delete` de tabla, que la version anterior de este paso
+-- dejaba intactos. La garantia de unicidad del vinculo vive en esta replica (ver
+-- la cabecera), asi que una sesion no puede borrar ni crear sus filas:
+-- borrar la fila de la profesional de la ficha N la deja libre a ojos del indice
+-- del paso 3 Y del `revisarFicha` de `admin-cuentas`.
+--
+-- No rompe nada, y se comprobo pieza por pieza el 2026-12-09:
+--
+--   · `perfiles_id_fkey` es `on delete cascade` sobre `auth.users`
+--     (`confdeltype = 'c'`), de modo que al borrar la cuenta en `admin-cuentas`
+--     la fila cae sola. Esa funcion usa la service_role key, que no pasa por
+--     este grant; medido: el DELETE sigue aceptandose como `service_role` y da
+--     42501 como `authenticated`.
+--   · `eliminarUsuario` borra primero la cuenta y su llamada a `eliminarPerfil`
+--     ya va dentro de un `try/catch` que se traga el fallo a proposito
+--     (`eliminar-usuario.usecase.ts:24-30`), asi que el panel no pierde nada.
+--   · Las altas son del trigger de 0010, que es `security definer` y tampoco
+--     pasa por este grant. Ningun archivo de `frontend/src`, `services/` ni
+--     `supabase/functions/` inserta en `perfiles`.
+revoke insert, delete on public.perfiles from authenticated;
+
+-- ----------------------------------------------------------------------------
+-- 7. La profesional sube SU foto, y solo al prefijo de su ficha
+-- ----------------------------------------------------------------------------
+-- HALLAZGO DE LA MISMA AUDITORIA, el 2026-12-09. El paso 5 le concede escribir
+-- `avatar_url`, pero las tres politicas del bucket `contenido` (0014:99-125)
+-- exigen `es_staff()`: `ImageUploader` -> `subirFoto` recibia 403 y la pantalla
+-- decia «Se requiere una cuenta de personal del estudio para subir fotos». Sin
+-- este paso el escenario «cambia su foto y su encuadre -> ambos valores quedan
+-- guardados» NO se cumple, y lo que es peor, el paso 5 dejaria guardar la
+-- direccion de una foto que no se pudo subir.
+--
+-- LA FORMA DE LA RUTA ES EL ALCANCE DEL PERMISO, no un detalle de organizacion.
+-- `subirFoto` arma el nombre como `${carpeta}-${hora}-${azar}.${ext}`
+-- (`fotos.ts:30`) y `ProProfile` pasa `carpeta = 'profesionales/' + ficha.id`,
+-- de modo que la ruta que llega es `profesionales/<id>-<hora>-<azar>.<ext>`.
+--
+-- EL GUION DEL PREFIJO NO ES COSMETICO. `like 'profesionales/7%'` casaria
+-- tambien `profesionales/70-...`, o sea la ficha 7 escribiendo en la de la 70;
+-- `like 'profesionales/7-%'` no. Medido el 2026-12-09 contra rutas construidas
+-- para colisionar: `70-` y `17-` quedan fuera, `7-` dentro. El `%` si cruza `/`,
+-- asi que la ficha 7 puede inventarse subcarpetas bajo `profesionales/7-`; es
+-- inofensivo, porque ninguna ruta que empiece por su prefijo puede empezar
+-- ademas por el de otra.
+--
+-- `mi_profesional_id()` devuelve `bigint` —comprobado en el proyecto, no
+-- supuesto—, asi que el `::text` es explicito y por ahi no puede entrar un `%`
+-- ni un `_` de LIKE. Sin ficha devuelve null, el `||` propaga el null y el
+-- `like` no es verdadero: una clienta cualquiera se niega sola.
+--
+-- SOLO INSERT, nunca UPDATE ni DELETE: asi no puede pisar ni borrar una foto que
+-- ya existe, y `upload` sin `upsert` falla si la ruta esta ocupada. Las fotos que
+-- ya subio el estudio estan en `profesionales-*` (plano, con guion; 5 objetos) y
+-- quedan fuera de este prefijo. No hay que migrarlas: su URL publica sigue
+-- sirviendo igual.
+--
+-- LO QUE NO HAY QUE HACER, y queda escrito para que nadie lo "simplifique" mas
+-- adelante: `with check (bucket_id = 'contenido')` a secas para `authenticated`.
+-- `contenido` es publico y guarda las fotos del sitio; eso dejaria a cualquier
+-- clienta registrada llenarlo.
+--
+-- Comprobado el 2026-12-09 en transaccion revertida, con esta politica puesta:
+--
+--   insert en profesionales/<la suya>-...   -> paso
+--   insert en profesionales/<la ajena>-...  -> 42501, RLS
+--   insert en profesionales-<hora>-...      -> 42501, RLS (las fotos de antes)
+--   insert en hero-<hora>-...               -> 42501, RLS (una foto del sitio)
+--   lo mismo desde una cuenta sin ficha     -> 42501, RLS
+create policy "La profesional sube la foto de su ficha"
+  on storage.objects
+  for insert
+  to authenticated
+  with check (
+    bucket_id = 'contenido'
+    and name like 'profesionales/' || public.mi_profesional_id()::text || '-%'
+  );
+
+comment on policy "La profesional sube la foto de su ficha" on storage.objects is
+  'Unica escritura de Storage que no exige es_staff(). Solo INSERT y solo bajo '
+  'el prefijo profesionales/<su ficha>-, que es la ruta que arma subirFoto en el '
+  'frontend: no puede pisar ni borrar ninguna foto, ni escribir en la de otra. '
+  'Ver 0030 paso 7 antes de ampliarla.';
+
 notify pgrst, 'reload schema';
 
 -- ----------------------------------------------------------------------------
@@ -377,16 +552,61 @@ select
     'authenticated', 'public.actualizar_mi_ficha(text,text,jsonb)', 'EXECUTE')       as profesional_puede_editar,
   pg_catalog.has_column_privilege(
     'authenticated', 'public.perfiles', 'rol', 'UPDATE')                             as rol_aun_editable,
+  -- Tiene que dar false: el paso 6 retira el borrado de `perfiles`.
+  pg_catalog.has_table_privilege(
+    'authenticated', 'public.perfiles', 'DELETE')                                    as perfiles_aun_borrable,
+  -- Tiene que dar 1, y responde una sola pregunta: se aplico el paso 7? Por el
+  -- NOMBRE, a proposito. La de abajo mide la propiedad —ser la unica escritura de
+  -- Storage sin `es_staff()`— y por si sola no distingue «el paso 7 esta puesto»
+  -- de «el paso 7 falta y hay otra politica floja en su lugar»: las dos darian 1.
+  -- Hacen falta las dos para que el 1 signifique lo que parece.
+  (select pg_catalog.count(*)
+     from pg_policies p
+     where p.schemaname = 'storage'
+       and p.tablename = 'objects'
+       and p.policyname = 'La profesional sube la foto de su ficha')                  as politica_de_subida,
+  -- Tiene que dar 1: la del paso 7 y ninguna mas. Cuenta las politicas de
+  -- Storage que conceden ESCRITURA sin exigir `es_staff()`. Si sube a 2, alguien
+  -- creo otra a mano —por el dashboard, como las del paso 4— y hay que mirarla
+  -- antes que esta consulta.
+  (select pg_catalog.count(*)
+     from pg_policies p
+     where p.schemaname = 'storage'
+       and p.tablename = 'objects'
+       and p.cmd <> 'SELECT'
+       and (p.roles && array['authenticated', 'public']::name[])
+       and coalesce(p.qual, '') || coalesce(p.with_check, '') not like '%es_staff%')   as escritura_storage_sin_personal,
   -- Tiene que dar 0. Cuenta las politicas que siguen concediendo ESCRITURA sobre
   -- el equipo o el catalogo sin exigir `es_staff()`. Se mira por la expresion y
   -- no por el nombre: otro resto del prototipo con otro nombre tambien cae aqui.
+  --
+  -- Y se mira contra `authenticated` Y `public`: una politica `to public` incluye
+  -- a `authenticated`, pero en `pg_policies.roles` aparece como `{public}` y un
+  -- `'authenticated' = any (roles)` la dejaba pasar sin contarla. No era un hueco
+  -- real —los dos restos del paso 4 nombran `authenticated`—, pero las lecturas
+  -- publicas del prototipo de estas mismas dos tablas si son `to public`, asi que
+  -- el siguiente resto podria serlo tambien. Medido el 2026-12-09 con un
+  -- `for all to public using (true)` de prueba: la version anterior contaba 2 y
+  -- esta cuenta 3.
+  --
+  -- Y se concatena `qual` con `with_check` porque mirar solo `qual` daba un FALSO
+  -- POSITIVO: una politica `for insert ... with check (es_staff())` tiene `qual`
+  -- null, asi que el viejo `coalesce(p.qual, 'true')` la contaba como agujero sin
+  -- serlo. Fallaba hacia el ruido, que es el lado menos malo, pero este bloque
+  -- promete 0 y quien viera un 1 aflojaria la consulta en vez de ir a mirar la
+  -- politica. Medido con dos señuelos: la expresion anterior contaba 2 y esta 1.
+  --
+  -- Para UPDATE, DELETE y ALL el que manda sigue siendo `qual`, y un
+  -- `using (es_staff()) with check (true)` queda fuera con razon: el `using` ya
+  -- decide que filas se pueden tocar, asi que no hay nada que el `with check`
+  -- pueda abrir.
   (select pg_catalog.count(*)
      from pg_policies p
      where p.schemaname = 'public'
        and p.tablename in ('profesionales', 'servicios')
        and p.cmd <> 'SELECT'
-       and 'authenticated' = any (p.roles)
-       and coalesce(p.qual, 'true') not like '%es_staff%')                            as escritura_sin_personal;
+       and (p.roles && array['authenticated', 'public']::name[])
+       and coalesce(p.qual, '') || coalesce(p.with_check, '') not like '%es_staff%')   as escritura_sin_personal;
 
 -- ----------------------------------------------------------------------------
 -- Rollback (no se ejecuta; copiar a mano si hace falta revertir)
@@ -397,7 +617,9 @@ select
 --
 -- El `profesional_id` que retiro el saneamiento esta en el comentario del
 -- indice: LEELO PRIMERO, porque el jsonb no guarda el valor que se le quito y
--- el `drop index` del paso siguiente se lleva tambien el comentario.
+-- el `drop index` del paso siguiente se lleva tambien el comentario. Si la
+-- aplicacion no llego a crear el indice —la guarda del paso 2 aborta— el dato
+-- esta en el `NOTICE` que emitio el paso 1, en la salida de `supabase db push`.
 --
 --   select obj_description(c.oid, 'pg_class')
 --     from pg_class c where c.relname = 'perfiles_una_cuenta_por_ficha';
@@ -416,8 +638,9 @@ select
 --      set raw_app_meta_data = raw_app_meta_data || jsonb_build_object('profesional_id', <ficha>)
 --    where id = '<cuenta>';
 --
---   -- Reabre el hallazgo de 0017:
---   grant update on public.perfiles to authenticated;
+--   -- Vuelve a 0010:265, es decir reabre el hallazgo de 0017 y el de esta
+--   -- auditoria sobre el borrado de filas de `perfiles`:
+--   grant insert, update, delete on public.perfiles to authenticated;
 --
 --   notify pgrst, 'reload schema';
 --
@@ -429,4 +652,12 @@ select
 --
 --   drop policy if exists "Cualquier sesion lee el equipo completo" on public.profesionales;
 --   drop policy if exists "Cualquier sesion lee el catalogo completo" on public.servicios;
+--
+-- EL PASO 7 SI SE REVIERTE, y no deja nada inconsistente, pero devuelve el
+-- sintoma que arregla: al elegir una foto, Storage responde 403 y la pantalla le
+-- dice «Se requiere una cuenta de personal del estudio para subir fotos»
+-- (`fotos.ts:40-42`). Las fotos ya subidas con su prefijo NO se borran: sus URLs
+-- publicas estan guardadas en `profesionales.avatar_url`.
+--
+--   drop policy if exists "La profesional sube la foto de su ficha" on storage.objects;
 -- ============================================================================
