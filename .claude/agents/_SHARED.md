@@ -208,6 +208,7 @@ nadie detecta hasta el merge.
 | `frontend/src/` | nv-frontend |
 | `frontend/src/shared/types/supabase.ts` | nv-contracts |
 | `supabase/migrations/` | nv-supabase |
+| `supabase/functions/` | nv-fastapi |
 | `services/api/app/` salvo `vision/` | nv-fastapi |
 | `services/api/app/vision/` | nv-vision |
 | `services/ml/` | nv-fastapi |
@@ -215,6 +216,11 @@ nadie detecta hasta el merge.
 | nada (solo lectura) | nv-tech-lead, nv-qa, nv-rls-auditor |
 
 Si necesitas un cambio fuera de tu ruta: `handoff` al dueno, no lo edites.
+
+`supabase/functions/` es de **nv-fastapi** aunque sean TypeScript y no Python:
+son codigo de servidor, guardan la `service_role` key y deciden permisos, que es
+trabajo de back-end y no de interfaz. No es de nv-supabase porque no escriben
+SQL, y no puede ser de nv-tech-lead porque esta tabla lo declara de solo lectura.
 
 ## 10. Prohibiciones absolutas
 
