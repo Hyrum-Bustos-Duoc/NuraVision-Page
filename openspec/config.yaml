@@ -33,7 +33,9 @@ rules:
     - Incluye siempre una seccion de alternativas descartadas con el motivo del descarte.
     - Fechas absolutas (2026-09-28), nunca relativas ("la semana que viene").
     - Si el cambio cruza capas, declara el contrato de datos antes que las tareas.
-  spec:
+  # El id del artefacto es `specs`, en plural. Con `spec` openspec no lo reconoce
+  # ("Unknown artifact ID in rules") y estas dos reglas no se aplican a nada.
+  specs:
     - Describe comportamiento observable, no archivos a crear ni estructura de carpetas.
     - Cero opciones de configuracion sin un segundo valor pedido hoy.
   tasks:
