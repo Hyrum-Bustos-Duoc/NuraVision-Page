@@ -14,9 +14,9 @@
 ## 2. Edge Function de administración de cuentas
 
 - [ ] 2.1 `nv-fastapi` · En `supabase/functions/admin-cuentas/index.ts`, añadir la acción de cambio de rol reutilizando la puerta `es_staff` existente, traduciendo el rol a las dos marcas y enviándolas **siempre las dos**, con `null` la que no corresponda. Verificar con un descenso real que al releer los metadatos desde el servidor la marca anterior ya no está.
-- [ ] 2.2 `nv-fastapi` · En el mismo archivo, validar la ficha destino antes de escribir nada: que el rol esté en la lista cerrada, que un ascenso a profesional traiga ficha, que la ficha exista y que no tenga ya cuenta. Verificar que los cuatro rechazos devuelven mensajes distinguibles entre sí y que en ninguno de los cuatro cambia ningún metadato.
-- [ ] 2.3 `nv-fastapi` · En el mismo archivo, rechazar que una cuenta cambie su propio rol. Verificar que una cuenta con `es_staff` recibe el rechazo al intentarlo sobre sí misma y lo acepta al hacerlo sobre otra cuenta que también tiene `es_staff`.
-- [ ] 2.4 `nv-fastapi` · En el mismo archivo, añadir la comprobación de ficha ya tomada también a la acción de alta, que hoy no la hace. Verificar que crear una cuenta de profesional sobre una ficha ya vinculada se rechaza con el mismo mensaje que el cambio de rol, en vez de fallar por el índice.
+- [x] 2.2 `nv-fastapi` · En el mismo archivo, validar la ficha destino antes de escribir nada: que el rol esté en la lista cerrada, que un ascenso a profesional traiga ficha, que la ficha exista y que no tenga ya cuenta. Verificar que los cuatro rechazos devuelven mensajes distinguibles entre sí y que en ninguno de los cuatro cambia ningún metadato.
+- [x] 2.3 `nv-fastapi` · En el mismo archivo, rechazar que una cuenta cambie su propio rol. Verificar que una cuenta con `es_staff` recibe el rechazo al intentarlo sobre sí misma y lo acepta al hacerlo sobre otra cuenta que también tiene `es_staff`.
+- [x] 2.4 `nv-fastapi` · En el mismo archivo, añadir la comprobación de ficha ya tomada también a la acción de alta, que hoy no la hace. Verificar que crear una cuenta de profesional sobre una ficha ya vinculada se rechaza con el mismo mensaje que el cambio de rol, en vez de fallar por el índice.
 - [ ] 2.5 `nv-fastapi` · Desplegar la función y comprobar contra la versión desplegada —no contra la librería local— el comportamiento de los metadatos. Verificar con un ascenso y un descenso sobre una cuenta de prueba, dejando pegada la respuesta del servidor en ambos casos.
 
 ## 3. Contrato de datos y dominio
@@ -49,3 +49,16 @@
 ## 7. Auditoría de seguridad
 
 - [ ] 7.1 `nv-rls-auditor` · Auditar `0030` completa con modelo de atacante explícito: una clienta con cuenta, una profesional con ficha y una cuenta de personal degradada con sesión viva. Verificar que el informe se pronuncia sobre el `grant` por columnas, sobre la combinación por OR con la política del personal y sobre la ventana del token, y que no queda ningún hallazgo abierto de severidad alta antes del merge.
+
+> **Pendiente de una sesión real para 2.1 y 2.5.** La función está escrita y
+> desplegada (el servidor ya responde con su código nuevo: `405` al `GET` y
+> «La sesion no es valida.» al llamar sin sesión de nadie), pero el único
+> criterio que no se puede comprobar desde aquí es el que importa más: que un
+> descenso real retire de verdad la marca anterior. Depende de cómo fusione
+> GoTrue las claves de `app_metadata`, que es comportamiento del servidor, no de
+> la librería. Para cerrarlo hace falta una sesión con `es_staff`, y en esta
+> máquina solo hay la `anon key`: la `service_role` no está, que es como debe
+> ser. Las dos salidas razonables son crear una cuenta de personal desechable
+> desde el panel y usarla, o hacer un ascenso y un descenso desde el panel una
+> vez desplegado el front y pegar la respuesta. No se inventó ninguna
+> credencial ni se insertó una cuenta a mano en `auth.users`.
