@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   actualizarPerfil,
+  cambiarRol,
   crearCuenta,
   eliminarUsuario,
   listarUsuarios,
+  type CambioDeRol,
   type DatosPerfil,
   type NuevaCuenta,
+  type ResultadoCambioDeRol,
   type Usuario,
 } from '../application'
 import { usuarioRepository } from '../infrastructure/supabase-usuario.repository'
@@ -21,8 +24,28 @@ interface EstadoUsuarios {
   crear: (datos: NuevaCuenta) => Promise<string | null>
   actualizar: (id: string, datos: DatosPerfil) => Promise<string | null>
   eliminar: (id: string) => Promise<string | null>
+  /**
+   * `true` mientras un cambio de rol esta en vuelo.
+   *
+   * Aparte de `guardando` a proposito: son dos operaciones distintas y en la
+   * tabla se disparan desde botones distintos. Compartir la bandera deshabilitaria
+   * «Editar» de toda la tabla mientras se asciende a una persona.
+   */
+  cambiandoRol: boolean
+  /**
+   * Asciende o desciende una cuenta.
+   *
+   * NO devuelve `string | null` como las otras tres: el exito trae informacion
+   * —el aviso de una ficha desactivada— y «null» no tiene donde ponerla.
+   */
+  cambiarRolDe: (id: string, cambio: CambioDeRol) => Promise<ResultadoRol>
   recargar: () => void
 }
+
+/** Lo que la pantalla necesita saber tras intentar un cambio de rol. */
+export type ResultadoRol =
+  | { ok: true; resultado: ResultadoCambioDeRol }
+  | { ok: false; motivo: string }
 
 /**
  * Lista de personas con cuenta, para el panel de administracion.
@@ -42,6 +65,11 @@ export function useUsuarios(
    * responder vacia cuando la sesion no es del personal.
    */
   habilitado = true,
+  /**
+   * La cuenta de quien esta usando el panel, para poder rechazar que se cambie
+   * su propio rol antes de ir al servidor. `null` si no hay sesion.
+   */
+  idDeLaSesion: string | null = null,
 ): EstadoUsuarios {
   const [intento, setIntento] = useState(0)
   const [resuelto, setResuelto] = useState<{
@@ -118,6 +146,36 @@ export function useUsuarios(
     [],
   )
 
+  const [cambiandoRol, setCambiandoRol] = useState(false)
+
+  const cambiarRolDe = useCallback(
+    async (id: string, cambio: CambioDeRol): Promise<ResultadoRol> => {
+      setCambiandoRol(true)
+      try {
+        const resultado = await cambiarRol(cuentasRepository, id, cambio, idDeLaSesion)
+        /**
+         * Se RECARGA la lista en vez de parchear la fila.
+         *
+         * `perfiles.rol` y `perfiles.profesional_id` los recalcula el trigger de
+         * 0010 a partir de los metadatos, asi que la forma final de la fila la
+         * decide la base y no esta respuesta. Adivinarla aqui es como se
+         * construye un panel que muestra algo distinto de lo que hay guardado,
+         * que es justo el problema que este cambio viene a resolver.
+         */
+        setIntento((n) => n + 1)
+        return { ok: true, resultado }
+      } catch (e: unknown) {
+        return {
+          ok: false,
+          motivo: e instanceof Error ? e.message : 'No se pudo cambiar el rol.',
+        }
+      } finally {
+        setCambiandoRol(false)
+      }
+    },
+    [idDeLaSesion],
+  )
+
   const eliminar = useCallback(async (id: string): Promise<string | null> => {
     setGuardando(true)
     try {
@@ -140,9 +198,11 @@ export function useUsuarios(
       cargando: false,
       error: null,
       guardando: false,
+      cambiandoRol: false,
       crear,
       actualizar,
       eliminar,
+      cambiarRolDe,
       recargar,
     }
   }
@@ -154,9 +214,11 @@ export function useUsuarios(
     cargando: !alDia,
     error: alDia ? resuelto.error : null,
     guardando,
+    cambiandoRol,
     crear,
     actualizar,
     eliminar,
+    cambiarRolDe,
     recargar,
   }
 }

@@ -29,10 +29,10 @@
 
 ## 4. Panel de administración
 
-- [ ] 4.1 `nv-frontend` · En `frontend/src/pages/admin/AdminUsers.tsx`, sacar el rol del formulario de edición de datos y dejarlo como acción propia. Verificar que guardar nombre y teléfono ya no envía el rol y que el formulario no ofrece ningún control de rol.
-- [ ] 4.2 `nv-frontend` · En el mismo archivo, añadir el selector de ficha al cambiar a profesional, ofreciendo solo fichas sin cuenta y alimentándolo del equipo que la pantalla ya carga. Verificar que una ficha ya vinculada no aparece en la lista y que, sin fichas libres, se ofrece la salida a crear una ficha nueva.
-- [ ] 4.3 `nv-frontend` · En el mismo archivo, mostrar tras cada cambio de rol el aviso de que la persona debe cerrar y volver a abrir sesión, y pedir confirmación al descender indicando qué pierde. Verificar que el aviso aparece en el camino de éxito y que cancelar la confirmación no llama a la función.
-- [ ] 4.4 `nv-frontend` · En el mismo archivo, cubrir las tres ramas asíncronas del cambio de rol: en curso, error con su motivo y éxito. Verificar que un fallo de la función pinta el motivo devuelto por el servidor y no un mensaje genérico.
+- [x] 4.1 `nv-frontend` · En `frontend/src/pages/admin/AdminUsers.tsx`, sacar el rol del formulario de edición de datos y dejarlo como acción propia. Verificar que guardar nombre y teléfono ya no envía el rol y que el formulario no ofrece ningún control de rol.
+- [x] 4.2 `nv-frontend` · En el mismo archivo, añadir el selector de ficha al cambiar a profesional, ofreciendo solo fichas sin cuenta y alimentándolo del equipo que la pantalla ya carga. Verificar que una ficha ya vinculada no aparece en la lista y que, sin fichas libres, se ofrece la salida a crear una ficha nueva.
+- [x] 4.3 `nv-frontend` · En el mismo archivo, mostrar tras cada cambio de rol el aviso de que la persona debe cerrar y volver a abrir sesión, y pedir confirmación al descender indicando qué pierde. Verificar que el aviso aparece en el camino de éxito y que cancelar la confirmación no llama a la función.
+- [x] 4.4 `nv-frontend` · En el mismo archivo, cubrir las tres ramas asíncronas del cambio de rol: en curso, error con su motivo y éxito. Verificar que un fallo de la función pinta el motivo devuelto por el servidor y no un mensaje genérico.
 
 ## 5. Panel de la profesional
 
