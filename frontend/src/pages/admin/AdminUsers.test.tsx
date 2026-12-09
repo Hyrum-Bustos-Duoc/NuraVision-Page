@@ -377,3 +377,172 @@ describe('AdminUsers: las tres ramas del cambio de rol', () => {
     expect(await screen.findByText(/permiso distinto del pedido/)).toBeInTheDocument()
   })
 })
+
+/**
+ * Casos limite anadidos por QA (tareas 6.2 y 6.3).
+ *
+ * No repiten los de arriba: cada uno recorre una rama que ninguno de los otros
+ * toca —la carrera por la misma ficha, la coexistencia de las dos marcas y el
+ * vinculo que apunta a una ficha borrada—.
+ */
+describe('AdminUsers: carrera por la misma ficha', () => {
+  /**
+   * El selector solo ofrece fichas libres SEGUN LA LISTA CARGADA, que puede
+   * tener minutos. Si dos personas del personal asignan la misma ficha a la vez,
+   * la segunda llega con la lista vieja y es el servidor quien rechaza. Lo que
+   * se comprueba aqui: que ese rechazo no se lea como exito, que no se pinte un
+   * mensaje generico y que el modal siga abierto para poder elegir otra.
+   */
+  it('la ficha se ocupa entre medias: el motivo del servidor, y el modal no se cierra', async () => {
+    dobles.cambiarRol.mockRejectedValue(
+      new Error(
+        'La ficha de Daniela Soto ya tiene una cuenta vinculada. Desvincula esa cuenta primero, o crea una ficha nueva.',
+      ),
+    )
+
+    render()
+    const usuario = await abrirRolDe('Camila Rojas')
+
+    await usuario.selectOptions(screen.getByRole('combobox', { name: /Rol nuevo/ }), 'profesional')
+    await usuario.selectOptions(screen.getByRole('combobox', { name: /Ficha del equipo/ }), '1')
+    await usuario.click(screen.getByRole('button', { name: 'Cambiar el rol' }))
+
+    expect(await screen.findByText(/ya tiene una cuenta vinculada/)).toBeInTheDocument()
+    expect(screen.queryByText(/ahora es profesional/)).not.toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: /Ficha del equipo/ })).toBeInTheDocument()
+  })
+})
+
+describe('AdminUsers: administración y ficha propia conviven (6.3)', () => {
+  /**
+   * La spec lo exige: «una cuenta SHALL poder tener a la vez es_staff y una
+   * ficha vinculada», y MUST NOT tratarse como un estado invalido. Aqui se
+   * comprueba que el panel lo deja expresar y que las dos cosas viajan juntas;
+   * que la base conceda las dos depende de 0007 y 0009 y no se prueba aqui.
+   */
+  it('a una cuenta de administración se le puede vincular una ficha libre', async () => {
+    dobles.listar.mockResolvedValue([cuenta({ id: 'u-2', nombre: 'Otra Jefa', rol: 'admin' }), JEFA])
+
+    render()
+    const usuario = await abrirRolDe('Otra Jefa')
+
+    // El rol ya es 'admin': solo se le agrega la ficha, sin confirmacion de
+    // perdida, porque no pierde nada.
+    await usuario.selectOptions(screen.getByRole('combobox', { name: /Ficha del equipo/ }), '1')
+    await usuario.click(screen.getByRole('button', { name: 'Cambiar el rol' }))
+
+    await waitFor(() =>
+      expect(dobles.cambiarRol).toHaveBeenCalledWith('u-2', { rol: 'admin', profesionalId: '1' }),
+    )
+    expect(screen.queryByRole('button', { name: 'Sí, cambiar el rol' })).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.getByText(/cerrar sesión y volver a entrar/i)).toBeInTheDocument(),
+    )
+  })
+
+  it('su ficha deja de ofrecerse a las demás cuentas', async () => {
+    dobles.listar.mockResolvedValue([
+      CLIENTA,
+      JEFA,
+      cuenta({ id: 'u-2', nombre: 'Jefa Que Atiende', rol: 'admin', profesionalId: '1' }),
+    ])
+
+    render()
+    const usuario = await abrirRolDe('Camila Rojas')
+    await usuario.selectOptions(screen.getByRole('combobox', { name: /Rol nuevo/ }), 'profesional')
+
+    const selector = screen.getByRole('combobox', { name: /Ficha del equipo/ })
+    expect(selector).not.toHaveTextContent('Daniela Soto')
+    expect(selector).toHaveTextContent('Berenice')
+  })
+
+  it('quitarle la ficha a una cuenta de administración avisa de lo que pierde', async () => {
+    dobles.listar.mockResolvedValue([
+      cuenta({ id: 'u-2', nombre: 'Jefa Que Atiende', rol: 'admin', profesionalId: '1' }),
+      JEFA,
+    ])
+
+    render()
+    const usuario = await abrirRolDe('Jefa Que Atiende')
+    await usuario.selectOptions(screen.getByRole('combobox', { name: /Ficha del equipo/ }), '')
+    await usuario.click(screen.getByRole('button', { name: 'Cambiar el rol' }))
+
+    expect(await screen.findByText(/su agenda y su horario/)).toBeInTheDocument()
+    // Sigue siendo administración: lo que se retira es la ficha, no el panel.
+    expect(screen.queryByText(/acceso al panel de administración/)).not.toBeInTheDocument()
+    expect(dobles.cambiarRol).not.toHaveBeenCalled()
+
+    await usuario.click(screen.getByRole('button', { name: 'Sí, cambiar el rol' }))
+    await waitFor(() => expect(dobles.cambiarRol).toHaveBeenCalledWith('u-2', { rol: 'admin' }))
+  })
+})
+
+/**
+ * Datos sucios reales del proyecto, anotados en la propuesta: una cuenta
+ * apuntando a una ficha que ya no existe (`perfiles.profesional_id` no tiene
+ * clave foranea, 0010:65-67). Son los primeros casos que este flujo tiene que
+ * poder resolver desde el panel.
+ */
+describe('AdminUsers: vínculo que apunta a una ficha borrada', () => {
+  const COLGANDO = cuenta({
+    id: 'u-p',
+    nombre: 'Paula Colgando',
+    rol: 'profesional',
+    profesionalId: '8',
+  })
+
+  beforeEach(() => {
+    dobles.listar.mockResolvedValue([COLGANDO, JEFA])
+  })
+
+  it('se la puede descender a clienta, que es la salida del caso', async () => {
+    render()
+    const usuario = await abrirRolDe('Paula Colgando')
+
+    await usuario.selectOptions(screen.getByRole('combobox', { name: /Rol nuevo/ }), 'cliente')
+    await usuario.click(screen.getByRole('button', { name: 'Cambiar el rol' }))
+    await usuario.click(screen.getByRole('button', { name: 'Sí, cambiar el rol' }))
+
+    await waitFor(() => expect(dobles.cambiarRol).toHaveBeenCalledWith('u-p', { rol: 'cliente' }))
+  })
+
+  it('o reasignarla a una ficha que si existe', async () => {
+    render()
+    const usuario = await abrirRolDe('Paula Colgando')
+
+    await usuario.selectOptions(screen.getByRole('combobox', { name: /Ficha del equipo/ }), '2')
+    await usuario.click(screen.getByRole('button', { name: 'Cambiar el rol' }))
+
+    // Pierde la ficha 8 (que ya no existe) y gana la 2: hay confirmacion.
+    await usuario.click(screen.getByRole('button', { name: 'Sí, cambiar el rol' }))
+    await waitFor(() =>
+      expect(dobles.cambiarRol).toHaveBeenCalledWith('u-p', {
+        rol: 'profesional',
+        profesionalId: '2',
+      }),
+    )
+  })
+
+  /**
+   * Vinculo colgando: la cuenta apunta a una ficha que ya no esta en el equipo.
+   *
+   * Encontrado por nv-qa el 2026-12-09 y arreglado el mismo dia. Lo que hacia
+   * antes: el estado arrancaba en '8', el `select` lo pintaba en blanco porque no
+   * hay opcion con ese valor, y con el estado y la pantalla discrepando
+   * `sinCambio` daba verdadero y «Cambiar el rol» quedaba deshabilitado sin
+   * explicacion, justo en la unica cuenta que este flujo existe para arreglar.
+   *
+   * El caso es real: `paula@estudionura.cl` apunta a la ficha 8 y en
+   * `profesionales` hay 7 filas.
+   */
+  it('con la ficha vinculada borrada, el modal lo dice y deja actuar', async () => {
+    render()
+    await abrirRolDe('Paula Colgando')
+
+    // El estado coincide con lo que se ve: ninguna ficha elegida.
+    expect(screen.getByRole('combobox', { name: /Ficha del equipo/ })).toHaveValue('')
+    // Y se nombra el problema en vez de dejar el modal mudo.
+    expect(screen.getByRole('alert')).toHaveTextContent(/La ficha 8 ya no existe/)
+    expect(screen.getByRole('button', { name: 'Cambiar el rol' })).toBeEnabled()
+  })
+})

@@ -276,13 +276,34 @@ export default function AdminUsers() {
                     </p>
                     <p className="text-xs text-muted">{u.telefono ?? '—'}</p>
                   </td>
+                  {/* EL DISTINTIVO DEL ROL ES EL CONTROL, Y NO ES UN CAPRICHO.
+                      El cambio de rol empezo siendo un tercer boton en la columna
+                      de acciones, y ahi no cabe: medido a 1280 px, «Eliminar» se
+                      iba 38 px fuera de la caja de la tabla y habia que
+                      desplazarla para alcanzarlo. Es el mismo recorte que QA
+                      cerro el 2026-10-08 al anadir la columna Cumpleanos, y el
+                      e2e `admin-usuarios-cumpleanos` lo vigila a 1280, 1366 y
+                      1440. Quitarle el texto al boton no bastaba —ahorraba 23 de
+                      los 38— y lo siguiente habria sido limar columnas ajenas,
+                      que es como se rompe un criterio ya cerrado.
+                      Aqui no cuesta ancho: el distintivo ya estaba pintado y solo
+                      pasa a ser pulsable. Conserva su `aria-label`, asi que para
+                      un lector de pantalla sigue siendo «Cambiar el rol de X». */}
                   <td className={tabla.td}>
-                    <span
-                      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium ${ESTILO_ROL[u.rol]}`}
+                    <button
+                      onClick={() => setCambiandoRolA(u)}
+                      disabled={u.id === usuario?.id}
+                      title={
+                        u.id === usuario?.id
+                          ? 'No puedes cambiar tu propio rol. Pídeselo a otra persona del personal.'
+                          : `Cambiar el rol de ${u.nombre}`
+                      }
+                      aria-label={`Cambiar el rol de ${u.nombre}`}
+                      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium transition-shadow hover:shadow-[0_0_0_3px_rgba(0,0,0,0.05)] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 disabled:shadow-none ${ESTILO_ROL[u.rol]}`}
                     >
                       {u.rol === 'admin' && <ShieldCheck className="h-3.5 w-3.5" />}
                       {ETIQUETA_ROL[u.rol]}
-                    </span>
+                    </button>
                   </td>
                   <td className={`${tabla.td} min-w-[6.5rem] text-muted first-letter:uppercase`}>
                     {/* `creado_en` es un instante UTC: cortarlo en la "T" daria el
@@ -303,20 +324,6 @@ export default function AdminUsers() {
                       >
                         <Pencil className="h-3.5 w-3.5" />
                         Editar
-                      </button>
-                      <button
-                        onClick={() => setCambiandoRolA(u)}
-                        disabled={u.id === usuario?.id}
-                        title={
-                          u.id === usuario?.id
-                            ? 'No puedes cambiar tu propio rol. Pídeselo a otra persona del personal.'
-                            : undefined
-                        }
-                        aria-label={`Cambiar el rol de ${u.nombre}`}
-                        className={botonFila.normal}
-                      >
-                        <ShieldCheck className="h-3.5 w-3.5" />
-                        Rol
                       </button>
                       <button
                         onClick={() => setBorrando(u)}
@@ -759,8 +766,28 @@ function ModalRol({
   onClose: () => void
   onSave: (cambio: CambioDeRol) => void
 }) {
+  /**
+   * VINCULO COLGANDO: la cuenta apunta a una ficha que ya no esta en el equipo.
+   *
+   * No es hipotetico: `paula@estudionura.cl` apunta a la ficha 8 y en
+   * `profesionales` hay 7 filas. Es justo el caso que este flujo existe para
+   * resolver, asi que el modal tiene que dejar actuar, no quedarse muerto.
+   *
+   * Lo que pasaba antes: el estado arrancaba en '8', el `select` no tiene una
+   * opcion con ese valor y el navegador lo pinta en blanco, de modo que la
+   * pantalla decia «Elige una ficha…» mientras el estado seguia valiendo '8'.
+   * Con eso `sinCambio` daba verdadero y «Cambiar el rol» quedaba deshabilitado
+   * sin explicar nada, bajo una cabecera que afirmaba «con ficha del equipo
+   * vinculada». Arrancando en '' el estado coincide con lo que se ve, el boton
+   * se habilita, y si el rol exige ficha se pide elegir una.
+   */
+  const vinculoColgando =
+    destino.profesionalId !== null &&
+    destino.profesionalId !== '' &&
+    !fichas.some((p) => String(p.id) === destino.profesionalId)
+
   const [rol, setRol] = useState<UsuarioRol>(destino.rol)
-  const [ficha, setFicha] = useState<string>(destino.profesionalId ?? '')
+  const [ficha, setFicha] = useState<string>(vinculoColgando ? '' : (destino.profesionalId ?? ''))
   const [mostrarError, setMostrarError] = useState(false)
   const [confirmando, setConfirmando] = useState(false)
 
@@ -830,9 +857,22 @@ function ModalRol({
           <p className="text-xs uppercase tracking-wide text-muted">Rol actual</p>
           <p className="mt-1 text-ink">
             {ETIQUETA_ROL[destino.rol]}
-            {destino.profesionalId !== null && ' · con ficha del equipo vinculada'}
+            {destino.profesionalId !== null &&
+              (vinculoColgando
+                ? ` · vinculada a la ficha ${destino.profesionalId}, que ya no está en el equipo`
+                : ' · con ficha del equipo vinculada')}
           </p>
         </div>
+
+        {vinculoColgando && (
+          <p
+            role="alert"
+            className="rounded-xl border border-[#f0d9a6] bg-[#fbf1de] px-4 py-3 text-xs text-[#8a6a2a]"
+          >
+            La ficha {destino.profesionalId} ya no existe, así que esta cuenta tiene permisos de
+            profesional sobre una ficha borrada. Elígele una ficha del equipo o pásala a clienta.
+          </p>
+        )}
 
         <SelectField
           label="Rol nuevo"
