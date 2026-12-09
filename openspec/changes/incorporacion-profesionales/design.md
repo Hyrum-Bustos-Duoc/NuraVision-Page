@@ -222,6 +222,55 @@ migración que toca justo esa superficie era peor que un diff algo más ancho.
 reversible; devolverle a cualquier cuenta la capacidad de poner los precios a
 cero no lo es.
 
+### Decisión 8: tres arreglos que salieron de la auditoría, no del diseño
+
+La auditoría de seguridad de 0030 (2026-12-09) encontró tres cosas que el diseño
+original no había previsto. Se plegaron en la misma migración porque todavía no
+estaba aplicada, y porque las tres tocan el mismo archivo.
+
+**La función cruza el JWT con la réplica, y no se fía solo de la claim.**
+`mi_profesional_id()` lee `app_metadata` del token, y un token ya emitido
+conserva su `profesional_id` hasta que se renueve. Eso es deuda declarada para
+las reservas (0007) y la disponibilidad (0009), y ahí se queda: no hay forma de
+cerrarlo sin invalidar sesiones, que es lo que la Decisión 2 descartó. Pero
+`actualizar_mi_ficha` sí puede cerrarlo, porque es `security definer` y puede
+leer `perfiles` sin RLS: comprueba que `auth.uid()` siga teniendo esa ficha en la
+réplica, que `sincronizar_perfil()` actualiza en la misma transacción en que
+cambia `app_metadata`. Sin esa comprobación, una cuenta descendida —o eliminada—
+podía reescribir durante la vida de su token la reseña y el retrato públicos de
+una ficha que ya era de otra persona.
+
+*Contrapartida aceptada:* si la réplica se desincronizara, una profesional
+legítima quedaría bloqueada con un mensaje que le pide volver a entrar. Hoy hay
+0 filas desincronizadas de 16. Se prefiere un bloqueo visible a una escritura
+ajena silenciosa.
+
+**La réplica deja de ser escribible en alta y en baja.** La Decisión 3 apoyaba la
+garantía de unicidad en que `perfiles` «solo la escribe el trigger». Eso era
+falso: `authenticated` tenía `insert`, `update` y `delete` de tabla, y la política
+del personal es `all using es_staff()`. Una sesión con `es_staff` podía borrar la
+fila de una profesional, con lo que la ficha quedaba libre a ojos del índice único
+**y** del `revisarFicha` de la Edge Function —que consulta esa misma réplica—, y
+acabar con dos cuentas vinculadas a la misma ficha. El paso 6 revoca también
+`insert` y `delete`. No se pierde nada: `perfiles_id_fkey` es `on delete cascade`,
+así que al borrar la cuenta la fila cae sola, y ningún archivo del repositorio
+inserta en esa tabla.
+
+**La profesional puede subir su foto, acotada a su ficha.** El diseño le concedía
+escribir `avatar_url` sin notar que las tres políticas del bucket `contenido`
+exigen `es_staff()`: podía guardar la columna pero no tenía cómo subir nada, y el
+escenario de la foto no se cumplía. En un paso 7 nuevo de 0030 se le concede
+`insert` —nunca `update` ni
+`delete`— acotado al prefijo de su propia ficha, y «Mi perfil» pasa a subir bajo
+`profesionales/<id>`. Las fotos que ya subió el estudio están en `profesionales-*`
+(plano) y no hay que moverlas: su URL pública sigue sirviendo.
+
+*Lo que se descartó, y por qué conviene que quede escrito:* conceder
+`with check (bucket_id = 'contenido')` a secas para `authenticated`. Es la
+variante de una línea y la que alguien propondrá al simplificar. `contenido` es
+público y guarda las fotos del sitio: eso dejaría a cualquier cuenta registrada
+llenarlo.
+
 ## Risks / Trade-offs
 
 **[Una cuenta degradada conserva sus permisos hasta que caduque su token]** →
@@ -268,22 +317,46 @@ vínculo declarado, que es exactamente para lo que existe ese selector.
 ## Migration Plan
 
 El orden no es negociable: la Edge Function tiene que estar desplegada antes de
-que el panel la llame, y los datos tienen que estar sanos antes de que exista el
-índice.
+que el panel la llame, los datos tienen que estar sanos antes de que exista el
+índice, y **la migración va al final, no al principio**.
 
-1. **Migración `0030`**, en una sola transacción y en este orden interno:
-   saneamiento por regla → comprobación que falla si queda algún duplicado →
-   índice único parcial → política y `grant` de auto-edición → `grant` acotado de
-   `perfiles` → `notify pgrst, 'reload schema'`. Con su rollback comentado, como
-   el resto de las migraciones del repositorio. El número es `0030` y no `0023`:
-   `develop` incorporó `0023`–`0029` el 2026-12-08, mientras esta propuesta se
-   redactaba sobre una rama anterior.
-2. **Desplegar `admin-cuentas`.** Hasta que ocurra, el panel recibe 404 y ya lo
+**Por qué la migración va última, que es lo contrario de lo que decía este plan
+hasta el 2026-12-09.** El paso 6 de `0030` revoca el `update` de tabla sobre
+`perfiles` y lo vuelve a conceder solo en `(nombre, telefono)`. El bundle que hay
+hoy en producción todavía manda `rol` en ese `UPDATE`, y PostgREST no ignora la
+columna que sobra: responde `42501` y **tumba la escritura entera**. Con el orden
+anterior, «guardar usuario» del panel quedaba roto con un 403 durante toda la
+ventana entre aplicar la migración y desplegar el frontend. Lo encontró
+`nv-rls-auditor` el 2026-12-09 (hallazgo G1), y el propio repositorio ya lo
+describía en `supabase-usuario.repository.ts:36-40`.
+
+Se descartó partir el paso 6 en una migración `0031` aparte para poder aplicar
+`0030` primero: complica la historia de migraciones a cambio de ahorrar un orden
+de despliegue que de todos modos hay que decidir una vez.
+
+1. **Desplegar `admin-cuentas`.** Hasta que ocurra, el panel recibe 404 y ya lo
    explica (`supabase-cuentas.repository.ts:34-40`).
-3. **Frontend**, en el orden dominio → infraestructura → pantallas, para que cada
+2. **Frontend**, en el orden dominio → infraestructura → pantallas, para que cada
    commit compile.
-4. **Verificación** por `nv-qa` y **auditoría** por `nv-rls-auditor` antes del
+3. **Verificación** por `nv-qa` y **auditoría** por `nv-rls-auditor` antes del
    merge.
+4. **Merge a `develop` y despliegue del frontend.** Desde aquí el panel ya no
+   escribe `rol`, así que la migración deja de poder romperlo.
+5. **Migración `0030`**, en una sola transacción y en este orden interno:
+   saneamiento por regla → registro de lo desvinculado → comprobación que falla
+   si queda algún duplicado → índice único parcial → políticas de solo lectura
+   sobre el equipo y el catálogo → función `security definer` de auto-edición →
+   `grant` acotado de `perfiles` → política de subida de la foto propia →
+   `notify pgrst, 'reload schema'`. Con su rollback comentado, como el resto de
+   las migraciones del repositorio. El número es `0030` y no `0023`: `develop`
+   incorporó `0023`–`0029` el 2026-12-08, mientras esta propuesta se redactaba
+   sobre una rama anterior.
+
+Hay una consecuencia que conviene aceptar en voz alta: entre los pasos 4 y 5, el
+panel ya no manda `rol` pero la base todavía lo admite, de modo que el hallazgo
+de `0017` sigue abierto esa ventana. Es la dirección segura de las dos: un
+permiso de más que nadie ejerce durante unas horas, en vez de una pantalla rota.
+
 
 La rama parte de `develop` en `fe12a7b` (2026-12-08). `supabase/functions/` quedó
 asignado a `nv-fastapi` en `_SHARED.md` §9 ese mismo día, de modo que el grupo de
@@ -291,11 +364,22 @@ tareas de la Edge Function ya tiene dueño declarado.
 
 **Rollback.** Por capas, de la más externa a la más interna: el frontend con un
 revert; la Edge Function redesplegando la versión anterior; la migración con el
-bloque comentado que borra el índice y la política, restituye el `grant` de tabla
-en `perfiles` y devuelve `profesional_id` a los metadatos de la cuenta
-desvinculada. Recuperar ese último valor exige haberlo registrado: la migración
-lo deja en un `comment` y el rollback lo recuerda, porque un jsonb del que se
-quitó una clave no guarda su valor anterior.
+bloque comentado al final del propio archivo, que es donde se mantiene al día
+—enumerarlo aquí además sería garantizar que las dos listas divergan—.
+
+Dos cosas de ese bloque que importan antes de necesitarlo. **El orden de sus dos
+primeros pasos no es intercambiable**: el índice y la función se borran *antes* de
+restituir el vínculo, o `sincronizar_perfil()` falla con un `23505`; está
+comprobado ejecutándolo al revés. Y **recuperar el `profesional_id` que el
+saneamiento retiró exige haberlo registrado**, porque un jsonb del que se quitó
+una clave no guarda su valor anterior: la migración lo deja en el `comment` del
+índice y, por si la guarda abortara antes de crearlo, también en un `notice`.
+Lee uno de los dos primero; el `drop index` se lleva el comentario consigo.
+
+**Lo que no se revierte, a propósito:** el cierre de la escritura abierta sobre
+el equipo y el catálogo. Revertir el resto es reversible; devolverle a cualquier
+cuenta registrada la capacidad de poner los precios a cero, no.
+
 
 ## Open Questions
 

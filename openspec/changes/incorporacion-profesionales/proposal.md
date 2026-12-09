@@ -58,7 +58,18 @@ como clienta.
   cumple y la operación acotada de la profesional no serviría de nada. Se
   sustituyen por políticas de solo lectura, que mantienen las lecturas tal como
   están hoy —incluidas las filas ya desactivadas, que el detalle de una reserva
-  pasada necesita— y dejan `es_staff()` como único camino de escritura.
+  pasada necesita— y dejan `es_staff()` como único camino de escritura. La
+  auditoría de seguridad del 2026-12-09 midió el alcance real: **7 fichas y 18
+  servicios**, es decir todas las filas de las dos tablas, y 0 después del
+  arreglo, con `perfiles` y `reservas` en 0 como control en la misma sesión
+  simulada.
+- **Tres arreglos más salieron de esa auditoría** y se plegaron en la misma
+  migración, que todavía no estaba aplicada: la función de la profesional cruza
+  el JWT con la réplica en vez de fiarse solo de la claim; `perfiles` pierde
+  también `insert` y `delete`, porque es donde vive la garantía de unicidad; y la
+  profesional recibe permiso de subida a Storage acotado al prefijo de su ficha,
+  sin el cual podía guardar `avatar_url` pero no tenía cómo subir una foto. Están
+  razonados en la Decisión 8 del diseño.
 
 Lo que **no** cambia: el modelo de autorización. `app_metadata` sigue siendo la
 única fuente de verdad, `perfiles` sigue siendo su réplica legible y el trigger

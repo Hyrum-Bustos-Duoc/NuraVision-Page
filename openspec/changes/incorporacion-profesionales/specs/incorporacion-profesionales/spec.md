@@ -149,6 +149,11 @@ MUST NOT tratarse como un estado inválido.
 - **WHEN** se intenta vincular esa misma ficha a una segunda cuenta
 - **THEN** la petición se rechaza igual que para cualquier otra ficha
 
+#### Scenario: Borrar la réplica no libera la ficha
+- **WHEN** una sesión con acceso de administración intenta borrar la fila de
+  `perfiles` de la profesional de una ficha para dejar esa ficha libre
+- **THEN** el borrado se rechaza y la ficha sigue ocupada
+
 ### Requirement: La profesional corrige su reseña y su foto, y nada más
 Una cuenta vinculada a una ficha SHALL poder modificar la reseña, la fotografía y
 el encuadre de la fotografía de **su** ficha, y los cambios SHALL persistir. MUST
@@ -163,6 +168,27 @@ de otra persona.
 #### Scenario: Cambia su foto y su encuadre
 - **WHEN** una profesional cambia la fotografía de su ficha y ajusta su encuadre
 - **THEN** ambos valores quedan guardados, y un encuadre fuera de rango se rechaza sin guardar nada
+
+#### Scenario: Sube la foto desde su propia pantalla
+- **WHEN** una profesional sin acceso de administración elige una fotografía nueva en «Mi perfil»
+- **THEN** la subida se acepta y el objeto queda bajo el prefijo de su propia ficha
+
+#### Scenario: No puede subir bajo el prefijo de otra ficha
+- **WHEN** intenta subir un objeto bajo el prefijo de una ficha que no es la suya
+- **THEN** la subida se rechaza
+
+#### Scenario: No puede pisar ni borrar una foto que ya existe
+- **WHEN** intenta reemplazar o borrar un objeto que ya está en el bucket
+- **THEN** la operación se rechaza
+
+#### Scenario: Una dirección de foto desmedida se rechaza
+- **WHEN** se intenta guardar una `avatar_url` de más de 500 caracteres
+- **THEN** la petición se rechaza con un mensaje propio y ninguna fila se modifica
+
+#### Scenario: Su sesión ya no está vinculada a esa ficha
+- **WHEN** una cuenta cuyo token todavía lleva la ficha N, pero cuyo vínculo ya se
+  retiró o se reasignó a otra persona, intenta guardar la reseña de la ficha N
+- **THEN** la petición se rechaza pidiéndole cerrar sesión y volver a entrar, y ninguna fila se modifica
 
 #### Scenario: Intenta darse de baja
 - **WHEN** una profesional intenta cambiar el estado activo de su ficha
