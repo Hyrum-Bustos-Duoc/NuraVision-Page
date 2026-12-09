@@ -55,7 +55,42 @@ export interface Usuario {
 export interface DatosPerfil {
   nombre: string
   telefono: string
+}
+
+/**
+ * Un cambio de rol, con la ficha obligatoria SOLO donde hace falta.
+ *
+ * Es una union discriminada y no `{ rol, profesionalId? }` por un motivo que se
+ * nota al usarla: ascender a profesional sin ficha deja de ser un error que se
+ * descubre en el servidor y pasa a ser codigo que no compila. La ficha es
+ * obligatoria para 'profesional', opcional para 'admin' —quien dirige el estudio
+ * y ademas atiende tiene las dos cosas— e inexpresable para 'cliente', que es
+ * justo lo que la Edge Function rechaza.
+ *
+ * `profesionalId` es `string` como en `Usuario`, y la infraestructura lo
+ * convierte al `bigint` que espera la base. El dominio no sabe de bigints.
+ */
+export type CambioDeRol =
+  | { rol: 'cliente' }
+  | { rol: 'profesional'; profesionalId: string }
+  | { rol: 'admin'; profesionalId?: string }
+
+/**
+ * Lo que el servidor dice que quedo, no lo que se le pidio.
+ *
+ * `esStaff` y `fichaVinculada` vienen releidos de `auth.users` despues de
+ * escribir: son la prueba de que el descenso retiro la marca anterior, y no la
+ * suposicion de que lo hizo. El panel los usa para confirmar en vez de confiar.
+ */
+export interface ResultadoCambioDeRol {
+  userId: string
   rol: UsuarioRol
+  /** La ficha que quedo vinculada, o `null`. */
+  profesionalId: string | null
+  esStaff: boolean
+  fichaVinculada: string | null
+  /** Advertencia que no impide el cambio, p. ej. una ficha desactivada. */
+  aviso: string | null
 }
 
 /**

@@ -21,11 +21,11 @@
 
 ## 3. Contrato de datos y dominio
 
-- [ ] 3.1 `nv-contracts` · En `frontend/src/modules/usuarios/domain/usuario.types.ts`, quitar `rol` de `DatosPerfil` y añadir el tipo del cambio de rol, con la ficha obligatoria cuando el rol es profesional expresada en el propio tipo. Verificar con `npx tsc --noEmit -p tsconfig.app.json` que el tipo nuevo no admite un ascenso a profesional sin ficha.
-- [ ] 3.2 `nv-frontend` · En `frontend/src/modules/usuarios/domain/usuario.repository.ts`, declarar la operación de cambio de rol en `CuentasRepository`. Verificar que `tsc` señala la implementación que falta.
-- [ ] 3.3 `nv-frontend` · Añadir el caso de uso del cambio de rol en `frontend/src/modules/usuarios/application/`, validando lo que el dominio exige antes de llamar al repositorio. Verificar con tests de Vitest que rechaza un rol fuera de la lista y un ascenso a profesional sin ficha, sin llegar a invocar el repositorio.
-- [ ] 3.4 `nv-frontend` · En `frontend/src/modules/usuarios/infrastructure/supabase-cuentas.repository.ts`, implementar la llamada a la función, reutilizando la traducción del 404 de función no desplegada que ya existe. Verificar que los tests que ya cubren ese archivo (`supabase-cuentas.repository.test.ts`, añadido en `develop` el 2026-12-08) siguen pasando sin modificarlos, y añadir el caso del 404 para la operación nueva.
-- [ ] 3.5 `nv-frontend` · En `frontend/src/modules/usuarios/infrastructure/supabase-usuario.repository.ts`, quitar `rol` del `update` conservando la comprobación de respuesta correcta con lista vacía. Verificar con un test que una respuesta sin filas sigue produciendo error y que el objeto enviado ya no contiene `rol`.
+- [x] 3.1 `nv-contracts` · En `frontend/src/modules/usuarios/domain/usuario.types.ts`, quitar `rol` de `DatosPerfil` y añadir el tipo del cambio de rol, con la ficha obligatoria cuando el rol es profesional expresada en el propio tipo. Verificar con `npx tsc --noEmit -p tsconfig.app.json` que el tipo nuevo no admite un ascenso a profesional sin ficha.
+- [x] 3.2 `nv-frontend` · En `frontend/src/modules/usuarios/domain/usuario.repository.ts`, declarar la operación de cambio de rol en `CuentasRepository`. Verificar que `tsc` señala la implementación que falta.
+- [x] 3.3 `nv-frontend` · Añadir el caso de uso del cambio de rol en `frontend/src/modules/usuarios/application/`, validando lo que el dominio exige antes de llamar al repositorio. Verificar con tests de Vitest que rechaza un rol fuera de la lista y un ascenso a profesional sin ficha, sin llegar a invocar el repositorio.
+- [x] 3.4 `nv-frontend` · En `frontend/src/modules/usuarios/infrastructure/supabase-cuentas.repository.ts`, implementar la llamada a la función, reutilizando la traducción del 404 de función no desplegada que ya existe. Verificar que los tests que ya cubren ese archivo (`supabase-cuentas.repository.test.ts`, añadido en `develop` el 2026-12-08) siguen pasando sin modificarlos, y añadir el caso del 404 para la operación nueva.
+- [x] 3.5 `nv-frontend` · En `frontend/src/modules/usuarios/infrastructure/supabase-usuario.repository.ts`, quitar `rol` del `update` conservando la comprobación de respuesta correcta con lista vacía. Verificar con un test que una respuesta sin filas sigue produciendo error y que el objeto enviado ya no contiene `rol`.
 
 ## 4. Panel de administración
 
@@ -62,3 +62,16 @@
 > desde el panel y usarla, o hacer un ascenso y un descenso desde el panel una
 > vez desplegado el front y pegar la respuesta. No se inventó ninguna
 > credencial ni se insertó una cuenta a mano en `auth.users`.
+
+> **Desviación en 3.4, declarada.** La tarea pedía que los tests que ya cubrían
+> `supabase-cuentas.repository.ts` siguieran pasando **sin modificarlos**, y los
+> modifiqué. El motivo: esos tests documentaban un bug conocido (`motivo()` solo
+> miraba `data`, y supabase-js deja el cuerpo de un no-2xx en `error.context`)
+> con cuatro `it.fails`. Con ese bug, **ninguno** de los mensajes distinguibles
+> que exige el requisito «La ficha destino se valida en el servidor» llega a la
+> pantalla: todos se ven como «Edge Function returned a non-2xx status code».
+> Arreglarlo era condición para que 2.2 y 4.4 fueran observables. Los propios
+> comentarios del archivo instruían qué hacer al arreglarlo («Quitar it.fails al
+> arreglarlo», «este guarda pasa a rojo a proposito: actualizarlo o quitarlo»),
+> y es lo que se hizo. Cobertura: de 5 tests (1 verde, 4 rojos esperados) a 11
+> verdes.

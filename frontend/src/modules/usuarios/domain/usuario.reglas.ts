@@ -1,5 +1,6 @@
 import { esFechaISO, FECHA_NACIMIENTO_MINIMA } from '@/shared/lib/calendario'
-import type { DatosPerfil, DatosPerfilPropio, NuevaCuenta } from './usuario.types'
+import type { CambioDeRol, DatosPerfil, DatosPerfilPropio, NuevaCuenta } from './usuario.types'
+import { ROLES } from './usuario.types'
 
 /**
  * Por que se valida aqui y no solo en la Edge Function.
@@ -29,6 +30,39 @@ export function motivoParaNoCrearCuenta(datos: NuevaCuenta): string | null {
   if (datos.rol === 'profesional' && !datos.profesionalId) {
     return 'Elige a qué ficha del equipo se vincula esta cuenta.'
   }
+  return null
+}
+
+/**
+ * Por que NO se puede pedir este cambio de rol, o `null` si se puede.
+ *
+ * Duplica a proposito lo que la Edge Function ya comprueba. No es desconfianza
+ * del servidor: es que estos cuatro rechazos se pueden dar sin ir a la red, y
+ * gastar un viaje para que el servidor conteste lo que ya se sabe empeora el
+ * mensaje y tarda mas. El servidor sigue siendo la autoridad, y lo que SOLO el
+ * puede saber —si la ficha existe y si ya tiene cuenta— no se intenta aqui.
+ *
+ * `cambio` llega tipado, asi que el caso "profesional sin ficha" no deberia ser
+ * representable; se comprueba igual porque el objeto puede venir de un `as` o de
+ * un JSON, y un `undefined` colado ahi concede el rol sin ficha.
+ */
+export function motivoParaNoCambiarRol(
+  userId: string,
+  cambio: CambioDeRol,
+  idDeLaSesion: string | null,
+): string | null {
+  if (userId.trim() === '') return 'Falta la cuenta a la que cambiar el rol.'
+
+  if (!ROLES.includes(cambio.rol)) return 'Ese rol no existe.'
+
+  if (userId === idDeLaSesion) {
+    return 'No puedes cambiar tu propio rol. Pídeselo a otra persona del personal.'
+  }
+
+  if (cambio.rol === 'profesional' && !cambio.profesionalId) {
+    return 'Elige a qué ficha del equipo se vincula esta cuenta.'
+  }
+
   return null
 }
 
