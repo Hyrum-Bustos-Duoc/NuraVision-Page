@@ -580,6 +580,30 @@ export interface Database {
        * (0020). Reemplazo completo: los tres argumentos son obligatorios.
        * Devuelve una fila; arreglo vacio es un error, no un exito.
        */
+      /**
+       * Unica via por la que una profesional corrige su propia ficha (0030):
+       * resena, fotografia y encuadre de la fila `mi_profesional_id()`, y nada
+       * mas. Devuelve una fila; arreglo vacio es un error, no un exito.
+       *
+       * Existe en vez de un `grant` por columnas porque 0010 concedio `update`
+       * de tabla sobre `profesionales` y clientela, profesionales y personal
+       * comparten el rol `authenticated`: un grant por columna se SUMA al de
+       * tabla, no lo acota.
+       */
+      actualizar_mi_ficha: {
+        Args: {
+          /** `null` = sin resena. Tope de 2.000 caracteres (P0001 si se pasa). */
+          p_biografia: string | null
+          p_avatar_url: string | null
+          /** `{ x, y, zoom }` o null (centrado). P0001 si no es valido. */
+          p_avatar_encuadre: Json | null
+        }
+        Returns: {
+          biografia: string | null
+          avatar_url: string | null
+          avatar_encuadre: Json | null
+        }[]
+      }
       actualizar_mi_perfil: {
         Args: {
           p_nombre: string

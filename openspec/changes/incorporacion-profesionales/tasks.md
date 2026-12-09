@@ -36,8 +36,8 @@
 
 ## 5. Panel de la profesional
 
-- [ ] 5.1 `nv-frontend` · Añadir en `frontend/src/modules/profesionales/` la escritura de la reseña, la fotografía y su encuadre para la ficha propia, llamando a `actualizar_mi_ficha` por las capas del módulo. Verificar con un test que la llamada envía solo esos tres argumentos y que el `P0001` de «sin ficha vinculada» llega a la pantalla con su mensaje.
-- [ ] 5.2 `nv-frontend` · En `frontend/src/pages/professional/ProProfile.tsx`, sustituir el guardado en memoria del prototipo por el guardado real y retirar el campo de teléfono, que no tiene columna. Verificar que tras guardar y recargar la reseña persiste, y que el campo de teléfono ya no se pinta.
+- [x] 5.1 `nv-frontend` · Añadir en `frontend/src/modules/profesionales/` la escritura de la reseña, la fotografía y su encuadre para la ficha propia, llamando a `actualizar_mi_ficha` por las capas del módulo. Verificar con un test que la llamada envía solo esos tres argumentos y que el `P0001` de «sin ficha vinculada» llega a la pantalla con su mensaje.
+- [x] 5.2 `nv-frontend` · En `frontend/src/pages/professional/ProProfile.tsx`, sustituir el guardado en memoria del prototipo por el guardado real y retirar el campo de teléfono, que no tiene columna. Verificar que tras guardar y recargar la reseña persiste, y que el campo de teléfono ya no se pinta.
 
 ## 6. Verificación
 
