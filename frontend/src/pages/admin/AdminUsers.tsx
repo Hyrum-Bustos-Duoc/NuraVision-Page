@@ -4,6 +4,7 @@ import { useToast } from '@/shared/state/Toast'
 import { useAuth } from '@/modules/auth/ui/useAuth'
 import { useUsuarios } from '@/modules/usuarios/ui/useUsuarios'
 import { useEquipoGestion } from '@/modules/profesionales/ui/useEquipoGestion'
+import type { Profesional } from '@/modules/profesionales/domain/profesional.types'
 import {
   ETIQUETA_ROL,
   ROLES,
@@ -11,6 +12,7 @@ import {
   diasHastaCumpleanos,
   etiquetaDiasRestantes,
   proximosCumpleanos,
+  type CambioDeRol,
   type DatosPerfil,
   type NuevaCuenta,
   type Usuario,
@@ -53,7 +55,7 @@ export default function AdminUsers() {
    */
   const { usuario, cargando: cargandoSesion } = useAuth()
   const esStaff = usuario?.esStaff === true
-  const gestion = useUsuarios(esStaff)
+  const gestion = useUsuarios(esStaff, usuario?.id ?? null)
 
   // El equipo, solo para poder nombrar la ficha de cada cuenta de profesional.
   const equipo = useEquipoGestion()
@@ -67,6 +69,7 @@ export default function AdminUsers() {
   const [editando, setEditando] = useState<{ usuario: Usuario; borrador: DatosPerfil } | null>(null)
   const [creando, setCreando] = useState<NuevaCuenta | null>(null)
   const [borrando, setBorrando] = useState<Usuario | null>(null)
+  const [cambiandoRolA, setCambiandoRolA] = useState<Usuario | null>(null)
 
   const [busqueda, setBusqueda] = useState('')
   const [soloCumpleanos, setSoloCumpleanos] = useState(false)
@@ -103,6 +106,34 @@ export default function AdminUsers() {
     }
     toast({ title: 'Usuario actualizado', description: borrador.nombre, tone: 'success' })
     setEditando(null)
+  }
+
+  async function aplicarCambioDeRol(destino: Usuario, cambio: CambioDeRol) {
+    const salida = await gestion.cambiarRolDe(destino.id, cambio)
+
+    if (!salida.ok) {
+      // El motivo del servidor tal cual, no uno generico: «esa ficha ya tiene
+      // cuenta» y «la ficha no existe» se arreglan de formas distintas.
+      toast({ title: 'No se cambió el rol', description: salida.motivo, tone: 'error' })
+      return
+    }
+
+    /**
+     * EL AVISO DE VOLVER A ENTRAR NO ES CORTESIA: es la unica forma de que el
+     * cambio se vea. Los permisos viajan dentro del token de acceso de esa
+     * persona, asi que su sesion abierta sigue teniendo los de antes hasta que
+     * el token se renueve o vuelva a entrar. Sin decirlo, el personal concluye
+     * que el ascenso no funciono y lo repite.
+     */
+    const aviso = salida.resultado.aviso
+    toast({
+      title: `${destino.nombre} ahora es ${ETIQUETA_ROL[cambio.rol].toLowerCase()}`,
+      description:
+        'Tiene que cerrar sesión y volver a entrar para que el cambio surta efecto.' +
+        (aviso !== null ? ` ${aviso}` : ''),
+      tone: 'success',
+    })
+    setCambiandoRolA(null)
   }
 
   async function crearCuentaNueva(datos: NuevaCuenta) {
@@ -245,13 +276,34 @@ export default function AdminUsers() {
                     </p>
                     <p className="text-xs text-muted">{u.telefono ?? '—'}</p>
                   </td>
+                  {/* EL DISTINTIVO DEL ROL ES EL CONTROL, Y NO ES UN CAPRICHO.
+                      El cambio de rol empezo siendo un tercer boton en la columna
+                      de acciones, y ahi no cabe: medido a 1280 px, «Eliminar» se
+                      iba 38 px fuera de la caja de la tabla y habia que
+                      desplazarla para alcanzarlo. Es el mismo recorte que QA
+                      cerro el 2026-10-08 al anadir la columna Cumpleanos, y el
+                      e2e `admin-usuarios-cumpleanos` lo vigila a 1280, 1366 y
+                      1440. Quitarle el texto al boton no bastaba —ahorraba 23 de
+                      los 38— y lo siguiente habria sido limar columnas ajenas,
+                      que es como se rompe un criterio ya cerrado.
+                      Aqui no cuesta ancho: el distintivo ya estaba pintado y solo
+                      pasa a ser pulsable. Conserva su `aria-label`, asi que para
+                      un lector de pantalla sigue siendo «Cambiar el rol de X». */}
                   <td className={tabla.td}>
-                    <span
-                      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium ${ESTILO_ROL[u.rol]}`}
+                    <button
+                      onClick={() => setCambiandoRolA(u)}
+                      disabled={u.id === usuario?.id}
+                      title={
+                        u.id === usuario?.id
+                          ? 'No puedes cambiar tu propio rol. Pídeselo a otra persona del personal.'
+                          : `Cambiar el rol de ${u.nombre}`
+                      }
+                      aria-label={`Cambiar el rol de ${u.nombre}`}
+                      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium transition-shadow hover:shadow-[0_0_0_3px_rgba(0,0,0,0.05)] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 disabled:shadow-none ${ESTILO_ROL[u.rol]}`}
                     >
                       {u.rol === 'admin' && <ShieldCheck className="h-3.5 w-3.5" />}
                       {ETIQUETA_ROL[u.rol]}
-                    </span>
+                    </button>
                   </td>
                   <td className={`${tabla.td} min-w-[6.5rem] text-muted first-letter:uppercase`}>
                     {/* `creado_en` es un instante UTC: cortarlo en la "T" daria el
@@ -264,7 +316,7 @@ export default function AdminUsers() {
                         onClick={() =>
                           setEditando({
                             usuario: u,
-                            borrador: { nombre: u.nombre, telefono: u.telefono ?? '', rol: u.rol },
+                            borrador: { nombre: u.nombre, telefono: u.telefono ?? '' },
                           })
                         }
                         aria-label={`Editar a ${u.nombre}`}
@@ -323,6 +375,26 @@ export default function AdminUsers() {
           guardando={gestion.guardando}
           onClose={() => setEditando(null)}
           onSave={(borrador) => void guardarPerfil(borrador, editando.usuario.id)}
+        />
+      )}
+
+      {cambiandoRolA && (
+        <ModalRol
+          key={cambiandoRolA.id}
+          destino={cambiandoRolA}
+          /**
+           * Solo las fichas SIN cuenta, y la que ya es suya.
+           *
+           * Desde 0030 una ficha tiene como maximo una cuenta, y lo garantiza un
+           * indice unico. Ofrecer una ficha ya vinculada seria ofrecer algo que
+           * el servidor va a rechazar: la lista se filtra aqui para que el
+           * rechazo no haga falta.
+           */
+          fichasLibres={fichasLibres(gestion.usuarios, equipo.equipo, cambiandoRolA.id)}
+          cargandoEquipo={equipo.cargando}
+          cambiando={gestion.cambiandoRol}
+          onClose={() => setCambiandoRolA(null)}
+          onSave={(cambio) => void aplicarCambioDeRol(cambiandoRolA, cambio)}
         />
       )}
 
@@ -539,7 +611,7 @@ function ModalAlta({
   )
 }
 
-/** Edicion de un perfil ya existente: nombre, telefono y rol. */
+/** Edicion de un perfil ya existente: nombre y telefono. El rol va aparte. */
 function ModalPerfil({
   usuario,
   inicial,
@@ -585,25 +657,21 @@ function ModalPerfil({
           value={borrador.telefono}
           onChange={(v) => setBorrador({ ...borrador, telefono: v })}
         />
-        <SelectField
-          label="Rol"
-          value={borrador.rol}
-          onChange={(v) => setBorrador({ ...borrador, rol: v as UsuarioRol })}
-          options={ROLES.map((r) => ({ value: r, label: ETIQUETA_ROL[r] }))}
-          hint="Cambia la etiqueta del perfil, no los permisos reales."
-        />
-
-        {/* Dicho sin rodeos: el rol de `perfiles` es descriptivo. Quien decide lo
-            que se puede hacer es `app_metadata`, que solo se escribe con la
-            service_role key. Sin esta advertencia, cambiar el rol a
-            "Administración" pareceria conceder acceso al panel, y no lo hace. */}
-        {borrador.rol !== usuario.rol && (
-          <p className="rounded-xl border border-[#f0d9a6] bg-[#fbf1de] px-4 py-3 text-xs text-[#8a6a2a]">
-            Cambiar el rol aquí actualiza la ficha del usuario, pero{' '}
-            <strong>no modifica sus permisos de acceso</strong>. Esos dependen de{' '}
-            <code>app_metadata</code> en la cuenta de Supabase, que se asigna al crear la cuenta.
+        {/* EL ROL NO SE EDITA AQUI, y es deliberado. Este formulario corrige
+            datos de contacto; el rol concede y retira acceso. Son dos
+            operaciones con dos permisos, dos modos de fallo y dos efectos, y
+            mezclarlas en un «Guardar» es lo que produjo el control que mentia:
+            el selector de rol de esta pantalla escribia `perfiles.rol`, que no
+            concede ningun permiso y que el trigger de 0010 deshace al siguiente
+            cambio de la cuenta. Ahora el rol va por su propio boton. */}
+        <div className="rounded-xl border border-line-soft bg-ivory px-4 py-3 text-sm">
+          <p className="text-xs uppercase tracking-wide text-muted">Rol</p>
+          <p className="mt-1 text-ink">{ETIQUETA_ROL[usuario.rol]}</p>
+          <p className="mt-1 text-xs text-muted">
+            El rol decide a qué accede esta persona, así que se cambia desde el botón «Rol» de
+            la tabla y no aquí.
           </p>
-        )}
+        </div>
       </div>
 
       <div className="mt-6 flex justify-end gap-3">
@@ -627,6 +695,245 @@ function ModalPerfil({
           }}
         >
           {guardando ? 'Guardando…' : 'Guardar'}
+        </Button>
+      </div>
+    </Modal>
+  )
+}
+
+/**
+ * Las fichas del equipo que NO tienen cuenta, mas la que ya es de esta cuenta.
+ *
+ * Desde 0030 el vinculo es exclusivo y lo garantiza un indice unico sobre la
+ * replica `perfiles`. La propia ficha se incluye porque reasignarsela a quien ya
+ * la tiene no es un conflicto —es lo que pasa al cambiar de 'profesional' a
+ * 'admin' conservando la ficha— y excluirla haria que el selector saliera vacio
+ * justo en ese caso.
+ */
+function fichasLibres(
+  cuentas: Usuario[],
+  equipo: Profesional[],
+  cuentaDestino: string,
+): Profesional[] {
+  const ocupadas = new Set(
+    cuentas
+      .filter((c) => c.id !== cuentaDestino && c.profesionalId !== null)
+      .map((c) => c.profesionalId as string),
+  )
+  return equipo.filter((p) => !ocupadas.has(p.id))
+}
+
+/** Lo que esta cuenta deja de poder hacer con el cambio, en palabras del estudio. */
+function loQuePierde(destino: Usuario, cambio: CambioDeRol): string[] {
+  const perdidas: string[] = []
+
+  // El rol 'admin' de `perfiles` se deriva de `es_staff`, asi que esto equivale
+  // a "tenia la marca de personal y deja de tenerla".
+  if (destino.rol === 'admin' && cambio.rol !== 'admin') {
+    perdidas.push(
+      'el acceso al panel de administración: reservas de todas, usuarios, servicios y equipo',
+    )
+  }
+
+  const fichaQueQueda = cambio.rol === 'cliente' ? null : (cambio.profesionalId ?? null)
+  if (destino.profesionalId !== null && fichaQueQueda !== destino.profesionalId) {
+    perdidas.push('su agenda y su horario como profesional')
+  }
+
+  return perdidas
+}
+
+/**
+ * Cambio de rol: la operacion que de verdad concede y retira acceso.
+ *
+ * Esta separada de la edicion de datos a proposito (ver el comentario de
+ * `ModalPerfil`). Tiene dos pasos cuando el cambio QUITA permisos: el formulario
+ * y una confirmacion que nombra lo que se pierde. Retirar el acceso al panel con
+ * el mismo clic con el que se corrige un telefono es como se hace sin querer.
+ */
+function ModalRol({
+  destino,
+  fichasLibres: fichas,
+  cargandoEquipo,
+  cambiando,
+  onClose,
+  onSave,
+}: {
+  destino: Usuario
+  fichasLibres: Profesional[]
+  cargandoEquipo: boolean
+  cambiando: boolean
+  onClose: () => void
+  onSave: (cambio: CambioDeRol) => void
+}) {
+  /**
+   * VINCULO COLGANDO: la cuenta apunta a una ficha que ya no esta en el equipo.
+   *
+   * No es hipotetico: `paula@estudionura.cl` apunta a la ficha 8 y en
+   * `profesionales` hay 7 filas. Es justo el caso que este flujo existe para
+   * resolver, asi que el modal tiene que dejar actuar, no quedarse muerto.
+   *
+   * Lo que pasaba antes: el estado arrancaba en '8', el `select` no tiene una
+   * opcion con ese valor y el navegador lo pinta en blanco, de modo que la
+   * pantalla decia «Elige una ficha…» mientras el estado seguia valiendo '8'.
+   * Con eso `sinCambio` daba verdadero y «Cambiar el rol» quedaba deshabilitado
+   * sin explicar nada, bajo una cabecera que afirmaba «con ficha del equipo
+   * vinculada». Arrancando en '' el estado coincide con lo que se ve, el boton
+   * se habilita, y si el rol exige ficha se pide elegir una.
+   */
+  const vinculoColgando =
+    destino.profesionalId !== null &&
+    destino.profesionalId !== '' &&
+    !fichas.some((p) => String(p.id) === destino.profesionalId)
+
+  const [rol, setRol] = useState<UsuarioRol>(destino.rol)
+  const [ficha, setFicha] = useState<string>(vinculoColgando ? '' : (destino.profesionalId ?? ''))
+  const [mostrarError, setMostrarError] = useState(false)
+  const [confirmando, setConfirmando] = useState(false)
+
+  // 'cliente' no puede tener ficha: la Edge Function lo rechaza, asi que el
+  // formulario no debe poder expresarlo.
+  const admiteFicha = rol !== 'cliente'
+  const exigeFicha = rol === 'profesional'
+  const fichaElegida = admiteFicha && ficha !== '' ? ficha : null
+
+  const cambio: CambioDeRol =
+    rol === 'cliente'
+      ? { rol: 'cliente' }
+      : rol === 'profesional'
+        ? { rol: 'profesional', profesionalId: ficha }
+        : { rol: 'admin', ...(fichaElegida !== null ? { profesionalId: fichaElegida } : {}) }
+
+  const perdidas = loQuePierde(destino, cambio)
+  const sinCambio = rol === destino.rol && (destino.profesionalId ?? '') === (fichaElegida ?? '')
+
+  function intentarGuardar() {
+    if (exigeFicha && ficha === '') {
+      setMostrarError(true)
+      return
+    }
+    if (perdidas.length > 0) {
+      setConfirmando(true)
+      return
+    }
+    onSave(cambio)
+  }
+
+  if (confirmando) {
+    return (
+      <Modal open title="Confirmar el cambio de rol" onClose={onClose}>
+        <div className="space-y-4 text-sm">
+          <p className="text-ink">
+            {destino.nombre} pasa de <strong>{ETIQUETA_ROL[destino.rol].toLowerCase()}</strong> a{' '}
+            <strong>{ETIQUETA_ROL[rol].toLowerCase()}</strong>. Deja de tener:
+          </p>
+          <ul className="list-disc space-y-1 pl-5 text-muted">
+            {perdidas.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+          <p className="rounded-xl border border-[#f0d9a6] bg-[#fbf1de] px-4 py-3 text-xs text-[#8a6a2a]">
+            Si ahora mismo tiene sesión abierta, seguirá con los permisos de antes hasta que su
+            sesión se renueve o vuelva a entrar.
+          </p>
+        </div>
+
+        <div className="mt-6 flex justify-end gap-3">
+          <Button variant="outline" onClick={() => setConfirmando(false)} disabled={cambiando}>
+            Cancelar
+          </Button>
+          <Button disabled={cambiando} onClick={() => onSave(cambio)}>
+            {cambiando ? 'Cambiando…' : 'Sí, cambiar el rol'}
+          </Button>
+        </div>
+      </Modal>
+    )
+  }
+
+  return (
+    <Modal open title={`Rol de ${destino.nombre}`} onClose={onClose}>
+      <div className="space-y-4">
+        <div className="rounded-xl border border-line-soft bg-ivory px-4 py-3 text-sm">
+          <p className="text-xs uppercase tracking-wide text-muted">Rol actual</p>
+          <p className="mt-1 text-ink">
+            {ETIQUETA_ROL[destino.rol]}
+            {destino.profesionalId !== null &&
+              (vinculoColgando
+                ? ` · vinculada a la ficha ${destino.profesionalId}, que ya no está en el equipo`
+                : ' · con ficha del equipo vinculada')}
+          </p>
+        </div>
+
+        {vinculoColgando && (
+          <p
+            role="alert"
+            className="rounded-xl border border-[#f0d9a6] bg-[#fbf1de] px-4 py-3 text-xs text-[#8a6a2a]"
+          >
+            La ficha {destino.profesionalId} ya no existe, así que esta cuenta tiene permisos de
+            profesional sobre una ficha borrada. Elígele una ficha del equipo o pásala a clienta.
+          </p>
+        )}
+
+        <SelectField
+          label="Rol nuevo"
+          value={rol}
+          onChange={(v) => setRol(v as UsuarioRol)}
+          options={ROLES.map((r) => ({ value: r, label: ETIQUETA_ROL[r] }))}
+          hint="Esto sí cambia los permisos reales de acceso."
+        />
+
+        {admiteFicha && (
+          <>
+            <SelectField
+              label={exigeFicha ? 'Ficha del equipo' : 'Ficha del equipo (opcional)'}
+              value={ficha}
+              onChange={(v) => setFicha(v)}
+              options={[
+                { value: '', label: exigeFicha ? 'Elige una ficha…' : 'Sin ficha' },
+                ...fichas.map((p) => ({
+                  value: p.id,
+                  label: p.activo ? p.nombre : `${p.nombre} (desactivada)`,
+                })),
+              ]}
+              hint={
+                rol === 'admin'
+                  ? 'Quien dirige el estudio y además atiende puede tener las dos cosas.'
+                  : undefined
+              }
+            />
+
+            {/* `SelectField` no tiene estado de error propio, asi que el motivo
+                va debajo con `role="alert"` para que un lector de pantalla lo
+                anuncie al aparecer. */}
+            {mostrarError && exigeFicha && ficha === '' && (
+              <p role="alert" className="text-xs text-red-700">
+                Elige a qué ficha del equipo se vincula esta cuenta.
+              </p>
+            )}
+
+            {/* Sin fichas libres no hay nada que elegir, y el camino de salida es
+                crear la ficha, no insistir con este selector. */}
+            {!cargandoEquipo && fichas.length === 0 && (
+              <p className="rounded-xl border border-dashed border-line px-4 py-3 text-xs text-muted">
+                Todas las fichas del equipo ya tienen una cuenta vinculada. Crea una ficha nueva en{' '}
+                <strong>Equipo</strong> y vuelve aquí para vincularla.
+              </p>
+            )}
+          </>
+        )}
+
+        <p className="rounded-xl border border-line-soft px-4 py-3 text-xs text-muted">
+          El cambio se aplica a la siguiente sesión: {destino.nombre} tiene que cerrar sesión y
+          volver a entrar para notarlo.
+        </p>
+      </div>
+
+      <div className="mt-6 flex justify-end gap-3">
+        <Button variant="outline" onClick={onClose} disabled={cambiando}>
+          Cancelar
+        </Button>
+        <Button disabled={cambiando || sinCambio} onClick={intentarGuardar}>
+          {cambiando ? 'Cambiando…' : 'Cambiar el rol'}
         </Button>
       </div>
     </Modal>

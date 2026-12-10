@@ -60,3 +60,23 @@ export interface DatosProfesional {
   /** Ids de `servicios` que realiza. Reemplaza la lista anterior por completo. */
   servicioIds: string[]
 }
+
+/**
+ * Lo UNICO que una profesional puede corregir de su propia ficha.
+ *
+ * Tres campos, y no un `Partial<DatosProfesional>`: el tipo es la primera
+ * barrera. `nombre`, `especialidad`, `activo`, `experiencia_anios` y `categoria`
+ * las decide el estudio, no cada persona —desactivarse a si misma la sacaria del
+ * catalogo de reservas—, y aqui no deben poder ni representarse.
+ *
+ * La garantia de verdad no es este tipo sino el cuerpo de `actualizar_mi_ficha`
+ * (0030), que escribe esas tres columnas y ninguna mas. Esto solo evita que el
+ * error se escriba.
+ */
+export interface FichaPropia {
+  /** `null` = sin resena. La cadena vacia se normaliza a `null` al guardar. */
+  biografia: string | null
+  avatarUrl: string | null
+  /** `null` = centrado sin zoom. */
+  avatarEncuadre: Encuadre | null
+}

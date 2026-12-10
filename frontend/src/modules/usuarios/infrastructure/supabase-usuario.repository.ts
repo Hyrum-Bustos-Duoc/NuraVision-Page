@@ -26,10 +26,22 @@ class SupabasePerfilRepository implements UsuarioRepository {
   async actualizar(id: string, datos: DatosPerfil): Promise<Usuario> {
     const { data, error } = await supabase
       .from(TABLA)
+      /**
+       * Nombre y telefono, y nada mas. `rol` ya NO viaja aqui.
+       *
+       * Escribirlo no concedia ni retiraba ningun permiso —`es_staff()` y
+       * `mi_profesional_id()` leen `app_metadata`, no esta tabla— y se deshacia
+       * solo, porque el trigger de 0010 recalcula la columna desde los metadatos
+       * en cuanto la cuenta cambia. El cambio de rol de verdad va por
+       * `CuentasRepository.cambiarRol`.
+       *
+       * Desde 0030 estas dos son ademas las unicas columnas que el `grant` de
+       * `perfiles` concede, asi que colar `rol` aqui ya no seria un cambio
+       * inofensivo: la base rechazaria la escritura entera por privilegios.
+       */
       .update({
         nombre: datos.nombre,
         telefono: datos.telefono,
-        rol: datos.rol,
       })
       .eq('id', id)
       .select()

@@ -1,5 +1,13 @@
 import type { BorradorPerfil } from './usuario.reglas'
-import type { DatosPerfil, DatosPerfilPropio, DatosPersonales, NuevaCuenta, Usuario } from './usuario.types'
+import type {
+  CambioDeRol,
+  DatosPerfil,
+  DatosPerfilPropio,
+  DatosPersonales,
+  NuevaCuenta,
+  ResultadoCambioDeRol,
+  Usuario,
+} from './usuario.types'
 
 /** Puerto de lectura y correccion de perfiles. Todo pasa por RLS. */
 export interface UsuarioRepository {
@@ -54,6 +62,19 @@ export interface CuentasRepository {
   crear(datos: NuevaCuenta): Promise<string>
   /** Elimina la cuenta de acceso y, con ella, la posibilidad de entrar. */
   eliminar(userId: string): Promise<void>
+  /**
+   * Cambia el rol de una cuenta que ya existe.
+   *
+   * Va por la Edge Function y no por `perfiles` porque el rol de verdad vive en
+   * `app_metadata`, que solo la service_role key puede escribir. Escribir la
+   * columna `rol` de `perfiles` no concede ni retira ningun permiso: era
+   * exactamente el control que mentia.
+   *
+   * Devuelve lo que el servidor dice que quedo. El cambio NO afecta a la sesion
+   * que esa persona ya tenga abierta: surte efecto al renovarse su token o al
+   * volver a entrar.
+   */
+  cambiarRol(userId: string, cambio: CambioDeRol): Promise<ResultadoCambioDeRol>
 }
 
 /**
