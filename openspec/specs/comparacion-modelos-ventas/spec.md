@@ -1,12 +1,13 @@
 # comparacion-modelos-ventas Specification
 
 ## Purpose
-Que el personal vea en «Reportes» cuánto se equivoca cada modelo de
-pronóstico de ventas (dos líneas base y dos redes neuronales) medido con el
-mismo backtest, cuál gana y por qué, con el aviso de que sobre datos
-sintéticos es una demostración técnica; que el equipo pueda reproducir esa
-medición sin credenciales y presentarla junto al CNN de salud sin compararlos;
-y que un fallo del lado neuronal nunca deje sin reporte.
+Que el equipo pueda medir cuánto se equivoca cada modelo de pronóstico de
+ventas (dos líneas base y dos redes neuronales) con el mismo backtest y
+determinar cuál gana, con el aviso de que sobre datos sintéticos es una
+demostración técnica; que esa medición se reproduzca sin credenciales y se
+presente junto al CNN de salud sin compararlos; y que un fallo del lado
+neuronal nunca deje sin reporte. La API entrega la comparación, pero el panel
+no la muestra: es una vista para la clienta (2026-12-11).
 
 ## Requirements
 
@@ -383,38 +384,27 @@ en `estadistico` cuando ningún modelo tenga MAE.
 - **WHEN** las dos lecturas actuales responden y la de la tabla no responde
 - **THEN** la respuesta llega en menos de 12 s con 200 y los modelos guardados en `no_disponible` / `lectura_fallida`
 
-### Requirement: Comparación en el panel
-La sección «Reportes» SHALL mostrar una tabla con los 4 modelos (estado, MAE,
-MAPE), la insignia del ganador, los pronósticos `ok` superpuestos en el
-gráfico existente, `entrenado_en`, una explicación en lenguaje llano del
-backtest y, mientras `fiabilidad.motivos` incluya `usa_datos_sinteticos`, un
-aviso de que ganar sobre datos sintéticos demuestra el método y no el
-rendimiento con ventas reales.
+### Requirement: El panel no muestra la comparación
+La sección «Ventas y pronóstico» MUST NOT mostrar nada de `comparacion`: ni
+la tabla de modelos, ni el ganador, ni MAE, MAPE u otras métricas, ni los
+pronósticos de otros modelos en el gráfico, ni textos que expliquen el
+backtest o la evaluación. El único pronóstico visible SHALL ser el
+`pronostico` de primer nivel, sin nombrar el modelo que lo produce. Que
+`comparacion` venga bien, mal o no venga MUST NOT cambiar lo que muestra la
+sección.
 
-#### Scenario: Aviso de demostración
-- **WHEN** `motivos` incluye `usa_datos_sinteticos`
-- **THEN** la comparación muestra el aviso, visible sin desplegar nada, con el texto que dice que el modelo pudo aprender la fórmula que generó los datos
-
-#### Scenario: Ganador marcado
-- **WHEN** `modelo_ganador = 'tcn'`
-- **THEN** solo la fila de TCN lleva la insignia de ganador
-
-#### Scenario: Modelo no disponible
-- **WHEN** `lstm` está `degradado` / `obsoleto`
-- **THEN** su fila muestra el motivo en lenguaje llano, sin métricas, y su línea no aparece en el gráfico
-
-#### Scenario: Sin comparación
-- **WHEN** `criterio = 'sin_comparacion'`
-- **THEN** la sección dice que no hay comparación vigente y muestra el pronóstico estadístico, sin insignia de ganador
+#### Scenario: Comparación vigente con red ganadora
+- **WHEN** la respuesta trae `modelo_ganador = 'tcn'` y los 4 modelos en `ok`
+- **THEN** la sección no contiene los textos «TCN», «LSTM», «MAE», «MAPE» ni «ganador», y el gráfico dibuja una sola línea de pronóstico, la de `pronostico` de primer nivel
 
 #### Scenario: Comparación malformada
 - **WHEN** la respuesta trae el resto del reporte válido pero `comparacion` no cumple el contrato
-- **THEN** el resto del reporte se muestra y solo el bloque de comparación muestra error
+- **THEN** la sección muestra el reporte completo y ningún mensaje de error
 
 #### Scenario: API sin campo `comparacion`
-- **WHEN** la respuesta trae el resto del reporte válido y no trae la clave `comparacion` (API anterior al despliegue de este cambio)
-- **THEN** el panel oculta el bloque de comparación, sin mensaje de error, y muestra el resto del reporte. Es una tolerancia deliberada del front aunque el contrato (`design.md` 1.3) declare el campo obligatorio
+- **WHEN** la respuesta trae el resto del reporte válido y no trae la clave `comparacion`
+- **THEN** la sección muestra el reporte completo y ningún mensaje de error
 
-#### Scenario: Actualizar no reentrena
-- **WHEN** el personal pulsa «Actualizar»
-- **THEN** se hace exactamente una petición a `GET /reportes/ventas` y ninguna a otro endpoint
+#### Scenario: Sin comparación vigente
+- **WHEN** `criterio = 'sin_comparacion'`
+- **THEN** la sección se ve igual que con una comparación vigente: no dice que falte comparación
