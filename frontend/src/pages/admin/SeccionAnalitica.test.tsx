@@ -2,9 +2,9 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Indicadores, RangoFechas } from '@/modules/admin/application'
-import AdminAnalytics from './AdminAnalytics'
+import { SeccionAnalitica } from './SeccionAnalitica'
 
-/** Analitica con el repositorio de indicadores reemplazado por un doble. */
+/** Analitica del Dashboard con el repositorio de indicadores reemplazado por un doble. */
 
 const dobles = vi.hoisted(() => ({
   obtener: vi.fn<(rango: RangoFechas) => Promise<Indicadores>>(),
@@ -79,9 +79,9 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('AdminAnalytics', () => {
+describe('SeccionAnalitica', () => {
   it('«Este año» pide del 1 de enero a hoy y la evolución muestra 10 meses', async () => {
-    render(<AdminAnalytics />)
+    render(<SeccionAnalitica />)
     await userEvent.click(screen.getByRole('button', { name: 'Este año' }))
 
     await waitFor(() =>
@@ -93,7 +93,7 @@ describe('AdminAnalytics', () => {
   })
 
   it('muestra las cuatro métricas con «Ingresos estimados», top 6 y profesionales', async () => {
-    render(<AdminAnalytics />)
+    render(<SeccionAnalitica />)
 
     expect(await screen.findByText('Ingresos estimados')).toBeInTheDocument()
     expect(screen.getByText('$300.000')).toBeInTheDocument()
@@ -106,8 +106,18 @@ describe('AdminAnalytics', () => {
     expect(rangosPedidos()[0]).toEqual({ desde: '2026-04-29', hasta: '2026-10-29' })
   })
 
+  it('suma el ingreso promedio por atención y las reservas por estado', async () => {
+    render(<SeccionAnalitica />)
+
+    // 300.000 entre las 15 no canceladas.
+    expect(await screen.findByText('$20.000')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Reservas por estado' })).toBeInTheDocument()
+    expect(screen.getByText('Por confirmar').nextSibling).toHaveTextContent('4')
+    expect(screen.getByText('Cancelada').nextSibling).toHaveTextContent('5')
+  })
+
   it('cuenta el catálogo real por categoría', async () => {
-    render(<AdminAnalytics />)
+    render(<SeccionAnalitica />)
 
     await screen.findByText('Catálogo por categoría')
     expect(screen.getByText('Uñas').nextSibling).toHaveTextContent('2 servicios')
@@ -116,7 +126,7 @@ describe('AdminAnalytics', () => {
   })
 
   it('con el rango invertido avisa y no llama a la función', async () => {
-    render(<AdminAnalytics />)
+    render(<SeccionAnalitica />)
     await userEvent.click(screen.getByRole('button', { name: 'Personalizado' }))
 
     fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-10-01' } })
@@ -130,14 +140,14 @@ describe('AdminAnalytics', () => {
 
   it('período sin reservas: «Sin datos en este período»', async () => {
     dobles.obtener.mockImplementation((rango) => Promise.resolve(respuesta(rango)))
-    render(<AdminAnalytics />)
+    render(<SeccionAnalitica />)
 
     expect(await screen.findByText('Sin datos en este período')).toBeInTheDocument()
   })
 
   it('mientras carga no muestra métricas', () => {
     dobles.obtener.mockReturnValue(new Promise(() => {}))
-    render(<AdminAnalytics />)
+    render(<SeccionAnalitica />)
 
     expect(screen.getByText('Cargando indicadores…')).toBeInTheDocument()
     expect(screen.queryByText('Reservas')).not.toBeInTheDocument()
@@ -145,7 +155,7 @@ describe('AdminAnalytics', () => {
 
   it('error con reintento: repite la llamada con el mismo rango', async () => {
     dobles.obtener.mockRejectedValueOnce(new Error('No se pudieron cargar los indicadores: red'))
-    render(<AdminAnalytics />)
+    render(<SeccionAnalitica />)
 
     expect(await screen.findByText('No se pudieron cargar los indicadores: red')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }))

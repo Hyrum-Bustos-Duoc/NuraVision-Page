@@ -52,7 +52,7 @@ export function ComparacionModelos({
 
   return (
     <Card className="mt-6 p-6">
-      <h2 className="font-serif-display text-2xl text-ink">Comparación de modelos</h2>
+      <h3 className="font-serif-display text-2xl text-ink">Comparación de modelos</h3>
       <p className="mt-1 text-sm text-muted">
         {ventana
           ? `Para comparar, cada modelo pronosticó ${ventana.horizonte_meses} meses que ya conocemos, partiendo desde cada mes entre ${ventana.primer_origen} y ${ventana.ultimo_origen} (${ventana.puntos} meses evaluados en total). `

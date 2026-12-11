@@ -1,9 +1,12 @@
 import { useState } from 'react'
 import { CalendarRange } from 'lucide-react'
 import {
+  ETIQUETA_ESTADO,
+  ingresoPromedio,
   problemaDelRango,
   rangoDelPreset,
   tasaCancelacion,
+  type EstadoReserva,
   type PresetRango,
   type RangoFechas,
 } from '@/modules/admin/application'
@@ -13,7 +16,7 @@ import { useServiciosGestion } from '@/modules/servicios/ui/useServiciosGestion'
 import { hoyEnElEstudio } from '@/shared/lib/calendario'
 import { formatLongDate, formatPrice, MONTHS_SHORT } from '@/shared/lib/format'
 import { Button, Card, EmptyState, FilterPills } from '@/shared/ui/ui'
-import { contenedorPanel, controlFiltro } from '@/shared/ui/nv-estilos'
+import { controlFiltro } from '@/shared/ui/nv-estilos'
 
 type Periodo = PresetRango | 'personalizado'
 
@@ -25,7 +28,17 @@ const PERIODOS: { value: Periodo; label: string }[] = [
   { value: 'personalizado', label: 'Personalizado' },
 ]
 
-export default function AdminAnalytics() {
+/** Orden de las barras de «Reservas por estado»: el del ciclo de una reserva. */
+const ESTADOS: EstadoReserva[] = ['pendiente', 'confirmada', 'completada', 'cancelada']
+
+/**
+ * Analitica por periodo del Dashboard (antes la pantalla «Analítica»).
+ *
+ * Vive en pages/ y no en un modulo porque compone dos: los indicadores de
+ * `admin` y el catalogo de `servicios`. Lleva su propia lectura, con su
+ * periodo, su carga y su error, independiente del resumen del mes.
+ */
+export function SeccionAnalitica() {
   // El dia de Chile, no el del dispositivo: los presets terminan hoy.
   const hoy = hoyEnElEstudio()
   const [periodo, setPeriodo] = useState<Periodo>('6m')
@@ -46,10 +59,14 @@ export default function AdminAnalytics() {
   const topServicios = indicadores?.porServicio.slice(0, 6) ?? []
   const maxServicio = Math.max(1, ...topServicios.map((s) => s.reservas))
   const maxProfesional = Math.max(1, ...(indicadores?.porProfesional.map((p) => p.reservas) ?? []))
+  const maxEstado = Math.max(1, ...ESTADOS.map((e) => indicadores?.porEstado[e] ?? 0))
+  const promedio = indicadores && ingresoPromedio(indicadores)
 
   return (
-    <div className={contenedorPanel}>
-      <h1 className="font-serif-display text-4xl text-ink">Analítica</h1>
+    <section aria-labelledby="titulo-analitica" className="mt-14">
+      <h2 id="titulo-analitica" className="font-serif-display text-3xl text-ink">
+        Análisis por período
+      </h2>
       <p className="mt-2 text-sm text-muted">
         Desempeño del estudio a partir de las reservas registradas.
       </p>
@@ -140,22 +157,28 @@ export default function AdminAnalytics() {
 
       {indicadores && indicadores.reservas > 0 && (
         <>
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Metric label="Reservas" value={indicadores.reservas.toLocaleString('es-CL')} />
             <Metric label="Ingresos estimados" value={formatPrice(indicadores.ingresosEstimados)} />
+            <Metric label="Ingreso promedio por atención" value={promedio === null ? '—' : formatPrice(promedio)} />
             <Metric label="Clientas distintas" value={indicadores.clientasDistintas.toLocaleString('es-CL')} />
             <Metric
               label="Tasa de cancelación"
               value={`${tasaCancelacion(indicadores.porEstado.cancelada, indicadores.reservas).toFixed(1)}%`}
             />
+            <Metric
+              label="Completadas"
+              value={indicadores.porEstado.completada.toLocaleString('es-CL')}
+            />
           </div>
           <p className="mt-2 text-xs text-muted">
             Ingresos estimados: precio acordado de las reservas no canceladas del período,
-            incluidas las pendientes y las que aún no ocurren. No es dinero cobrado.
+            incluidas las pendientes y las que aún no ocurren. No es dinero cobrado. El promedio
+            por atención los divide por esas mismas reservas no canceladas.
           </p>
 
           <Card className="mt-6 p-6">
-            <h2 className="font-serif-display text-2xl text-ink">Evolución de reservas</h2>
+            <h3 className="font-serif-display text-2xl text-ink">Reservas por mes</h3>
             <div className="mt-8 flex h-52 gap-4">
               {indicadores.porMes.map((m, i) => {
                 const etiqueta = `${MONTHS_SHORT[Number(m.mes.slice(5, 7)) - 1]} ${m.mes.slice(2, 4)}`
@@ -180,7 +203,7 @@ export default function AdminAnalytics() {
 
           <div className="mt-6 grid gap-6 lg:grid-cols-2">
             <Card className="p-6">
-              <h2 className="font-serif-display text-2xl text-ink">Servicios más solicitados</h2>
+              <h3 className="font-serif-display text-2xl text-ink">Reservas por servicio</h3>
               {/* Con reservas en el rango pero todas canceladas, la lista
                   llega vacia: las canceladas no son atenciones. */}
               {topServicios.length === 0 ? (
@@ -195,7 +218,7 @@ export default function AdminAnalytics() {
             </Card>
 
             <Card className="p-6">
-              <h2 className="font-serif-display text-2xl text-ink">Atenciones por profesional</h2>
+              <h3 className="font-serif-display text-2xl text-ink">Atenciones por profesional</h3>
               {indicadores.porProfesional.length === 0 ? (
                 <p className="mt-6 text-sm text-muted">Sin atenciones en este período.</p>
               ) : (
@@ -208,33 +231,44 @@ export default function AdminAnalytics() {
             </Card>
           </div>
 
-          <Card className="mt-6 p-6">
-            <h2 className="font-serif-display text-2xl text-ink">Catálogo por categoría</h2>
-            {catalogo.cargando && <p className="mt-6 text-sm text-muted">Cargando servicios…</p>}
-            {!catalogo.cargando && catalogo.error && (
-              <div className="mt-6 flex flex-wrap items-center gap-4 text-sm">
-                <p className="text-ink">{catalogo.error}</p>
-                <Button variant="outline" className="px-4 py-2 text-xs" onClick={catalogo.recargar}>
-                  Reintentar
-                </Button>
-              </div>
-            )}
-            {!catalogo.cargando && !catalogo.error && (
-              <div className="mt-6 grid gap-3 sm:grid-cols-2">
-                {serviceCategories.map((c) => (
-                  <div key={c.id} className="flex items-center justify-between text-sm">
-                    <span className="text-ink">{c.label}</span>
-                    <span className="rounded-full bg-line-soft px-3 py-1 text-xs text-muted">
-                      {catalogo.servicios.filter((s) => s.categoria === c.id).length} servicios
-                    </span>
-                  </div>
+          <div className="mt-6 grid gap-6 lg:grid-cols-2">
+            <Card className="p-6">
+              <h3 className="font-serif-display text-2xl text-ink">Reservas por estado</h3>
+              <div className="mt-6 space-y-4">
+                {ESTADOS.map((e) => (
+                  <Bar key={e} label={ETIQUETA_ESTADO[e]} value={indicadores.porEstado[e]} max={maxEstado} />
                 ))}
               </div>
-            )}
-          </Card>
+            </Card>
+
+            <Card className="p-6">
+              <h3 className="font-serif-display text-2xl text-ink">Catálogo por categoría</h3>
+              {catalogo.cargando && <p className="mt-6 text-sm text-muted">Cargando servicios…</p>}
+              {!catalogo.cargando && catalogo.error && (
+                <div className="mt-6 flex flex-wrap items-center gap-4 text-sm">
+                  <p className="text-ink">{catalogo.error}</p>
+                  <Button variant="outline" className="px-4 py-2 text-xs" onClick={catalogo.recargar}>
+                    Reintentar
+                  </Button>
+                </div>
+              )}
+              {!catalogo.cargando && !catalogo.error && (
+                <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                  {serviceCategories.map((c) => (
+                    <div key={c.id} className="flex items-center justify-between text-sm">
+                      <span className="text-ink">{c.label}</span>
+                      <span className="rounded-full bg-line-soft px-3 py-1 text-xs text-muted">
+                        {catalogo.servicios.filter((s) => s.categoria === c.id).length} servicios
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          </div>
         </>
       )}
-    </div>
+    </section>
   )
 }
 

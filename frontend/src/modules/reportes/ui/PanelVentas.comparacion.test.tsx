@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, within } from '@testing-library/react'
 import type { ComparacionModelos, ComparacionRecibida, ModeloComparado, ReporteVentas } from '../domain/reportes.types'
-import AdminReportes from './AdminReportes'
+import { PanelVentas } from './PanelVentas'
 
 /**
  * Escenarios de «Comparación en el panel» (openspec/changes/
@@ -76,7 +76,7 @@ function reporte(comparacion: ComparacionRecibida, motivos: ReporteVentas['fiabi
 
 async function pintar(r: ReporteVentas) {
   dobles.obtenerVentas.mockResolvedValueOnce(r)
-  render(<AdminReportes />)
+  render(<PanelVentas />)
   await screen.findByText('Manicure permanente')
 }
 
@@ -88,7 +88,7 @@ const fila = (nombre: string) => {
 
 beforeEach(() => dobles.obtenerVentas.mockReset())
 
-describe('AdminReportes: comparación de modelos', () => {
+describe('PanelVentas: comparación de modelos', () => {
   it('ok: tabla de 4 modelos con MAE en CLP, MAPE, ganador y aviso de entrenamiento fuera de línea', async () => {
     await pintar(reporte({ estado: 'valida', datos: VIGENTE }))
 

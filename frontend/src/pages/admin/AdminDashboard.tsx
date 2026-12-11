@@ -11,11 +11,13 @@ import { TablaReservas } from '@/modules/admin/ui/TablaReservas'
 import { useIndicadores } from '@/modules/admin/ui/useIndicadores'
 import { useReservasGestion } from '@/modules/admin/ui/useReservasGestion'
 import { useProfesionales } from '@/modules/profesionales/ui/useProfesionales'
+import { PanelVentas } from '@/modules/reportes/ui/PanelVentas'
 import { hoyEnElEstudio, partesISO } from '@/shared/lib/calendario'
 import { formatLongDate, monthLabel, MONTHS_SHORT } from '@/shared/lib/format'
 import { BarraFiltros, SelectFiltro } from '@/shared/ui/controles'
 import { Button, Card, EmptyState, StatCard } from '@/shared/ui/ui'
 import { contenedorPanel } from '@/shared/ui/nv-estilos'
+import { SeccionAnalitica } from './SeccionAnalitica'
 
 const TODOS = 'todos'
 
@@ -27,6 +29,13 @@ function rotuloMes(mes: string): string {
   return monthLabel(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)) - 1)
 }
 
+/**
+ * Portada del panel de administracion. Reune en una sola pantalla lo que antes
+ * eran tres (Dashboard, Analitica y Reportes), en secciones independientes:
+ * cada una hace su propia lectura y pinta su propia carga y su propio error,
+ * asi la API de ventas (Render, que puede tardar un minuto en despertar) no
+ * retiene ni rompe los indicadores que salen de Supabase.
+ */
 export default function AdminDashboard() {
   // Se recalcula en cada render a proposito: si la pagina queda abierta pasada
   // la medianoche, el siguiente render ya pide el dia nuevo.
@@ -67,123 +76,130 @@ export default function AdminDashboard() {
       <h1 className="font-serif-display text-4xl text-ink">Dashboard</h1>
       <p className="mt-2 text-sm text-muted">Estudio Nura · {formatLongDate(hoy)}</p>
 
-      {errorIndicadores ? (
-        // Sin tarjetas: con la lectura fallida, un 0 se leeria como un dato.
-        <div className="mt-8">
-          <EmptyState
-            title="No se pudieron cargar los indicadores"
-            description={errorIndicadores}
-            action={
-              <Button variant="outline" onClick={reintentarIndicadores}>
-                Reintentar
-              </Button>
-            }
-          />
-        </div>
-      ) : (
-        <>
-          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4" aria-busy={!resumen}>
-            <StatCard
-              label="Reservas del mes"
-              value={resumen ? resumen.reservasDelMes.toLocaleString('es-CL') : '…'}
-              caption={monthLabel(anio, mes)}
-              icon={CalendarCheck}
-            />
-            <StatCard
-              label="Reservas hoy"
-              value={resumen ? resumen.reservasHoy.toLocaleString('es-CL') : '…'}
-              caption={resumen ? `${resumen.porAtenderHoy} por atender` : 'Cargando…'}
-              icon={Clock}
-            />
-            <StatCard
-              label="Clientas registradas"
-              value={resumen ? resumen.clientasRegistradas.toLocaleString('es-CL') : '…'}
-              caption="Con cuenta en el sitio"
-              icon={Users}
-            />
-            <StatCard
-              label="Tasa de cancelación"
-              value={resumen ? `${resumen.tasaCancelacionMes.toFixed(1)}%` : '…'}
-              caption="Sobre las reservas del mes"
-              captionTone={resumen && resumen.tasaCancelacionMes > 10 ? 'negative' : undefined}
-              icon={TrendingDown}
+      <section aria-labelledby="titulo-resumen" className="mt-10">
+        <h2 id="titulo-resumen" className="font-serif-display text-3xl text-ink">
+          Resumen
+        </h2>
+        {errorIndicadores ? (
+          // Sin tarjetas: con la lectura fallida, un 0 se leeria como un dato.
+          <div className="mt-6">
+            <EmptyState
+              title="No se pudieron cargar los indicadores"
+              description={errorIndicadores}
+              action={
+                <Button variant="outline" onClick={reintentarIndicadores}>
+                  Reintentar
+                </Button>
+              }
             />
           </div>
+        ) : (
+          <>
+            <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4" aria-busy={!resumen}>
+              <StatCard
+                label="Reservas del mes"
+                value={resumen ? resumen.reservasDelMes.toLocaleString('es-CL') : '…'}
+                caption={monthLabel(anio, mes)}
+                icon={CalendarCheck}
+              />
+              <StatCard
+                label="Reservas hoy"
+                value={resumen ? resumen.reservasHoy.toLocaleString('es-CL') : '…'}
+                caption={resumen ? `${resumen.porAtenderHoy} por atender` : 'Cargando…'}
+                icon={Clock}
+              />
+              <StatCard
+                label="Clientas registradas"
+                value={resumen ? resumen.clientasRegistradas.toLocaleString('es-CL') : '…'}
+                caption="Con cuenta en el sitio"
+                icon={Users}
+              />
+              <StatCard
+                label="Tasa de cancelación"
+                value={resumen ? `${resumen.tasaCancelacionMes.toFixed(1)}%` : '…'}
+                caption="Sobre las reservas del mes"
+                captionTone={resumen && resumen.tasaCancelacionMes > 10 ? 'negative' : undefined}
+                icon={TrendingDown}
+              />
+            </div>
 
-          <div className="mt-6 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-            <Card className="p-6">
-              <div className="flex items-baseline justify-between gap-4">
-                <h2 className="font-serif-display text-2xl text-ink">Evolución de reservas</h2>
-                {resumen && (
-                  <span className="text-sm text-muted">
-                    {rotuloMes(resumen.evolucion[0].mes)} –{' '}
-                    {rotuloMes(resumen.evolucion[resumen.evolucion.length - 1].mes)}
-                  </span>
+            <div className="mt-6 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+              <Card className="p-6">
+                <div className="flex items-baseline justify-between gap-4">
+                  <h3 className="font-serif-display text-2xl text-ink">Evolución de reservas</h3>
+                  {resumen && (
+                    <span className="text-sm text-muted">
+                      {rotuloMes(resumen.evolucion[0].mes)} –{' '}
+                      {rotuloMes(resumen.evolucion[resumen.evolucion.length - 1].mes)}
+                    </span>
+                  )}
+                </div>
+                {!resumen ? (
+                  <p className="mt-8 text-sm text-muted">Cargando…</p>
+                ) : (
+                  // La fila no usa items-end: cada columna debe estirarse para que
+                  // la altura porcentual de la barra tenga una referencia definida.
+                  <div className="mt-8 flex h-52 gap-4">
+                    {resumen.evolucion.map((m, i) => {
+                      const etiqueta = MONTHS_SHORT[Number(m.mes.slice(5, 7)) - 1]
+                      return (
+                        <div key={m.mes} className="group flex flex-1 flex-col">
+                          <div className="flex flex-1 items-end">
+                            <div
+                              title={`${etiqueta}: ${m.reservas} reservas`}
+                              className="animate-grow-bar w-full rounded-t-md bg-olive-100 transition-colors group-hover:bg-olive-400"
+                              style={{
+                                height: `${(m.reservas / maxEvolucion) * 100}%`,
+                                animationDelay: `${i * 60}ms`,
+                              }}
+                            />
+                          </div>
+                          <span className="mt-2 text-center text-xs text-muted">{etiqueta}</span>
+                        </div>
+                      )
+                    })}
+                  </div>
                 )}
-              </div>
-              {!resumen ? (
-                <p className="mt-8 text-sm text-muted">Cargando…</p>
-              ) : (
-                // La fila no usa items-end: cada columna debe estirarse para que
-                // la altura porcentual de la barra tenga una referencia definida.
-                <div className="mt-8 flex h-52 gap-4">
-                  {resumen.evolucion.map((m, i) => {
-                    const etiqueta = MONTHS_SHORT[Number(m.mes.slice(5, 7)) - 1]
-                    return (
-                      <div key={m.mes} className="group flex flex-1 flex-col">
-                        <div className="flex flex-1 items-end">
+              </Card>
+
+              <Card className="p-6">
+                <h3 className="font-serif-display text-2xl text-ink">Servicios más solicitados</h3>
+                {!resumen && <p className="mt-6 text-sm text-muted">Cargando…</p>}
+                {resumen && resumen.topServicios.length === 0 && (
+                  <p className="mt-6 text-sm text-muted">Sin reservas en estos meses.</p>
+                )}
+                {resumen && resumen.topServicios.length > 0 && (
+                  <div className="mt-6 space-y-4">
+                    {resumen.topServicios.map((s, i) => (
+                      <div key={s.servicioId}>
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="text-ink">{s.nombre}</span>
+                          <span className="text-ink">{s.reservas}</span>
+                        </div>
+                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-line-soft">
                           <div
-                            title={`${etiqueta}: ${m.reservas} reservas`}
-                            className="animate-grow-bar w-full rounded-t-md bg-olive-100 transition-colors group-hover:bg-olive-400"
+                            className="animate-grow-width h-1.5 rounded-full bg-olive-600"
                             style={{
-                              height: `${(m.reservas / maxEvolucion) * 100}%`,
-                              animationDelay: `${i * 60}ms`,
+                              width: `${(s.reservas / maxServicio) * 100}%`,
+                              animationDelay: `${i * 80}ms`,
                             }}
                           />
                         </div>
-                        <span className="mt-2 text-center text-xs text-muted">{etiqueta}</span>
                       </div>
-                    )
-                  })}
-                </div>
-              )}
-            </Card>
+                    ))}
+                  </div>
+                )}
+              </Card>
+            </div>
+          </>
+        )}
+      </section>
 
-            <Card className="p-6">
-              <h2 className="font-serif-display text-2xl text-ink">Servicios más solicitados</h2>
-              {!resumen && <p className="mt-6 text-sm text-muted">Cargando…</p>}
-              {resumen && resumen.topServicios.length === 0 && (
-                <p className="mt-6 text-sm text-muted">Sin reservas en estos meses.</p>
-              )}
-              {resumen && resumen.topServicios.length > 0 && (
-                <div className="mt-6 space-y-4">
-                  {resumen.topServicios.map((s, i) => (
-                    <div key={s.servicioId}>
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="text-ink">{s.nombre}</span>
-                        <span className="text-ink">{s.reservas}</span>
-                      </div>
-                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-line-soft">
-                        <div
-                          className="animate-grow-width h-1.5 rounded-full bg-olive-600"
-                          style={{
-                            width: `${(s.reservas / maxServicio) * 100}%`,
-                            animationDelay: `${i * 80}ms`,
-                          }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </Card>
-          </div>
-        </>
-      )}
-
-      <div className="mt-6">
+      <section aria-labelledby="titulo-recientes" className="mt-14">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
-          <h2 className="font-serif-display text-2xl text-ink">Reservas recientes</h2>
+          <h2 id="titulo-recientes" className="font-serif-display text-3xl text-ink">
+            Reservas recientes
+          </h2>
           <BarraFiltros>
             <SelectFiltro
               value={estado}
@@ -241,7 +257,10 @@ export default function AdminDashboard() {
             onConfirmar={(r) => void recientes.confirmar(r)}
           />
         )}
-      </div>
+      </section>
+
+      <SeccionAnalitica />
+      <PanelVentas />
     </div>
   )
 }

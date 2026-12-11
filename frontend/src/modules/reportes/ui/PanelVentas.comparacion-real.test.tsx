@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, within } from '@testing-library/react'
 import { COMPARACION_REAL, CUERPO_REAL } from '@/test/fixtures/reporte-ventas-api-real'
-import AdminReportes from './AdminReportes'
+import { PanelVentas } from './PanelVentas'
 
 /**
  * Tarea 8.2 (nv-qa): el panel con cuerpos que devolvio la API REAL contra una
@@ -16,7 +16,7 @@ vi.mock('@/shared/infrastructure/supabase/client', () => ({
 
 async function pintar(cuerpo: unknown) {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(cuerpo), { status: 200 })))
-  render(<AdminReportes />)
+  render(<PanelVentas />)
   await screen.findByRole('heading', { name: 'Ventas mensuales y pronóstico' })
 }
 
@@ -32,7 +32,7 @@ const lineasComparadas = () => document.querySelectorAll('svg[role="img"] polyli
 
 afterEach(() => vi.unstubAllGlobals())
 
-describe('AdminReportes con respuestas reales de la API', () => {
+describe('PanelVentas con respuestas reales de la API', () => {
   it('fila vigente: gana el ingenuo estacional, fecha en hora de Chile desde un timestamptz en UTC', async () => {
     await pintar(CUERPO_REAL)
     expect(screen.getAllByText('Ganador')).toHaveLength(1)
