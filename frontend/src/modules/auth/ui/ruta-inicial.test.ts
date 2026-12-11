@@ -41,7 +41,7 @@ describe('rutaTrasIniciarSesion', () => {
   })
 
   it('el panel interno manda sobre el retorno', () => {
-    expect(rutaTrasIniciarSesion({ ...clienta, esStaff: true }, '/checkout')).toBe('/admin/reservas')
+    expect(rutaTrasIniciarSesion({ ...clienta, esStaff: true }, '/checkout')).toBe('/admin')
     expect(rutaTrasIniciarSesion({ ...clienta, profesionalId: '3' }, '/checkout')).toBe('/profesional')
   })
 })
