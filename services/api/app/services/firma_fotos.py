@@ -43,19 +43,27 @@ def desde_entorno() -> Storage | None:
     if not url or not clave:
         log.warning("Falta SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY: las recomendaciones saldran sin fotos")
         return None
-    try:
-        partes = urllib.parse.urlsplit(url)
-        _ = partes.port  # un puerto no numerico lanza ValueError aqui y no al firmar
-    except ValueError:
-        partes = None
-    # Por http la clave viajaria en claro; sin host, http.client fallaria en cada peticion.
-    if partes is None or partes.scheme != "https" or not partes.hostname:
+    valida = url_https(url)
+    if valida is None:
         log.warning("SUPABASE_URL no es una URL https:// con host: las recomendaciones saldran sin fotos")
         return None
-    # Se guarda la URL reconstruida, no la cadena original: urlsplit ya bajo el
+    return Storage(valida, clave)
+
+
+def url_https(url: str) -> str | None:
+    """La URL normalizada si es https:// con host; None si no. Tambien la usa app/repositories/ventas.py."""
+    try:
+        partes = urllib.parse.urlsplit(url)
+        _ = partes.port  # un puerto no numerico lanza ValueError aqui y no al pedir
+    except ValueError:
+        return None
+    # Por http la clave viajaria en claro; sin host, http.client fallaria en cada peticion.
+    if partes.scheme != "https" or not partes.hostname:
+        return None
+    # Se devuelve la URL reconstruida, no la cadena original: urlsplit ya bajo el
     # esquema a minusculas y FotoDiseno.url exige ^https:// literal; con
     # "HTTPS://..." la respuesta fallaria al validarse (500).
-    return Storage(urllib.parse.urlunsplit(partes), clave)
+    return urllib.parse.urlunsplit(partes)
 
 
 class _Plazo:
@@ -74,12 +82,14 @@ class _Plazo:
     (getaddrinfo es bloqueante y no interrumpible); depende del resolver del sistema.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, espera: float | None = None) -> None:
+        # None y no ESPERA_S como valor por defecto: se resuelve al llamar, no al importar.
+        self._espera = ESPERA_S if espera is None else espera
         self._candado = threading.Lock()
         self._socket: socket.socket | None = None
         self.vencido = False
         self._fin = 0.0
-        self._temporizador = threading.Timer(ESPERA_S, self._vencer)
+        self._temporizador = threading.Timer(self._espera, self._vencer)
         self._temporizador.daemon = True
 
     def _apagar(self) -> None:
@@ -125,7 +135,7 @@ class _Plazo:
 
     def __enter__(self) -> "_Plazo":
         self.usado = False
-        self._fin = time.monotonic() + ESPERA_S
+        self._fin = time.monotonic() + self._espera
         self._temporizador.start()
         return self
 
@@ -136,32 +146,41 @@ class _Plazo:
                 self._socket.close()
 
 
-def _enviar(url: str, cabeceras: dict[str, str], cuerpo: bytes) -> bytes:
-    """POST con plazo total de ESPERA_S. Un estado distinto de 2xx lanza HTTPError.
+def _enviar(
+    url: str,
+    cabeceras: dict[str, str],
+    cuerpo: bytes | None,
+    metodo: str = "POST",
+    espera: float | None = None,
+    maximo: int = MAX_RESPUESTA,
+) -> bytes:
+    """Peticion con plazo total (ESPERA_S por defecto). Un estado distinto de 2xx lanza HTTPError.
 
     Va con http.client y no con urllib: http.client no sigue redirecciones (que
-    reenviarian la Authorization con la clave de servicio a otro host) y deja
-    enganchar el socket al plazo total.
+    reenviarian la Authorization a otro host) y deja enganchar el socket al plazo
+    total. La reutiliza app/repositories/ventas.py con su propio plazo y tamano.
     """
     partes = urllib.parse.urlsplit(url)
     if not partes.hostname:
         raise ValueError("URL sin host")
+    espera = ESPERA_S if espera is None else espera
+    ruta = f"{partes.path}?{partes.query}" if partes.query else partes.path
     clase = http.client.HTTPSConnection if partes.scheme == "https" else http.client.HTTPConnection
-    conexion = clase(partes.hostname, partes.port, timeout=ESPERA_S)
-    with _Plazo() as plazo:
+    conexion = clase(partes.hostname, partes.port, timeout=espera)
+    with _Plazo(espera) as plazo:
         conexion._create_connection = plazo.conectar
         try:
-            conexion.request("POST", partes.path, body=cuerpo, headers=cabeceras)
+            conexion.request(metodo, ruta, body=cuerpo, headers=cabeceras)
             respuesta = conexion.getresponse()
             if not 200 <= respuesta.status < 300:
                 raise urllib.error.HTTPError(url, respuesta.status, respuesta.reason, respuesta.headers, None)
-            crudo = respuesta.read(MAX_RESPUESTA + 1)
-            if len(crudo) > MAX_RESPUESTA:
-                raise ValueError("respuesta de Storage demasiado grande")
+            crudo = respuesta.read(maximo + 1)
+            if len(crudo) > maximo:
+                raise ValueError("respuesta de Supabase demasiado grande")
             return crudo
         except (OSError, http.client.HTTPException):
             if plazo.vencido:
-                raise TimeoutError(f"Storage no respondio en {ESPERA_S} s") from None
+                raise TimeoutError(f"Supabase no respondio en {espera} s") from None
             raise
         finally:
             conexion.close()

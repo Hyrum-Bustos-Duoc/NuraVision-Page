@@ -9,7 +9,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from .repositories import ventas
 from .routers.recomendaciones import router as recomendaciones_router
+from .routers.reportes import router as reportes_router
 from .services import firma_fotos, recomendaciones
 from .vision import clinico, forma_cnn
 from .vision.router import router as vision_router
@@ -66,6 +68,8 @@ async def ciclo_de_vida(app: FastAPI):
     # Ninguno de los dos tumba el arranque: sin reglas, sin_datos; sin Storage, fotos [].
     app.state.reglas_diseno = recomendaciones.cargar_reglas(RUTA_REGLAS_DISENO)
     app.state.storage_fotos = firma_fotos.desde_entorno()
+    # Sin configuracion la API arranca igual y /reportes/ventas responde 503.
+    app.state.supabase_publico = ventas.desde_entorno()
     yield
 
 
@@ -78,6 +82,7 @@ app.add_middleware(
 )
 app.include_router(vision_router)
 app.include_router(recomendaciones_router)
+app.include_router(reportes_router)
 
 
 @app.exception_handler(StarletteHTTPException)

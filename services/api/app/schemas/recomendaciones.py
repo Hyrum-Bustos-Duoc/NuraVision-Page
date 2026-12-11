@@ -14,7 +14,7 @@ from ..vision.esquemas import Forma, Texto
 # Texto exacto de design.md. Lleva tildes porque se muestra tal cual.
 AVISO_DISENO = (
     "Sugerencias orientativas según los diseños más frecuentes en publicaciones de uñas. "
-    "Las fotos son ejemplos publicados en redes sociales, no trabajos del estudio. "
+    "Las fotos son ejemplos de esos diseños. "
     "No evalúan el estado de tus uñas ni reemplazan la asesoría de tu manicurista."
 )
 
