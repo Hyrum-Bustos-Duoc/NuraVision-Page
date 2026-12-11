@@ -23,7 +23,7 @@ La verificación de cada tarea la ejecuta nv-qa (5.1), no el implementador.
 
 ## 1. Base de datos
 
-- [ ] 1.1 **(nv-supabase)** `pending_decision` (Q1, Q3). Historia
+- [x] 1.1 **(nv-supabase)** `pending_decision` (Q1, Q3). Historia
   sintética según `design.md` sección 3: almacenamiento elegido en Q1, RLS en
   el mismo archivo (solo personal lee; nadie escribe desde el navegador),
   generación determinista, sentencia de retiro y rollback documentados.
@@ -31,12 +31,12 @@ La verificación de cada tarea la ejecuta nv-qa (5.1), no el implementador.
   reproducible y retirable», ejecutados en una base local con la salida
   pegada. Depende de: Q1, Q3.
 
-- [ ] 1.2 **(nv-supabase)** Función `ventas_mensuales` exactamente según
+- [x] 1.2 **(nv-supabase)** Función `ventas_mensuales` exactamente según
   `design.md` 1.1 (mismo patrón de seguridad que 0022, reutilizando su
   expresión de precio acordado). Criterios: todos los escenarios de «Ventas
   mensuales solo para el personal». Depende de: 1.1, Q2.
 
-- [ ] 1.3 **(nv-rls-auditor)** Auditar 1.1 y 1.2: `es_staff()` antes de
+- [x] 1.3 **(nv-rls-auditor)** Auditar 1.1 y 1.2: `es_staff()` antes de
   cualquier lectura; anon, clienta y profesional reciben error y no filas
   filtradas por su RLS; `security invoker`; `search_path = ''`; `execute`
   revocado a `public` y `anon`; la tabla o columnas sintéticas no son
@@ -46,7 +46,7 @@ La verificación de cada tarea la ejecuta nv-qa (5.1), no el implementador.
 
 ## 2. API
 
-- [ ] 2.1 **(nv-fastapi)** `GET /reportes/ventas` según `design.md` 1.2 y
+- [x] 2.1 **(nv-fastapi)** `GET /reportes/ventas` según `design.md` 1.2 y
   sección 2: reenvía el JWT recibido a `ventas_mensuales` (sin service role),
   lee stock de `productos`, calcula mezcla, modelo y reposición, y responde el
   shape exacto. Tests con Supabase simulado. Criterios: escenarios de
@@ -63,10 +63,13 @@ La verificación de cada tarea la ejecuta nv-qa (5.1), no el implementador.
   una petición desde el origen del panel con token de personal recibe 200, y
   sin token, 401. El despliegue pasa por `feature/deploy-api-render` **solo
   con consentimiento explícito del usuario**. Depende de: 2.1.
+  **Archivado con esta tarea abierta (2026-12-11):** el despliegue en Render
+  sigue pendiente y se rastrea en la tarea 7.1 de
+  `reportes-ventas-modelos-comparados`.
 
 ## 3. Contrato
 
-- [ ] 3.1 **(nv-contracts)** Revisar que la salida real de 1.2, el modelo
+- [x] 3.1 **(nv-contracts)** Revisar que la salida real de 1.2, el modelo
   Pydantic de 2.1 y el tipo TypeScript de 4.1 coinciden campo a campo con
   `design.md` 1.1 y 1.2 (nombres, nulabilidad, enteros vs decimales, valores
   de `motivos`). `supabase.ts` no cambia: el front no llama a
@@ -75,7 +78,7 @@ La verificación de cada tarea la ejecuta nv-qa (5.1), no el implementador.
 
 ## 4. Frontend
 
-- [ ] 4.1 **(nv-frontend)** Sección «Reportes» en la navegación del panel,
+- [x] 4.1 **(nv-frontend)** Sección «Reportes» en la navegación del panel,
   junto a «Analítica», que consume `GET /reportes/ventas` con el token de la
   sesión y la URL base que ya usa el cliente de la API de visión. Reutiliza
   `Card`, `EmptyState`, `Button`, `formatPrice`, `MONTHS_SHORT` y el estilo de
@@ -86,7 +89,7 @@ La verificación de cada tarea la ejecuta nv-qa (5.1), no el implementador.
 
 ## 5. QA
 
-- [ ] 5.1 **(nv-qa)** Verificar todos los escenarios de la spec contra base
+- [x] 5.1 **(nv-qa)** Verificar todos los escenarios de la spec contra base
   local con la historia generada, API local y panel, atacando permisos
   (anon, clienta, profesional, token vencido), datos sucios (producto
   borrado, precio de variante no numérico), límites (meses sin ventas, 4/10/24
