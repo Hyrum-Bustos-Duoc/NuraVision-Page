@@ -562,7 +562,7 @@ columna que declare a una mejor que la otra.
 - **Búsqueda débil con 36 meses** (fuente `supabase`): el primer origen
   interno entrena con 12 meses (§4.2).
 - **Duración**: 20 intentos × 7 orígenes × 2 redes, más el backtest, en CPU.
-  Sin medir todavía; el runbook registra el tiempo real (3.12).
+  Medida el 2026-12-10 con `--fuente supabase`: 6653 s (~1 h 51 min), §10.
 - **Caducidad mensual**: desde el 2027-01-01 las redes salen `obsoleto` hasta
   que alguien ejecute el script. Es la degradación prevista, no un fallo.
 - **Dependencia de código ml → API** (D4): un cambio en la función de cálculo
@@ -577,3 +577,65 @@ columna que declare a una mejor que la otra.
   `reportes-ventas-prediccion` ni `comparacion`). La tarea 7.1 lleva ambos
   cambios a la vez y solo se ejecuta con consentimiento del usuario que nombre
   esa rama.
+
+## 10. Primera corrida real (2026-12-10)
+
+Anotada el 2026-12-11 (tarea 9.2) desde el artefacto local de la corrida,
+que no se versiona (§7 D11).
+
+| Campo | Valor |
+|---|---|
+| `entrenado_en` | 2026-12-10T21:34:12-03:00 |
+| `fuente` | `supabase` (serie mezclada real/sintética, §2.1; mayormente sintética) |
+| `semilla` | 20261206 |
+| `version` | `python 3.14.4; torch 2.15.0; optuna 5.1.0; ebb9ccd` |
+| `corte` | 2026-11 |
+| `serie_huella` | `aaf54e7f…946b` |
+| Duración | 6653 s (~1 h 51 min) |
+
+**Resultados del backtest** (42 pares; ordenados por MAE, CLP):
+
+| Modelo | MAE | RMSE | MAPE | Dirección P / R / F1 |
+|---|---|---|---|---|
+| `estadistico` | **851.188** | 1.773.641 | 39,27 % | 0,84 / 1,00 / 0,91 |
+| `tcn` | 1.208.005 | 1.899.235 | 44,97 % | 0,70 / 1,00 / 0,82 |
+| `lstm` | 1.338.650 | 1.811.538 | 44,41 % | 0,70 / 1,00 / 0,82 |
+| `naive_estacional` | 1.389.178 | 1.766.044 | 43,52 % | 0,84 / 1,00 / 0,91 |
+
+**Ganador (§3.5): `estadistico`**, sin desempate: la siguiente (TCN) queda
+un 42 % por encima de su MAE. Por MAPE el orden cambia: `estadistico`
+39,27 %, `naive_estacional` 43,52 %, `lstm` 44,41 %, `tcn` 44,97 %.
+
+**Configuración elegida de cada red** (búsqueda de §4.2, ventana de orígenes
+2024-11 a 2025-05, último día 2025-11-30; 20 de 20 intentos `ok` en cada
+red):
+
+- **LSTM**: intento 0, `mae_interno` 838.899. `capas` 2, `neuronas` 32,
+  `dropout` 0,205, `lr` 3,15e-4, `ventana_dias` 91.
+- **TCN**: intento 1, `mae_interno` 769.430. `kernel` 5, `dilataciones`
+  [1, 2, 4, 8, 16], `canales` 16, `dropout` 0,292, `lr` 3,73e-4.
+
+**Inserción.** La fila llegó a `entrenamientos_ventas` con un reintento
+manual: el primer INSERT del script falló con 401 porque la clave
+`service_role` configurada era incorrecta (código de salida 4, §7 D9, con el
+JSON local guardado). Ese mismo JSON se insertó después a mano, una sola
+vez: hay **una** fila para esta corrida y sus cifras son las del artefacto,
+sin reentrenar.
+
+**Lectura honesta.**
+
+- Con una serie mayormente sintética gana el `estadistico`, como anticipaba
+  §9. El componente sintético (migración 0027) se genera como tendencia ×
+  estacionalidad mensual × día de semana, que es exactamente la forma que
+  ajusta el estadístico. El resultado demuestra que el pipeline completo
+  funciona contra el Supabase real; **no** es evidencia de que una red sea
+  peor que el estadístico con ventas reales del salón.
+- Entre las redes, la TCN supera a la LSTM y al `naive_estacional` en MAE
+  (la métrica que decide, §3.5), aunque es la peor de las cuatro en MAPE;
+  la LSTM supera por poco al `naive_estacional` en MAE y queda por detrás en
+  MAPE y RMSE.
+- Una sola semilla (§9): con 42 pares, los márgenes entre TCN, LSTM y
+  `naive_estacional` (entre el 4 % y el 15 % del MAE) podrían cambiar con
+  otra semilla. El margen del `estadistico` (42 % sobre la TCN) es menos
+  probable que cambie.
+- La métrica de dirección no discrimina aquí: recall 1,00 en los cuatro.

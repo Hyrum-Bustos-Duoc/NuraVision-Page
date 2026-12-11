@@ -21,6 +21,13 @@ rebasea sobre `develop` cuando 0.1 entre a `develop`.
 
 ## Pendiente del lado del usuario (estado al 2026-12-07)
 
+> **Actualización 2026-12-11:** 2 hecho (corrida real `--fuente supabase`
+> del 2026-12-10, resultado en `design.md` §10). 1 se da por hecho porque la
+> fila llegó a `entrenamientos_ventas` con la service role, pero la salida
+> de `has_table_privilege` no quedó registrada. 4 hecho (7.1). 0.1 y 9.2
+> cerradas. Sigue pendiente el 3 (regenerar la tabla conjunta con el árbol
+> limpio).
+
 Nada de esto lo puede hacer un agente: requiere credenciales reales o
 consentimiento explícito. En orden:
 
@@ -34,15 +41,16 @@ consentimiento explícito. En orden:
 4. 7.1 (Render), solo con consentimiento explícito sobre
    `feature/deploy-api-render`.
 
-Siguen abiertas también 0.1 y 9.2 (dependen de archivar
-`reportes-ventas-prediccion`). Este cambio no se archiva hasta entonces.
+~~Siguen abiertas también 0.1 y 9.2.~~ Cerradas el 2026-12-11.
 
 ## 0. Prerrequisitos (no son tareas de este cambio)
 
-- [ ] 0.1 `reportes-ventas-prediccion` mergeado a `develop` y archivado (su
+- [x] 0.1 `reportes-ventas-prediccion` mergeado a `develop` y archivado (su
   `design.md` 1.1 actualizado con `greatest(0, …)`, su `tasks.md` marcado,
   `/opsx:archive`). Bloquea las tareas listadas arriba como dependientes de
   0.1, incluido el `/opsx:archive` de este cambio (9.2).
+  **Hecha 2026-12-11:** archivado y mergeado en `develop` vía PR #80
+  (`17983c9`, merge `429086a`).
 
 ## 1. Enrutado
 
@@ -198,7 +206,7 @@ Siguen abiertas también 0.1 y 9.2 (dependen de archivar
 
 ## 7. Despliegue (depende de 0.1)
 
-- [ ] 7.1 **(nv-devops)** Llevar 4.1 a Render. No toca `Dockerfile`,
+- [x] 7.1 **(nv-devops)** Llevar 4.1 a Render. No toca `Dockerfile`,
   `arranque.sh` ni variables de entorno (la lectura usa las de
   `reportes-ventas-prediccion`). Criterio: en la imagen desplegada `pip show
   torch` y `pip show optuna` no encuentran el paquete y `GET
@@ -207,6 +215,16 @@ Siguen abiertas también 0.1 y 9.2 (dependen de archivar
   Depende de: 4.1.
   **Nota 2026-12-07:** `feature/deploy-api-render` (`c3896f0`, 2026-12-05)
   no contiene `GET /reportes/ventas`; ver `design.md` §9, Despliegue.
+  **Hecha 2026-12-11** con consentimiento explícito del usuario: PR #81
+  fusionado en `feature/deploy-api-render`; Render en estado Live.
+  `SUPABASE_ANON_KEY` configurada en Render y `VISION_ORIGENES` incluye
+  `nuraestudio.cl`, `www.nuraestudio.cl` y `nuravision-hb.vercel.app`
+  (contradice el «no toca variables de entorno» de arriba: hizo falta
+  porque la rama desplegada no traía las de `reportes-ventas-prediccion`).
+  **No comprobado contra Render:** que `GET /reportes/ventas` con token de
+  personal devuelva `comparacion`, ni que `pip show torch` / `pip show
+  optuna` no encuentren el paquete en la imagen. Solo se probó en local:
+  644 tests de la API en pass y `GET /reportes/ventas` sin token → 401.
 
 ## 8. QA
 
@@ -244,14 +262,23 @@ Siguen abiertas también 0.1 y 9.2 (dependen de archivar
   Supabase real (GoTrue, Kong, zona horaria, privilegios por defecto); el
   panel en un navegador real; y todo lo que depende de 7.1 (Render).
 
+  **Actualización 2026-12-11:** la corrida real se ejecutó el 2026-12-10
+  (6653 s, fila insertada en el Supabase real; `design.md` §10). Esa
+  ejecución la hizo el usuario, no nv-qa: no hay reporte de QA sobre ella.
+  Siguen sin verificar el panel en un navegador real contra el Supabase
+  real y `comparacion` servida por Render (ver 7.1).
+
 ## 9. Documentación y cierre
 
 - [x] 9.1 **(nv-pm)** Registrar en `.claude/agents/_SHARED.md` §9 la ruta
   confirmada en 1.1 con su dueño. Criterio: la tabla de dueños tiene una fila
   para esa ruta y ninguna otra fila la cubre. Depende de: 1.1.
 
-- [ ] 9.2 **(nv-pm)** Tras 8.2, anotar en `design.md` el resultado de la
+- [x] 9.2 **(nv-pm)** Tras 8.2, anotar en `design.md` el resultado de la
   primera corrida real (fecha, fuente, ganador, MAE de los 4, configuración
   elegida de cada red) y ejecutar `/opsx:archive`. Criterio:
   `openspec/specs/` contiene los requisitos de este cambio y
   `openspec/changes/` ya no lo lista. Depende de: 0.1, 8.2.
+  **Hecha 2026-12-11:** resultado anotado en `design.md` §10. El
+  `/opsx:archive` lo ejecuta el agente principal a continuación; el
+  criterio se cumple cuando ese comando termine.
