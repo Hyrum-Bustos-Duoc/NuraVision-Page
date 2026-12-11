@@ -1,8 +1,7 @@
 import { useId } from 'react'
 import { formatPrice, MONTHS_SHORT } from '@/shared/lib/format'
 import { tabla } from '@/shared/ui/nv-estilos'
-import type { IdModelo, MesHistorico, MesPronostico } from '../application'
-import { ESTILO_MODELO, NOMBRE_MODELO } from './modelos'
+import type { MesHistorico, MesPronostico } from '../application'
 
 const ANCHO = 720
 const ALTO = 260
@@ -21,20 +20,14 @@ function etiquetaMes(mes: string): string {
  * real + sintetico daria en los meses de solapamiento una cifra que el modelo
  * no usa. Lo sintetico se distingue por mes: un mes con algo de sintetico va
  * en tono claro, y la tabla alternativa da las tres cifras separadas.
- *
- * `comparados` son los pronosticos de otros modelos, dibujados como lineas
- * sobre los meses de `pronostico`. Se ubican por mes y no por posicion, y un
- * mes que no esta en `pronostico` no se dibuja: sin pronostico estadistico
- * (historia < 6 meses) ningun otro modelo tiene uno vigente (design.md §5).
+
  */
 export function GraficoVentas({
   historico,
   pronostico,
-  comparados,
 }: {
   historico: MesHistorico[]
   pronostico: MesPronostico[]
-  comparados: { id: IdModelo; pronostico: MesPronostico[] }[]
 }) {
   const id = useId()
   const total = historico.length + pronostico.length
@@ -42,7 +35,6 @@ export function GraficoVentas({
     1,
     ...historico.map((m) => m.monto_modelo),
     ...pronostico.map((p) => p.monto_max),
-    ...comparados.flatMap((c) => c.pronostico.map((p) => p.monto)),
   )
   const hueco = (ANCHO - 2 * MARGEN.lados) / total
   const anchoBarra = hueco * 0.7
@@ -56,7 +48,6 @@ export function GraficoVentas({
   const descripcion =
     `Ventas mensuales de ${desde ? etiquetaMes(desde) : ''} a ${hasta ? etiquetaMes(hasta) : ''}` +
     (pronostico.length > 0 ? `, con pronóstico de ${pronostico.length} meses y su rango del 80 %` : '') +
-    (comparados.length > 0 ? `, y el pronóstico de ${comparados.map((c) => NOMBRE_MODELO[c.id]).join(', ')}` : '') +
     `. Máximo del gráfico: ${formatPrice(tope)}. El detalle está en la tabla de datos.`
 
   return (
@@ -127,29 +118,6 @@ export function GraficoVentas({
           )
         })}
 
-        {comparados.map((c) => {
-          const puntos = c.pronostico.flatMap((p) => {
-            const j = pronostico.findIndex((q) => q.mes === p.mes)
-            return j < 0 ? [] : [{ p, x: xDe(historico.length + j) + anchoBarra / 2, y: yDe(p.monto) }]
-          })
-          return (
-            <g key={c.id} className={ESTILO_MODELO[c.id].texto}>
-              <polyline
-                points={puntos.map(({ x, y }) => `${x},${y}`).join(' ')}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={2}
-                strokeDasharray={ESTILO_MODELO[c.id].guiones}
-              />
-              {puntos.map(({ p, x, y }) => (
-                <circle key={p.mes} cx={x} cy={y} r={3} fill="currentColor">
-                  <title>{`${etiquetaMes(p.mes)}: pronóstico ${NOMBRE_MODELO[c.id]} ${formatPrice(p.monto)}`}</title>
-                </circle>
-              ))}
-            </g>
-          )
-        })}
-
         {[...historico.map((m) => m.mes), ...pronostico.map((p) => p.mes)].map((mes, i) =>
           // Solo enero y el primer mes: 42 etiquetas no caben.
           i === 0 || mes.endsWith('-01') ? (
@@ -174,15 +142,9 @@ export function GraficoVentas({
         {pronostico.length > 0 && (
           <li className="flex items-center gap-2">
             <span aria-hidden="true" className="h-3 w-3 rounded-sm border border-dashed border-olive-400 bg-olive-100" />
-            {comparados.length > 0 ? 'Pronóstico estadístico (línea) y rango del 80 %' : 'Pronóstico (línea) y rango del 80 %'}
+            Pronóstico (línea) y rango del 80 %
           </li>
         )}
-        {comparados.map((c) => (
-          <li key={c.id} className="flex items-center gap-2">
-            <span aria-hidden="true" className={`h-0.5 w-4 ${ESTILO_MODELO[c.id].fondo}`} />
-            Pronóstico {NOMBRE_MODELO[c.id]}
-          </li>
-        ))}
       </ul>
 
       <details className="mt-4">
@@ -197,13 +159,8 @@ export function GraficoVentas({
                 <th scope="col" className={tabla.th}>Mes</th>
                 <th scope="col" className={tabla.th}>Real</th>
                 <th scope="col" className={tabla.th}>Demostración</th>
-                <th scope="col" className={tabla.th}>Serie del modelo</th>
+                <th scope="col" className={tabla.th}>Total o pronóstico</th>
                 <th scope="col" className={tabla.th}>Rango del 80 %</th>
-                {comparados.map((c) => (
-                  <th key={c.id} scope="col" className={tabla.th}>
-                    {NOMBRE_MODELO[c.id]}
-                  </th>
-                ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-line-soft">
@@ -214,9 +171,6 @@ export function GraficoVentas({
                   <td className={tabla.td}>{formatPrice(m.monto_sintetico)}</td>
                   <td className={tabla.td}>{formatPrice(m.monto_modelo)}</td>
                   <td className={`${tabla.td} text-muted`}>—</td>
-                  {comparados.map((c) => (
-                    <td key={c.id} className={`${tabla.td} text-muted`}>—</td>
-                  ))}
                 </tr>
               ))}
               {pronostico.map((p) => (
@@ -230,14 +184,6 @@ export function GraficoVentas({
                   <td className={tabla.td}>
                     {formatPrice(p.monto_min)} – {formatPrice(p.monto_max)}
                   </td>
-                  {comparados.map((c) => {
-                    const otro = c.pronostico.find((q) => q.mes === p.mes)
-                    return (
-                      <td key={c.id} className={otro ? tabla.td : `${tabla.td} text-muted`}>
-                        {otro ? formatPrice(otro.monto) : '—'}
-                      </td>
-                    )
-                  })}
                 </tr>
               ))}
             </tbody>
