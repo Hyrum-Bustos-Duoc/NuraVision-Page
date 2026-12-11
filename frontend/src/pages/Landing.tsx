@@ -23,6 +23,10 @@ import { RamaOlivo } from '@/shared/ui/RamaOlivo'
 import { boton, contenedor, linkSubrayado } from '@/shared/ui/nv-estilos'
 
 /**
+ * Solo para las fotos de respaldo del contenido del sitio. Las fotos de los
+ * productos del catalogo son cuadradas con el producto al centro: se muestran
+ * enteras y sin encuadre, que es lo que las deja centradas.
+ *
  * Las fotos del carrusel de la tienda (16:9) dejan el producto hacia el 67 % del
  * ancho. Zoom con origen a la derecha lo acerca al centro. Ojo: el zoom lento del
  * carrusel multiplica por 1.08, asi que la escala real es zoom × 1.08. Con 1.35
@@ -129,7 +133,7 @@ export default function Landing() {
             to="/tienda"
             fotos={fotosTienda}
             completas
-            encuadre={ENCUADRE_FOTOS_TIENDA}
+            encuadre={fotosProductos.length > 0 ? undefined : ENCUADRE_FOTOS_TIENDA}
             eyebrow={c.portada.tarjetaTienda.eyebrow}
             titulo={c.portada.tarjetaTienda.titulo}
             link={c.portada.tarjetaTienda.enlace}
