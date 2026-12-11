@@ -11,6 +11,7 @@ export {
   ETIQUETA_ESTADO,
 } from '../domain/reserva-gestion.types'
 export {
+  ingresoPromedio,
   problemaDelRango,
   rangoDelDashboard,
   rangoDelPreset,

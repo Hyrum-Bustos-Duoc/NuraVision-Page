@@ -1,11 +1,12 @@
 import type { UsuarioAuth } from '../domain/auth.types'
 
 /**
- * Administracion entra al listado de reservas y no a `/admin`, porque es la
- * unica pantalla del panel que lee datos reales; el resto sigue con los de
- * ejemplo. Es el mismo destino al que llevan los atajos del prototipo.
+ * Administracion entra al Dashboard: desde el 2026-12-11 reune los indicadores,
+ * la analitica por periodo y el reporte de ventas, que antes eran pantallas
+ * aparte. (Antes iba a `/admin/reservas` porque era la unica pantalla con datos
+ * reales; eso dejo de ser cierto.)
  */
-export const RUTA_STAFF = '/admin/reservas'
+export const RUTA_STAFF = '/admin'
 export const RUTA_PROFESIONAL = '/profesional'
 export const RUTA_CLIENTA = '/mis-reservas'
 

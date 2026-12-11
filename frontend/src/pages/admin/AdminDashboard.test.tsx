@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Indicadores, RangoFechas } from '@/modules/admin/application'
 import type { FiltrosReservas, ReservaGestion } from '@/modules/admin/domain/reserva-gestion.types'
+import { ErrorReportes } from '@/modules/reportes/application'
+import type { ReporteVentas } from '@/modules/reportes/application'
 import AdminDashboard from './AdminDashboard'
 
 /**
@@ -14,6 +16,7 @@ import AdminDashboard from './AdminDashboard'
 const dobles = vi.hoisted(() => ({
   obtener: vi.fn<(rango: RangoFechas) => Promise<Indicadores>>(),
   listar: vi.fn<(filtros: FiltrosReservas) => Promise<ReservaGestion[]>>(),
+  obtenerVentas: vi.fn<(senal: AbortSignal) => Promise<ReporteVentas>>(),
 }))
 
 vi.mock('@/shared/infrastructure/supabase/client', () => ({ supabase: {} }))
@@ -29,6 +32,12 @@ vi.mock('@/modules/profesionales/ui/useProfesionales', () => ({
     cargando: false,
     error: null,
   }),
+}))
+vi.mock('@/modules/reportes/infrastructure/reportes.api', () => ({
+  reportesRepository: { obtenerVentas: dobles.obtenerVentas },
+}))
+vi.mock('@/modules/servicios/ui/useServiciosGestion', () => ({
+  useServiciosGestion: () => ({ servicios: [], cargando: false, error: null, recargar: vi.fn() }),
 }))
 const sinNombres = { porId: new Map(), cargando: false, error: null }
 vi.mock('@/modules/servicios/ui/useServiciosPorIds', () => ({ useServiciosPorIds: () => sinNombres }))
@@ -90,6 +99,9 @@ function baseDeOctubre(rango: RangoFechas): Promise<Indicadores> {
   )
 }
 
+/** Las cifras del mes: la analitica y ventas repiten rotulos como «Tasa de cancelación». */
+const resumen = () => within(screen.getByRole('region', { name: 'Resumen' }))
+
 function rangosPedidos(): RangoFechas[] {
   return dobles.obtener.mock.calls.map(([rango]) => rango)
 }
@@ -99,6 +111,9 @@ beforeEach(() => {
   dobles.obtener.mockReset()
   dobles.listar.mockReset()
   dobles.listar.mockResolvedValue([])
+  // Por defecto la API de ventas no contesta: como en un arranque en frio.
+  dobles.obtenerVentas.mockReset()
+  dobles.obtenerVentas.mockReturnValue(new Promise(() => {}))
 })
 
 afterEach(() => {
@@ -154,14 +169,14 @@ describe('AdminDashboard: cifras', () => {
 
     render(<AdminDashboard />)
 
-    expect(await screen.findByText('40')).toBeInTheDocument()
-    expect(screen.getByText('10.0%')).toBeInTheDocument()
-    expect(screen.getByText('4')).toBeInTheDocument()
-    expect(screen.getByText('3 por atender')).toBeInTheDocument()
-    expect(screen.getByText('96')).toBeInTheDocument()
-    expect(screen.getByText('Manicure semipermanente')).toBeInTheDocument()
+    expect(await resumen().findByText('40')).toBeInTheDocument()
+    expect(resumen().getByText('10.0%')).toBeInTheDocument()
+    expect(resumen().getByText('4')).toBeInTheDocument()
+    expect(resumen().getByText('3 por atender')).toBeInTheDocument()
+    expect(resumen().getByText('96')).toBeInTheDocument()
+    expect(resumen().getByText('Manicure semipermanente')).toBeInTheDocument()
     // 10% no supera el umbral: el rotulo no va en rojo.
-    expect(screen.getByText('Sobre las reservas del mes')).not.toHaveClass('text-danger')
+    expect(resumen().getByText('Sobre las reservas del mes')).not.toHaveClass('text-danger')
   })
 
   it('mientras la base no responde, las tarjetas no muestran 0', () => {
@@ -169,9 +184,9 @@ describe('AdminDashboard: cifras', () => {
 
     render(<AdminDashboard />)
 
-    expect(screen.getAllByText('…')).toHaveLength(4)
-    expect(screen.queryByText('0')).not.toBeInTheDocument()
-    expect(screen.queryByText('0.0%')).not.toBeInTheDocument()
+    expect(resumen().getAllByText('…')).toHaveLength(4)
+    expect(resumen().queryByText('0')).not.toBeInTheDocument()
+    expect(resumen().queryByText('0.0%')).not.toBeInTheDocument()
   })
 
   it('si la lectura falla muestra el motivo sin ceros, y reintentar la repite', async () => {
@@ -180,16 +195,16 @@ describe('AdminDashboard: cifras', () => {
     render(<AdminDashboard />)
 
     expect(
-      await screen.findByText('Solo el personal del estudio puede ver los indicadores.'),
+      await resumen().findByText('Solo el personal del estudio puede ver los indicadores.'),
     ).toBeInTheDocument()
-    expect(screen.queryByText('Reservas del mes')).not.toBeInTheDocument()
-    expect(screen.queryByText('0.0%')).not.toBeInTheDocument()
+    expect(resumen().queryByText('Reservas del mes')).not.toBeInTheDocument()
+    expect(resumen().queryByText('0.0%')).not.toBeInTheDocument()
 
     const llamadasAntes = dobles.obtener.mock.calls.length
     dobles.obtener.mockImplementation(baseDeOctubre)
-    await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
+    await userEvent.click(resumen().getByRole('button', { name: 'Reintentar' }))
 
-    expect(await screen.findByText('3 por atender')).toBeInTheDocument()
+    expect(await resumen().findByText('3 por atender')).toBeInTheDocument()
     expect(dobles.obtener.mock.calls.length).toBeGreaterThan(llamadasAntes)
   })
 })
@@ -248,5 +263,53 @@ describe('AdminDashboard: reservas recientes', () => {
 
     expect(await screen.findByText('Valentina Rojas')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Confirmar' })).toBeInTheDocument()
+  })
+})
+
+describe('AdminDashboard: secciones independientes', () => {
+  beforeEach(() => {
+    vi.setSystemTime(new Date('2026-10-29T15:00:00Z'))
+    dobles.obtener.mockImplementation(baseDeOctubre)
+  })
+
+  const region = (nombre: string) => within(screen.getByRole('region', { name: nombre }))
+
+  it('reúne resumen, reservas recientes, análisis por período y ventas en la misma pantalla', async () => {
+    render(<AdminDashboard />)
+
+    expect(await resumen().findByText('3 por atender')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Reservas recientes' })).toBeInTheDocument()
+    expect(await region('Análisis por período').findByText('Ingresos estimados')).toBeInTheDocument()
+    expect(region('Ventas y pronóstico').getByText('Calculando el reporte…')).toBeInTheDocument()
+    // Análisis por período pide su propio rango (6 meses), aparte de los dos del resumen.
+    expect(rangosPedidos()).toContainEqual({ desde: '2026-04-29', hasta: '2026-10-29' })
+  })
+
+  it('la API de ventas sin responder no retiene las cifras de Supabase', async () => {
+    render(<AdminDashboard />)
+
+    expect(await resumen().findByText('40')).toBeInTheDocument()
+    expect(await region('Análisis por período').findByText('Ingresos estimados')).toBeInTheDocument()
+    expect(screen.getByText(/puede tardar hasta un minuto/)).toBeInTheDocument()
+  })
+
+  it('la API de ventas caída muestra su error con Reintentar y el resto sigue', async () => {
+    dobles.obtenerVentas.mockRejectedValue(new ErrorReportes('datos_no_disponibles'))
+    render(<AdminDashboard />)
+
+    const ventas = region('Ventas y pronóstico')
+    expect(await ventas.findByText('No se pudo cargar el reporte')).toBeInTheDocument()
+    expect(ventas.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument()
+    expect(await resumen().findByText('3 por atender')).toBeInTheDocument()
+    expect(resumen().queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument()
+  })
+
+  it('si fallan los indicadores, ventas sigue cargando por su lado', async () => {
+    dobles.obtener.mockRejectedValue(new Error('red'))
+    render(<AdminDashboard />)
+
+    expect(await resumen().findByText('red')).toBeInTheDocument()
+    expect(region('Ventas y pronóstico').getByText('Calculando el reporte…')).toBeInTheDocument()
+    expect(region('Ventas y pronóstico').getByRole('button', { name: 'Actualizar' })).toBeDisabled()
   })
 })

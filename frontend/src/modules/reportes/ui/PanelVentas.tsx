@@ -1,8 +1,14 @@
-import { AlertTriangle, PackageCheck, RefreshCw } from 'lucide-react'
-import { formatPrice, MONTHS_SHORT } from '@/shared/lib/format'
-import { Button, Card, EmptyState } from '@/shared/ui/ui'
-import { contenedorPanel, tabla } from '@/shared/ui/nv-estilos'
-import type { ErrorReportes, IndiceMes, MotivoFiabilidad, ReporteVentas } from '../application'
+import { AlertTriangle, CalendarClock, PackageCheck, RefreshCw, Trophy, TrendingUp, Wallet } from 'lucide-react'
+import { formatPrice, monthLabel, MONTHS_SHORT } from '@/shared/lib/format'
+import { Button, Card, EmptyState, StatCard } from '@/shared/ui/ui'
+import { tabla } from '@/shared/ui/nv-estilos'
+import {
+  resumirVentas,
+  type ErrorReportes,
+  type IndiceMes,
+  type MotivoFiabilidad,
+  type ReporteVentas,
+} from '../application'
 import { ComparacionModelos } from './ComparacionModelos'
 import { GraficoVentas } from './GraficoVentas'
 import { useReporteVentas } from './useReporteVentas'
@@ -34,20 +40,35 @@ function textoMotivo(motivo: MotivoFiabilidad, reporte: ReporteVentas): string {
   }
 }
 
+/** '2026-11' -> 'Noviembre 2026'. */
+function rotuloMes(mes: string): string {
+  return monthLabel(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)) - 1)
+}
+
 /** 1.25 -> '+25 %'; 0.9 -> '−10 %'. */
 function variacion(indice: number): string {
   const pct = Math.round((indice - 1) * 100)
   return `${pct > 0 ? '+' : pct < 0 ? '−' : ''}${Math.abs(pct)} %`
 }
 
-export default function AdminReportes() {
+/**
+ * Bloque de ventas del Dashboard (antes la pantalla «Reportes»).
+ *
+ * Es una seccion y no una pagina: vive dentro de `/admin` junto a bloques que
+ * leen de Supabase. Lleva su propio estado de carga y error a proposito: la
+ * API de Render puede tardar hasta un minuto en despertar o caerse, y eso no
+ * debe bloquear ni vaciar el resto del Dashboard.
+ */
+export function PanelVentas() {
   const { reporte, cargando, error, actualizar } = useReporteVentas()
 
   return (
-    <div className={contenedorPanel}>
+    <section aria-labelledby="titulo-ventas" className="mt-14">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-serif-display text-4xl text-ink">Reportes</h1>
+          <h2 id="titulo-ventas" className="font-serif-display text-3xl text-ink">
+            Ventas y pronóstico
+          </h2>
           <p className="mt-2 text-sm text-muted">
             Ventas mensuales de servicios y productos, pronóstico de 6 meses y productos a reponer.
           </p>
@@ -93,7 +114,7 @@ export default function AdminReportes() {
       )}
 
       {reporte && <Contenido reporte={reporte} />}
-    </div>
+    </section>
   )
 }
 
@@ -133,8 +154,10 @@ function Contenido({ reporte }: { reporte: ReporteVentas }) {
         </div>
       )}
 
+      <CifrasVentas reporte={reporte} />
+
       <Card className="mt-6 p-6">
-        <h2 className="font-serif-display text-2xl text-ink">Ventas mensuales y pronóstico</h2>
+        <h3 className="font-serif-display text-2xl text-ink">Ventas mensuales y pronóstico</h3>
         {reporte.pronostico.length === 0 && (
           <p className="mt-2 text-sm text-muted">Sin pronóstico: hace falta al menos 6 meses de historia.</p>
         )}
@@ -149,7 +172,7 @@ function Contenido({ reporte }: { reporte: ReporteVentas }) {
       )}
       {comparacion.estado === 'invalida' && (
         <Card className="mt-6 p-6">
-          <h2 className="font-serif-display text-2xl text-ink">Comparación de modelos</h2>
+          <h3 className="font-serif-display text-2xl text-ink">Comparación de modelos</h3>
           <div className="mt-6">
             <EmptyState
               icon={AlertTriangle}
@@ -166,7 +189,7 @@ function Contenido({ reporte }: { reporte: ReporteVentas }) {
       </div>
 
       <Card className="mt-6 p-6">
-        <h2 className="font-serif-display text-2xl text-ink">Productos a reponer</h2>
+        <h3 className="font-serif-display text-2xl text-ink">Productos a reponer</h3>
         <p className="mt-1 text-sm text-muted">Stock actual frente a la demanda prevista para este mes.</p>
         {reporte.a_reponer.length === 0 ? (
           <div className="mt-6">
@@ -203,7 +226,7 @@ function Contenido({ reporte }: { reporte: ReporteVentas }) {
       </Card>
 
       <Card className="mt-6 p-6">
-        <h2 className="font-serif-display text-2xl text-ink">Ventas por ítem</h2>
+        <h3 className="font-serif-display text-2xl text-ink">Ventas por ítem</h3>
         <p className="mt-1 text-sm text-muted">Últimos 12 meses cerrados, hasta {reporte.ultimo_mes_cerrado}.</p>
         {reporte.por_item.length === 0 ? (
           <p className="mt-6 text-sm text-muted">Sin ventas en los últimos 12 meses.</p>
@@ -240,10 +263,65 @@ function Contenido({ reporte }: { reporte: ReporteVentas }) {
   )
 }
 
+/** Tarjetas de cabecera, con la misma serie que las barras del grafico. */
+function CifrasVentas({ reporte }: { reporte: ReporteVentas }) {
+  const resumen = resumirVentas(reporte.historico, reporte.pronostico)
+  // Contenido ya descarta el historico vacio; esto solo satisface al tipo.
+  if (!resumen) return null
+  const { ultimoMes, indiceVsPromedio, mejorMes, proximoMes } = resumen
+
+  return (
+    <>
+      <div className="mt-6 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label={`Ventas ${rotuloMes(ultimoMes.mes)}`}
+          value={formatPrice(ultimoMes.monto_modelo)}
+          caption={
+            indiceVsPromedio === null
+              ? 'Sin meses previos para comparar'
+              : `${variacion(indiceVsPromedio)} vs. el promedio de los 12 meses previos`
+          }
+          captionTone={
+            indiceVsPromedio === null ? undefined : indiceVsPromedio >= 1 ? 'positive' : 'negative'
+          }
+          icon={Wallet}
+        />
+        <StatCard
+          label="Últimos 12 meses"
+          value={formatPrice(resumen.totalUltimos12)}
+          caption={`Suma de ${resumen.mesesSumados} ${resumen.mesesSumados === 1 ? 'mes cerrado' : 'meses cerrados'}`}
+          icon={TrendingUp}
+        />
+        <StatCard
+          label="Mejor mes del histórico"
+          value={formatPrice(mejorMes.monto_modelo)}
+          caption={rotuloMes(mejorMes.mes)}
+          icon={Trophy}
+        />
+        <StatCard
+          label={proximoMes ? `Previsto ${rotuloMes(proximoMes.mes)}` : 'Próximo mes'}
+          value={proximoMes ? formatPrice(proximoMes.monto) : '—'}
+          caption={
+            proximoMes
+              ? `Entre ${formatPrice(proximoMes.monto_min)} y ${formatPrice(proximoMes.monto_max)}`
+              : 'Hace falta más historia para estimarlo'
+          }
+          icon={CalendarClock}
+        />
+      </div>
+      {resumen.incluyeDemostracion && (
+        <p className="mt-2 text-xs text-muted">
+          Estas cifras incluyen datos de demostración: son la misma serie que las barras del gráfico.
+        </p>
+      )}
+    </>
+  )
+}
+
 function ListaMeses({ titulo, meses }: { titulo: string; meses: IndiceMes[] }) {
   return (
     <Card className="p-6">
-      <h2 className="font-serif-display text-2xl text-ink">{titulo}</h2>
+      <h3 className="font-serif-display text-2xl text-ink">{titulo}</h3>
       {meses.length === 0 ? (
         <p className="mt-6 text-sm text-muted">
           Hacen falta al menos 24 meses de historia para estimar la estacionalidad.

@@ -2,8 +2,10 @@ import { expect, test, type Page } from '@playwright/test'
 import { simularSesionStaff } from './fixtures/sesion'
 
 /**
- * Dashboard y Analitica del panel sobre `indicadores_panel` (0022), con la
- * base servida desde memoria por page.route.
+ * Dashboard (con su seccion «Análisis por período», antes la pantalla
+ * Analitica) sobre `indicadores_panel` (0022), con la base servida desde
+ * memoria por page.route. La API de ventas se corta a proposito: su bloque
+ * queda en error y el resto debe seguir funcionando.
  *
  * El doble de la funcion responde segun el rango que recibe, asi la prueba
  * comprueba que la pagina PIDE las fechas de Chile y no solo que pinta lo que
@@ -98,6 +100,7 @@ async function simularBase(page: Page) {
     listados.push(new URL(route.request().url()))
     return route.fulfill({ json: [RESERVA] })
   })
+  await page.route('**/reportes/ventas', (route) => route.abort('connectionrefused'))
   await page.route('**/rest/v1/rpc/indicadores_panel', (route) => {
     const rango = route.request().postDataJSON() as Rango
     rangos.push(rango)
@@ -146,31 +149,53 @@ test.describe('indicadores del panel con el día de Chile', () => {
     base.fallar(true)
 
     await page.goto('/admin')
+    const resumen = page.getByRole('region', { name: 'Resumen' })
 
-    await expect(page.getByText(/Solo el personal del estudio puede ver los indicadores/)).toBeVisible()
+    await expect(resumen.getByText(/Solo el personal del estudio puede ver los indicadores/)).toBeVisible()
     await expect(page.getByText('Reservas del mes')).toHaveCount(0)
 
     base.fallar(false)
-    await page.getByRole('button', { name: 'Reintentar' }).click()
+    await resumen.getByRole('button', { name: 'Reintentar' }).click()
     await expect(page.getByText('3 por atender')).toBeVisible()
   })
 
-  test('Analítica: «Este año» pide de enero a hoy y el rango invertido no llama', async ({ page }) => {
+  test('Análisis por período: «Este año» pide de enero a hoy y el rango invertido no llama', async ({ page }) => {
     const base = await simularBase(page)
 
-    await page.goto('/admin/analitica')
-    await expect(page.getByText('Ingresos estimados', { exact: true })).toBeVisible()
+    await page.goto('/admin')
+    const analitica = page.getByRole('region', { name: 'Análisis por período' })
+    await expect(analitica.getByText('Ingresos estimados', { exact: true })).toBeVisible()
 
-    await page.getByRole('button', { name: 'Este año' }).click()
-    await expect(page.getByText('Oct 26')).toBeVisible()
+    await analitica.getByRole('button', { name: 'Este año' }).click()
+    await expect(analitica.getByText('Oct 26')).toBeVisible()
     expect(base.rangos).toContainEqual({ p_desde: '2026-01-01', p_hasta: '2026-10-31' })
-    await expect(page.getByTitle(/reservas$/)).toHaveCount(10)
+    await expect(analitica.getByTitle(/reservas$/)).toHaveCount(10)
 
-    await page.getByRole('button', { name: 'Personalizado' }).click()
+    await analitica.getByRole('button', { name: 'Personalizado' }).click()
     const antes = base.rangos.length
-    await page.getByLabel('Hasta').fill('2026-01-10')
-    await page.getByLabel('Desde').fill('2026-01-20')
-    await expect(page.getByText('La fecha inicial debe ser anterior a la final.')).toBeVisible()
+    await analitica.getByLabel('Hasta').fill('2026-01-10')
+    await analitica.getByLabel('Desde').fill('2026-01-20')
+    await expect(analitica.getByText('La fecha inicial debe ser anterior a la final.')).toBeVisible()
     expect(base.rangos.slice(antes).filter((r) => r.p_desde > r.p_hasta)).toEqual([])
   })
+
+  test('la API de ventas caída deja su error con Reintentar y no toca el resto', async ({ page }) => {
+    await simularBase(page)
+    await page.goto('/admin')
+
+    const ventas = page.getByRole('region', { name: 'Ventas y pronóstico' })
+    await expect(ventas.getByText('No se pudo cargar el reporte')).toBeVisible()
+    await expect(ventas.getByRole('button', { name: 'Reintentar' })).toBeVisible()
+    await expect(page.getByText('3 por atender')).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Análisis por período' }).getByText('Ingresos estimados', { exact: true })).toBeVisible()
+  })
+
+  for (const vieja of ['/admin/analitica', '/admin/reportes']) {
+    test(`${vieja} ya no es una pantalla: redirige al Dashboard`, async ({ page }) => {
+      await simularBase(page)
+      await page.goto(vieja)
+      await expect(page).toHaveURL(/\/admin$/)
+      await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible()
+    })
+  }
 })

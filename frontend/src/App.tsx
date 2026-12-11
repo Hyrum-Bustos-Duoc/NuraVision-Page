@@ -1,8 +1,6 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import {
-  BarChart3,
   CalendarDays,
-  ChartLine,
   ClipboardList,
   Clock,
   ExternalLink,
@@ -67,8 +65,6 @@ import AdminUsers from '@/pages/admin/AdminUsers'
 import AdminProfessionals from '@/pages/admin/AdminProfessionals'
 import AdminServices from '@/pages/admin/AdminServices'
 import AdminContenido from '@/modules/contenido/ui/AdminContenido'
-import AdminAnalytics from '@/pages/admin/AdminAnalytics'
-import AdminReportes from '@/modules/reportes/ui/AdminReportes'
 import AdminSettings from '@/pages/admin/AdminSettings'
 
 const PROFESSIONAL_NAV: NavItem[] = [
@@ -90,8 +86,6 @@ const ADMIN_NAV: NavItem[] = [
   { to: '/admin/profesionales', label: 'Profesionales', icon: UserCircle },
   { to: '/admin/servicios', label: 'Servicios', icon: Sparkles },
   { to: '/admin/contenido', label: 'Contenido', icon: ImageIcon },
-  { to: '/admin/analitica', label: 'Analítica', icon: BarChart3 },
-  { to: '/admin/reportes', label: 'Reportes', icon: ChartLine },
   { to: '/admin/configuracion', label: 'Configuración', icon: Settings },
   // Ida al sitio público; la vuelta es el botón «Volver al panel» del encabezado.
   { to: '/', label: 'Ver el sitio', icon: ExternalLink, end: true },
@@ -221,8 +215,11 @@ export default function App() {
                   <Route path="admin/profesionales" element={<AdminProfessionals />} />
                   <Route path="admin/servicios" element={<AdminServices />} />
                   <Route path="admin/contenido" element={<AdminContenido />} />
-                  <Route path="admin/analitica" element={<AdminAnalytics />} />
-                  <Route path="admin/reportes" element={<AdminReportes />} />
+                  {/* Analitica y Reportes se fundieron en el Dashboard
+                      (2026-12-11). Se redirigen para que los marcadores
+                      guardados no terminen en la portada del sitio. */}
+                  <Route path="admin/analitica" element={<Navigate to="/admin" replace />} />
+                  <Route path="admin/reportes" element={<Navigate to="/admin" replace />} />
                   <Route path="admin/configuracion" element={<AdminSettings />} />
                 </Route>
               </Route>

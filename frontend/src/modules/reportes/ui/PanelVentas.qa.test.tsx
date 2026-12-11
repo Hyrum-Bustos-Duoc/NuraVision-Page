@@ -3,10 +3,10 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { ErrorReportes } from '../domain/reportes.repository'
 import type { ReporteVentas } from '../domain/reportes.types'
 import { esReporteVentas } from '../infrastructure/reportes.api'
-import AdminReportes from './AdminReportes'
+import { PanelVentas } from './PanelVentas'
 
 /**
- * QA 5.1 (2026-12-06): ramas que AdminReportes.test.tsx no toca.
+ * QA 5.1 (2026-12-06): ramas que PanelVentas.test.tsx no toca.
  * Fallo al ACTUALIZAR con un reporte ya pintado, y un generado_en que pasa el
  * guard de contrato pero no es una fecha.
  */
@@ -33,10 +33,10 @@ const REPORTE: ReporteVentas = {
 
 beforeEach(() => dobles.obtenerVentas.mockReset())
 
-describe('AdminReportes (QA)', () => {
+describe('PanelVentas (QA)', () => {
   it('Actualizar que falla con 503 tras un reporte pintado: error con Reintentar, no pantalla en blanco', async () => {
     dobles.obtenerVentas.mockResolvedValueOnce(REPORTE)
-    render(<AdminReportes />)
+    render(<PanelVentas />)
     expect(await screen.findByText('Manicure permanente')).toBeInTheDocument()
 
     dobles.obtenerVentas.mockRejectedValueOnce(new ErrorReportes('datos_no_disponibles'))
@@ -51,7 +51,7 @@ describe('AdminReportes (QA)', () => {
 
   it('Actualizar que termina en 403 tras un reporte pintado: sin Reintentar', async () => {
     dobles.obtenerVentas.mockResolvedValueOnce(REPORTE)
-    render(<AdminReportes />)
+    render(<PanelVentas />)
     await screen.findByText('Manicure permanente')
 
     dobles.obtenerVentas.mockRejectedValueOnce(new ErrorReportes('sin_permiso'))

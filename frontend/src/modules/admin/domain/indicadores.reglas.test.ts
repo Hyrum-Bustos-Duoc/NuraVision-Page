@@ -1,5 +1,6 @@
 import { hoyEnElEstudio } from '@/shared/lib/calendario'
 import {
+  ingresoPromedio,
   problemaDelRango,
   rangoDelDashboard,
   rangoDelPreset,
@@ -114,6 +115,24 @@ describe('tasaCancelacion', () => {
 
   it('4 de 40 es 10%', () => {
     expect(tasaCancelacion(4, 40)).toBe(10)
+  })
+})
+
+describe('ingresoPromedio', () => {
+  it('divide los ingresos por las reservas no canceladas, redondeado al peso', () => {
+    const conDatos = indicadores({
+      reservas: 10,
+      porEstado: { pendiente: 2, confirmada: 3, completada: 2, cancelada: 3 },
+      ingresosEstimados: 100_000,
+    })
+    expect(ingresoPromedio(conDatos)).toBe(14_286)
+  })
+
+  it('todas canceladas o ninguna reserva: null, no NaN ni Infinity', () => {
+    expect(ingresoPromedio(indicadores())).toBeNull()
+    expect(
+      ingresoPromedio(indicadores({ reservas: 2, porEstado: { pendiente: 0, confirmada: 0, completada: 0, cancelada: 2 } })),
+    ).toBeNull()
   })
 })
 
