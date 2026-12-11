@@ -1,7 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { X } from 'lucide-react'
 import { ProductoImagen } from '@/modules/tienda/ui/ProductoImagen'
-import { avanceDespachoGratis, faltaParaDespachoGratis } from '@/modules/pedidos/domain/despacho'
 import { formatPrice } from '@/shared/lib/format'
 import { QuantityStepper } from '@/shared/ui/QuantityStepper'
 import { useCapaFlotante } from '@/shared/ui/useCapaFlotante'
@@ -15,7 +14,6 @@ export function CartDrawer() {
 
   if (!abierto) return null
 
-  const falta = faltaParaDespachoGratis(subtotal)
   const vacio = items.length === 0
 
   function irA(ruta: string) {
@@ -65,20 +63,6 @@ export function CartDrawer() {
           </div>
         ) : (
           <>
-            <div className="bg-nv-paper2 px-5 py-4 sm:px-[26px]">
-              <p className="text-[12.5px] text-nv-ink" aria-live="polite">
-                {falta > 0
-                  ? `Te faltan ${formatPrice(falta)} para despacho gratis.`
-                  : 'Tu pedido tiene despacho gratis.'}
-              </p>
-              <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-nv-line2">
-                <div
-                  className="h-full rounded-full bg-nv-accent transition-[width] duration-[400ms] ease-out"
-                  style={{ width: `${avanceDespachoGratis(subtotal) * 100}%` }}
-                />
-              </div>
-            </div>
-
             <ul className="flex-1 overflow-y-auto px-5 sm:px-[26px]">
               {items.map(({ producto, cantidad, total }) => (
                 <li key={producto.slug} className="flex gap-4 border-b border-nv-line1 py-[18px]">
@@ -137,7 +121,7 @@ export function CartDrawer() {
                 <span className="text-base text-nv-ink">Subtotal</span>
                 <span className="text-base text-nv-ink">{formatPrice(subtotal)}</span>
               </div>
-              <p className="mt-1 text-xs text-nv-soft1">Despacho y descuentos se calculan al pagar.</p>
+              <p className="mt-1 text-xs text-nv-soft1">Retiro en el estudio o entrega en tu cita. Los descuentos se calculan al pagar.</p>
               <button
                 type="button"
                 onClick={() => irA('/checkout')}

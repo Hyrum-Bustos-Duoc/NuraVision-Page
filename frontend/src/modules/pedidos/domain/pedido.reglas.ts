@@ -1,19 +1,19 @@
-import { COSTO_DESPACHO, UMBRAL_DESPACHO_GRATIS, comunaConDespacho } from './despacho'
-import type { EntregaPedido, EstadoPedido, MetodoPagoPedido, NuevoPedido } from './pedido.types'
+import type { EntregaPedido, EntregaTienda, EstadoPedido, MetodoPagoPedido, NuevoPedido } from './pedido.types'
 
 /**
  * Reglas del checkout.
  *
- * ESPEJO DE crear_pedido() (0013_tienda.sql): sirven para mostrar el resumen y
- * avisar antes de enviar. La base vuelve a validar todo y es la que manda.
+ * ESPEJO DE crear_pedido() (0013_tienda.sql, cuerpo actual en
+ * 0029_tienda_sin_despacho.sql): sirven para mostrar el resumen y avisar antes
+ * de enviar. La base vuelve a validar todo y es la que manda.
+ *
+ * No hay despacho: el pedido se retira en el estudio o se entrega en la cita,
+ * asi que no hay costo de envio y cualquier medio de pago vale con cualquier
+ * entrega (las dos pasan por el estudio).
  */
 
 /** Mismo porcentaje que c_descuento_combo en la funcion. */
 export const DESCUENTO_COMBO = 0.15
-
-export function costoEnvio(entrega: EntregaPedido, subtotal: number): number {
-  return entrega === 'despacho' && subtotal < UMBRAL_DESPACHO_GRATIS ? COSTO_DESPACHO : 0
-}
 
 export interface LineaParaDescuento {
   categoria: string
@@ -28,7 +28,7 @@ export interface LineaParaDescuento {
  */
 export function descuentoCombo(
   lineas: LineaParaDescuento[],
-  entrega: EntregaPedido,
+  entrega: EntregaTienda,
   servicioDeLaCita: string | null,
 ): number {
   if (entrega !== 'cita' || !servicioDeLaCita) return 0
@@ -40,25 +40,18 @@ export function descuentoCombo(
 
 export interface Totales {
   subtotal: number
-  envio: number
   descuento: number
   total: number
 }
 
 export function calcularTotales(
   lineas: LineaParaDescuento[],
-  entrega: EntregaPedido,
+  entrega: EntregaTienda,
   servicioDeLaCita: string | null,
 ): Totales {
   const subtotal = lineas.reduce((total, l) => total + l.precio * l.cantidad, 0)
-  const envio = costoEnvio(entrega, subtotal)
   const descuento = descuentoCombo(lineas, entrega, servicioDeLaCita)
-  return { subtotal, envio, descuento, total: subtotal + envio - descuento }
-}
-
-/** Pagar en el estudio no tiene sentido si el pedido no pasa por el estudio. */
-export function metodoPermitido(metodo: MetodoPagoPedido, entrega: EntregaPedido): boolean {
-  return !(metodo === 'estudio' && entrega === 'despacho')
+  return { subtotal, descuento, total: subtotal - descuento }
 }
 
 export function correoValido(email: string): boolean {
@@ -71,24 +64,18 @@ export function correoValido(email: string): boolean {
  * quien detecte el problema.
  */
 export function erroresDeEntrega(
-  datos: Pick<NuevoPedido, 'nombre' | 'email' | 'entrega' | 'direccion' | 'comuna' | 'reservaId'>,
-): Partial<Record<'nombre' | 'email' | 'direccion' | 'comuna' | 'reserva', string>> {
-  const errores: Partial<Record<'nombre' | 'email' | 'direccion' | 'comuna' | 'reserva', string>> = {}
+  datos: Pick<NuevoPedido, 'nombre' | 'email' | 'entrega' | 'reservaId'>,
+): Partial<Record<'nombre' | 'email' | 'reserva', string>> {
+  const errores: Partial<Record<'nombre' | 'email' | 'reserva', string>> = {}
   if (!datos.nombre.trim()) errores.nombre = 'Necesitamos tu nombre para el pedido.'
   if (!correoValido(datos.email)) errores.email = 'Revisa tu correo: lo necesitamos para avisarte del pedido.'
-  if (datos.entrega === 'despacho') {
-    if (!datos.direccion?.trim()) errores.direccion = 'Falta la dirección de despacho.'
-    if (!datos.comuna?.trim()) errores.comuna = 'Indica la comuna.'
-    else if (!comunaConDespacho(datos.comuna)) {
-      errores.comuna = 'Por ahora despachamos solo en Viña del Mar y Valparaíso.'
-    }
-  }
   if (datos.entrega === 'cita' && !datos.reservaId) {
     errores.reserva = 'Elige la cita en la que quieres recibirlo.'
   }
   return errores
 }
 
+/** Incluye `despacho` solo para leer los pedidos anteriores a 0029. */
 export const ETIQUETA_ENTREGA: Record<EntregaPedido, string> = {
   despacho: 'Despacho',
   retiro: 'Retiro en estudio',
@@ -111,7 +98,13 @@ export const ETIQUETA_ESTADO: Record<EstadoPedido, string> = {
   cancelado: 'Cancelado',
 }
 
-/** Orden en que avanza un pedido. `cancelado` queda fuera del flujo. */
+/**
+ * Orden en que avanza un pedido. `cancelado` queda fuera del flujo.
+ *
+ * `despachado` se mantiene aunque ya no haya despacho: el panel lista y filtra
+ * pedidos historicos con ese estado, y un select sin esa opcion no podria
+ * mostrar el valor que tienen.
+ */
 export const ESTADOS_PEDIDO: EstadoPedido[] = [
   'pendiente_pago',
   'pagado',

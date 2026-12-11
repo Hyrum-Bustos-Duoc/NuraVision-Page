@@ -8,7 +8,6 @@ function repositorioFalso(): PedidoRepository & { crear: ReturnType<typeof vi.fn
       id: '1',
       codigo: 'NV-P-000001',
       subtotal: 9900,
-      costoEnvio: 0,
       descuento: 0,
       total: 9900,
     }),
@@ -38,17 +37,9 @@ describe('crearPedido', () => {
     expect(repo.crear).not.toHaveBeenCalled()
   })
 
-  it('no envia pago en estudio con despacho', async () => {
+  it('acepta pagar en el estudio con retiro', async () => {
     const repo = repositorioFalso()
-    await expect(
-      crearPedido(repo, {
-        ...valido,
-        entrega: 'despacho',
-        direccion: 'Calle 1',
-        comuna: 'Viña del Mar',
-        metodoPago: 'estudio',
-      }),
-    ).rejects.toThrow(/estudio/)
-    expect(repo.crear).not.toHaveBeenCalled()
+    await expect(crearPedido(repo, { ...valido, metodoPago: 'estudio' })).resolves.toBeDefined()
+    expect(repo.crear).toHaveBeenCalledWith(expect.objectContaining({ entrega: 'retiro', metodoPago: 'estudio' }))
   })
 })

@@ -1,6 +1,6 @@
 import type { WeeklyAvailability } from '@/shared/types'
 import type { Disponibilidad } from './disponibilidad.types'
-import type { DatosProfesional, Profesional } from './profesional.types'
+import type { DatosProfesional, FichaPropia, Profesional } from './profesional.types'
 
 /** Puerto de acceso a profesionales y sus horarios. */
 export interface ProfesionalRepository {
@@ -58,6 +58,25 @@ export interface ProfesionalRepository {
 
   /** Ids de los servicios que realiza. Vacio si no tiene ninguno asignado. */
   listarServiciosAsignados(profesionalId: string): Promise<string[]>
+
+  /**
+   * Corrige la resena, la fotografia y su encuadre de la ficha PROPIA.
+   *
+   * No recibe id: la base resuelve de quien es la ficha con
+   * `mi_profesional_id()`, que lee el token de la sesion. Pasar un id seria
+   * ofrecer un parametro que la base va a ignorar, y a la vez sugerir que se
+   * puede editar la ficha de otra persona.
+   *
+   * Va por la funcion `actualizar_mi_ficha` y no por un UPDATE a la tabla, y el
+   * motivo esta en 0030: la clientela, las profesionales y el personal comparten
+   * el rol `authenticated`, asi que un `grant` por columnas no acotaria nada —se
+   * SUMA al de tabla que ya existe—. La funcion fija en su cuerpo las tres
+   * columnas editables, que es lo que un grant no puede garantizar.
+   *
+   * Un rechazo llega como `Error` con el mensaje de la base, ya redactado para
+   * mostrar.
+   */
+  actualizarMiFicha(datos: FichaPropia): Promise<FichaPropia>
 
   /**
    * Da de alta una ficha con sus servicios y su horario.

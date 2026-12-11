@@ -5,7 +5,6 @@ import { useIniciarReserva } from '@/modules/reservas/ui/useIniciarReserva'
 import { useServicioDetalle } from '@/modules/servicios/ui/useServicioDetalle'
 import { fotoDeServicio } from '@/modules/servicios/ui/servicio.imagenes'
 import { etiquetaDePrecio } from '@/modules/servicios/ui/precio'
-import { COSTO_DESPACHO, UMBRAL_DESPACHO_GRATIS } from '@/modules/pedidos/domain/despacho'
 import { useScrollToTopOnChange } from '@/shared/components/ScrollToTop'
 import { formatPrice } from '@/shared/lib/format'
 import { QuantityStepper } from '@/shared/ui/QuantityStepper'
@@ -136,11 +135,6 @@ function Detalle({ producto, relacionados }: { producto: Producto; relacionados:
           </button>
 
           <dl className="mt-8 border-t border-nv-line1">
-            <FilaInfo
-              titulo="Despacho a domicilio"
-              detalle={`24–72 h · gratis sobre ${formatPrice(UMBRAL_DESPACHO_GRATIS)}`}
-              ayuda={`${formatPrice(COSTO_DESPACHO)} bajo ese monto`}
-            />
             <FilaInfo titulo="Retiro en Estudio Nura" detalle="Listo en 2 h · gratis" />
             {producto.modoUso && <Bloque titulo="Cómo usar" texto={producto.modoUso} />}
             {producto.ingredientes && <Bloque titulo="Ingredientes clave" texto={producto.ingredientes} />}
@@ -162,13 +156,11 @@ function Detalle({ producto, relacionados }: { producto: Producto; relacionados:
   )
 }
 
-function FilaInfo({ titulo, detalle, ayuda }: { titulo: string; detalle: string; ayuda?: string }) {
+function FilaInfo({ titulo, detalle }: { titulo: string; detalle: string }) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-nv-line1 py-4">
       <dt className="text-sm text-nv-ink">{titulo}</dt>
-      <dd className="text-[13px] text-nv-soft1" title={ayuda}>
-        {detalle}
-      </dd>
+      <dd className="text-[13px] text-nv-soft1">{detalle}</dd>
     </div>
   )
 }

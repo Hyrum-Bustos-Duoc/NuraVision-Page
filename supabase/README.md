@@ -239,13 +239,25 @@ proteger ahí.
 
 `pedidos` (0013) va un paso más allá: **nadie tiene INSERT**, ni siquiera con
 sesión. Un pedido solo nace en la función `crear_pedido`, que recibe productos y
-cantidades y calcula en la base el subtotal, el despacho, el descuento del combo
-y el total. Si el navegador pudiera insertar la fila, también podría fijar el
-precio. Además:
+cantidades y calcula en la base el subtotal, el descuento del combo y el total.
+Si el navegador pudiera insertar la fila, también podría fijar el precio.
+Además:
 
-- La función valida cobertura (Viña del Mar y Valparaíso), que «pagar en el
-  estudio» no vaya con despacho y que la «entrega en tu cita» use una reserva
-  propia y vigente.
+- **No hay despacho a domicilio** (decisión del 2026-12-07, cambio OpenSpec
+  `quitar-despacho-tienda`). Desde `0029_tienda_sin_despacho.sql` la función
+  rechaza `p_entrega = 'despacho'` con `P0001` («Los productos se retiran en el
+  estudio.») y todo pedido nuevo queda con `costo_envio = 0`. Solo se compra
+  con retiro en el estudio o entrega en una cita.
+- Las columnas `direccion`, `comuna` y `costo_envio` y los valores de enum
+  `despacho` y `despachado` **siguen existiendo a propósito**: los pedidos
+  anteriores a 0029 los usan, el reporte de ventas de 0027 cuenta los
+  `despachado`, y el personal tiene que poder seguir cambiando el estado de
+  esos pedidos. Tampoco se agregó un `check (entrega <> 'despacho') not valid`:
+  Postgres lo evaluaría en cada `UPDATE` de estado de un pedido antiguo y lo
+  haría fallar. La puerta se cierra en la función, que es la única vía de
+  creación.
+- La función valida que la «entrega en tu cita» use una reserva propia y
+  vigente. «Pagar en el estudio» se acepta con retiro y con cita.
 - Si `productos.stock` tiene valor, lo descuenta con bloqueo de fila y rechaza
   la compra si no alcanza.
 - Cada cuenta lee sus pedidos; el personal (`es_staff`) lee todos y solo puede

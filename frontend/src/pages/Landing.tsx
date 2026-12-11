@@ -220,7 +220,9 @@ export default function Landing() {
             </div>
             {tienda.cargando ? <ProductGridSkeleton /> : <ProductGrid productos={destacados} />}
 
-            <ul className="mt-6 grid gap-px overflow-hidden rounded-lg border border-nv-line1 bg-nv-line1 sm:grid-cols-3">
+            {/* Tantas columnas como formas de entrega: el panel admite de 1 a 3,
+                y una rejilla fija de 3 dejaria huecos con menos. */}
+            <ul className="mt-6 grid gap-px overflow-hidden rounded-lg border border-nv-line1 bg-nv-line1 sm:auto-cols-fr sm:grid-flow-col">
               {c.tienda.entregas.map((m) => (
                 <li key={m.titulo} className="bg-nv-bg px-6 py-5">
                   <p className="text-[14.5px] text-nv-ink">{m.titulo}</p>

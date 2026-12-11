@@ -2,7 +2,8 @@ import type { WeeklyAvailability } from '@/shared/types'
 import { supabase } from '@/shared/infrastructure/supabase/client'
 import type { Disponibilidad } from '../domain/disponibilidad.types'
 import type { ProfesionalRepository } from '../domain/profesional.repository'
-import type { DatosProfesional, Profesional } from '../domain/profesional.types'
+import type { DatosProfesional, FichaPropia, Profesional } from '../domain/profesional.types'
+import { aEncuadre } from '@/shared/lib/encuadre'
 import { fromWeeklyAvailability, toDisponibilidad } from './disponibilidad.mapper'
 import { fromDatosProfesional, toProfesional } from './profesional.mapper'
 
@@ -326,6 +327,52 @@ export class SupabaseProfesionalRepository implements ProfesionalRepository {
     await this.reemplazarServicios(idNumerico, datos.servicioIds)
 
     return toProfesional(data[0])
+  }
+
+  /**
+   * Corrige la resena, la foto y el encuadre de la ficha PROPIA.
+   *
+   * Via `actualizar_mi_ficha` (0030) y no con un UPDATE: la base resuelve de
+   * quien es la ficha con `mi_profesional_id()`, que lee el token. Desde el
+   * navegador no se puede elegir otra, ni colando otro id —no hay parametro de
+   * id— ni escribiendo la tabla a mano, porque desde 0030 ninguna politica deja
+   * a una sesion sin `es_staff` modificar `profesionales`.
+   */
+  async actualizarMiFicha(datos: FichaPropia): Promise<FichaPropia> {
+    const { data, error } = await supabase.rpc('actualizar_mi_ficha', {
+      p_biografia: datos.biografia,
+      p_avatar_url: datos.avatarUrl,
+      // El encuadre viaja como jsonb tal cual, `null` incluido: ponerlo a null
+      // al cambiar la foto es lo correcto, porque un encuadre calculado para
+      // otra imagen recorta por donde no debe.
+      p_avatar_encuadre: datos.avatarEncuadre,
+    })
+
+    /**
+     * P0001 es como la funcion rechaza, y su mensaje ya esta redactado para
+     * mostrarselo a la profesional («Tu cuenta no tiene una ficha del equipo
+     * vinculada…»). Cualquier otro error —red, la migracion sin aplicar, un
+     * permiso— no le dice nada que pueda hacer, asi que va el generico. Mismo
+     * criterio que `actualizarPropio` en el modulo usuarios.
+     */
+    if (error) {
+      throw new Error(
+        error.code === 'P0001'
+          ? error.message
+          : 'No pudimos guardar tu ficha. Inténtalo de nuevo.',
+      )
+    }
+
+    // `returns table` llega como arreglo. Vacio no es exito: nada confirma que
+    // se haya escrito.
+    const fila = data?.[0]
+    if (!fila) throw new Error('La base no confirmó el cambio. Inténtalo de nuevo.')
+
+    return {
+      biografia: fila.biografia?.trim() ? fila.biografia : null,
+      avatarUrl: fila.avatar_url?.trim() ? fila.avatar_url : null,
+      avatarEncuadre: aEncuadre(fila.avatar_encuadre),
+    }
   }
 
   async eliminar(id: string): Promise<void> {

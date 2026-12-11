@@ -142,7 +142,9 @@ export default function AdminPedidos() {
                 </div>
                 <div>Pago: {ETIQUETA_PAGO[p.metodoPago]}</div>
                 <div>
-                  Subtotal {formatPrice(p.subtotal)} · Envío {p.costoEnvio ? formatPrice(p.costoEnvio) : 'gratis'}
+                  Subtotal {formatPrice(p.subtotal)}
+                  {/* Solo los pedidos con despacho anteriores a 0029 cobraron envio. */}
+                  {p.costoEnvio > 0 && ` · Envío ${formatPrice(p.costoEnvio)}`}
                   {p.descuento > 0 && ` · Descuento −${formatPrice(p.descuento)}`}
                 </div>
               </dl>

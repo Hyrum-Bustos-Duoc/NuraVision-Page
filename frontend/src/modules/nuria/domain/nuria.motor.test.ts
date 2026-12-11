@@ -77,11 +77,32 @@ describe('carrito', () => {
   })
 })
 
+// Texto exacto fijado por la spec de nuria del cambio quitar-despacho-tienda.
+const RESPUESTA_ENTREGA =
+  'No hacemos despacho a domicilio. Puedes retirar gratis en el estudio (listo en 2 horas) o te lo entregamos en tu próxima cita.'
+
 describe('politicas (links de Ayuda del footer)', () => {
-  it('despacho, devoluciones y cancelacion', () => {
-    expect(responder(PREGUNTAS_AYUDA.despacho, contexto).mensaje.texto).toMatch(/tres opciones/)
+  it('entrega, devoluciones y cancelacion', () => {
+    expect(responder(PREGUNTAS_AYUDA.entrega, contexto).mensaje.texto).toBe(RESPUESTA_ENTREGA)
     expect(responder(PREGUNTAS_AYUDA.devoluciones, contexto).mensaje.texto).toMatch(/10 días/)
     expect(responder(PREGUNTAS_AYUDA.cancelacion, contexto).mensaje.texto).toMatch(/24 horas/)
+  })
+
+  it('a quien pregunta por despacho o envio le dice que no se hace y da las dos opciones', () => {
+    for (const pregunta of ['¿hacen despacho a Viña?', '¿Cuánto cuesta el envío?']) {
+      expect(responder(pregunta, contexto).mensaje.texto).toBe(RESPUESTA_ENTREGA)
+    }
+  })
+
+  it('el chip de entrega que ofrece Nuria vuelve a caer en la respuesta de entrega', () => {
+    expect(responder('¿Cómo es la entrega?', contexto).mensaje.texto).toBe(RESPUESTA_ENTREGA)
+  })
+
+  it('ningun chip ofrece despacho', () => {
+    for (const pregunta of [PREGUNTAS_AYUDA.devoluciones, 'Mis uñas se quiebran', 'agregar todo']) {
+      const chips = responder(pregunta, contexto).mensaje.chips ?? []
+      expect(chips.join(' ')).not.toMatch(/despacho/i)
+    }
   })
 })
 

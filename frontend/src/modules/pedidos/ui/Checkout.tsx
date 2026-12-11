@@ -13,11 +13,8 @@ import { useToast } from '@/shared/state/Toast'
 import { boton } from '@/shared/ui/nv-estilos'
 import {
   calcularTotales,
-  COSTO_DESPACHO,
   erroresDeEntrega,
-  metodoPermitido,
-  UMBRAL_DESPACHO_GRATIS,
-  type EntregaPedido,
+  type EntregaTienda,
   type MetodoPagoPedido,
   type PedidoCreado,
 } from '../application'
@@ -28,7 +25,7 @@ type Paso = 1 | 2 | 3
 
 interface Confirmado {
   pedido: PedidoCreado
-  entrega: EntregaPedido
+  entrega: EntregaTienda
   cita: CitaProxima | null
 }
 
@@ -54,7 +51,7 @@ export default function Checkout() {
   const [pedidoPendiente, setPedidoPendiente] = useState<PedidoCreado | null>(null)
   // `null` = la persona no ha elegido: rige el valor por defecto, que depende
   // de si tiene citas (y estas llegan despues del primer render).
-  const [entregaElegida, setEntregaElegida] = useState<EntregaPedido | null>(null)
+  const [entregaElegida, setEntregaElegida] = useState<EntregaTienda | null>(null)
   const [pagoElegido, setPagoElegido] = useState<MetodoPagoPedido>('webpay')
   // `null` = sin tocar: se muestra lo de la cuenta. Asi el prellenado funciona
   // aunque la sesion termine de restaurarse despues del primer render.
@@ -62,18 +59,17 @@ export default function Checkout() {
   const [emailEscrito, setEmail] = useState<string | null>(null)
   const nombre = nombreEscrito ?? usuario?.nombre ?? ''
   const email = emailEscrito ?? usuario?.email ?? ''
-  const [direccion, setDireccion] = useState('')
-  const [comuna, setComuna] = useState('')
   const [citaElegida, setCitaElegida] = useState<string | null>(null)
   const [intentoContinuar, setIntentoContinuar] = useState(false)
 
   useScrollToTopOnChange(paso)
 
   const hayCitas = citas.length > 0
-  const entrega: EntregaPedido =
+  // Sin despacho, el retiro en el estudio es la entrega que siempre se puede pedir.
+  const entrega: EntregaTienda =
     entregaElegida === 'cita' && !hayCitas
-      ? 'despacho'
-      : (entregaElegida ?? (carrito.prefiereEntregaEnCita && hayCitas ? 'cita' : 'despacho'))
+      ? 'retiro'
+      : (entregaElegida ?? (carrito.prefiereEntregaEnCita && hayCitas ? 'cita' : 'retiro'))
   // Con una sola cita no hace falta elegirla.
   const cita = entrega === 'cita' ? (citas.find((c) => c.id === citaElegida) ?? citas[0] ?? null) : null
   /**
@@ -86,12 +82,7 @@ export default function Checkout() {
    * stock. Hasta que exista una via en el servidor para cambiarlo, solo se
    * reintenta el cobro.
    */
-  const pago: MetodoPagoPedido =
-    pedidoPendiente !== null
-      ? 'webpay'
-      : metodoPermitido(pagoElegido, entrega)
-        ? pagoElegido
-        : 'webpay'
+  const pago: MetodoPagoPedido = pedidoPendiente !== null ? 'webpay' : pagoElegido
 
   const lineas = carrito.items.map((i) => ({
     categoria: i.producto.categoria,
@@ -104,12 +95,11 @@ export default function Checkout() {
   const totales = pedidoPendiente
     ? {
         subtotal: pedidoPendiente.subtotal,
-        envio: pedidoPendiente.costoEnvio,
         descuento: pedidoPendiente.descuento,
         total: pedidoPendiente.total,
       }
     : calcularTotales(lineas, entrega, cita?.servicioId ?? null)
-  const errores = erroresDeEntrega({ nombre, email, entrega, direccion, comuna, reservaId: cita?.id })
+  const errores = erroresDeEntrega({ nombre, email, entrega, reservaId: cita?.id })
 
   if (confirmado) return <Confirmacion {...confirmado} />
 
@@ -141,8 +131,6 @@ export default function Checkout() {
       nombre,
       email,
       entrega,
-      direccion,
-      comuna,
       reservaId: cita?.id,
       metodoPago: pago,
     }))
@@ -185,14 +173,6 @@ export default function Checkout() {
 
               <fieldset className="mt-7 space-y-3">
                 <legend className="sr-only">Modo de entrega</legend>
-                <OpcionRadio
-                  nombre="entrega"
-                  activa={entrega === 'despacho'}
-                  onElegir={() => setEntregaElegida('despacho')}
-                  titulo="Despacho a domicilio"
-                  detalle="24–72 h hábiles · Viña del Mar y Valparaíso"
-                  costo={totales.subtotal >= UMBRAL_DESPACHO_GRATIS ? 'Gratis' : formatPrice(COSTO_DESPACHO)}
-                />
                 <OpcionRadio
                   nombre="entrega"
                   activa={entrega === 'retiro'}
@@ -268,36 +248,6 @@ export default function Checkout() {
                 </div>
               </Seccion>
 
-              {entrega === 'despacho' && (
-                <Seccion titulo="Dirección de despacho">
-                  <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
-                    <Campo etiqueta="Calle y número" error={mostrarError('direccion')}>
-                      <input
-                        value={direccion}
-                        onChange={(e) => setDireccion(e.target.value)}
-                        autoComplete="street-address"
-                        maxLength={300}
-                        className={claseInput}
-                      />
-                    </Campo>
-                    <Campo etiqueta="Comuna" error={mostrarError('comuna')}>
-                      <input
-                        value={comuna}
-                        onChange={(e) => setComuna(e.target.value)}
-                        list="comunas-con-despacho"
-                        autoComplete="address-level2"
-                        maxLength={80}
-                        className={claseInput}
-                      />
-                      <datalist id="comunas-con-despacho">
-                        <option value="Viña del Mar" />
-                        <option value="Valparaíso" />
-                      </datalist>
-                    </Campo>
-                  </div>
-                </Seccion>
-              )}
-
               <button
                 type="button"
                 onClick={continuar}
@@ -345,10 +295,10 @@ export default function Checkout() {
                 <OpcionRadio
                   nombre="pago"
                   activa={pago === 'estudio'}
-                  deshabilitada={pedidoPendiente !== null || !metodoPermitido('estudio', entrega)}
+                  deshabilitada={pedidoPendiente !== null}
                   onElegir={() => setPagoElegido('estudio')}
                   titulo="Pagar en el estudio"
-                  detalle="Solo para retiro o entrega en tu cita"
+                  detalle="Al retirar o en tu cita"
                 />
               </fieldset>
 
@@ -389,9 +339,7 @@ export default function Checkout() {
         </div>
 
         <ResumenPedido
-          entrega={entrega}
           subtotal={totales.subtotal}
-          envio={totales.envio}
           descuento={totales.descuento}
           total={totales.total}
         />
@@ -518,22 +466,12 @@ function Campo({
   )
 }
 
-const ETIQUETA_LINEA_ENTREGA: Record<EntregaPedido, string> = {
-  despacho: 'Despacho',
-  retiro: 'Retiro en estudio',
-  cita: 'Entrega en cita',
-}
-
 function ResumenPedido({
-  entrega,
   subtotal,
-  envio,
   descuento,
   total,
 }: {
-  entrega: EntregaPedido
   subtotal: number
-  envio: number
   descuento: number
   total: number
 }) {
@@ -558,10 +496,6 @@ function ResumenPedido({
           <dt>Subtotal</dt>
           <dd className="text-nv-ink">{formatPrice(subtotal)}</dd>
         </div>
-        <div className="flex justify-between text-nv-muted1">
-          <dt>{ETIQUETA_LINEA_ENTREGA[entrega]}</dt>
-          <dd className="text-nv-ink">{envio > 0 ? formatPrice(envio) : 'Gratis'}</dd>
-        </div>
         {descuento > 0 && (
           <div className="flex justify-between text-nv-muted1">
             <dt>Descuento combo</dt>
@@ -577,8 +511,7 @@ function ResumenPedido({
   )
 }
 
-const MENSAJE_ENTREGA: Record<EntregaPedido, string> = {
-  despacho: 'Te avisaremos por correo cuando tu pedido salga a despacho.',
+const MENSAJE_ENTREGA: Record<EntregaTienda, string> = {
   retiro: 'Te avisaremos por correo cuando esté listo para retirar en el estudio.',
   cita: 'Lo tendremos listo para tu cita.',
 }

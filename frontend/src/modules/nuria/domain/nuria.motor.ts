@@ -25,7 +25,7 @@ export const PROMPTS_DESTACADOS = [
 
 /** Preguntas de los links de Ayuda del footer. */
 export const PREGUNTAS_AYUDA = {
-  despacho: '¿Cómo son los despachos y retiros?',
+  entrega: '¿Cómo funcionan el retiro y la entrega?',
   devoluciones: '¿Cómo son los cambios y devoluciones?',
   cancelacion: '¿Cuál es la política de cancelación?',
 } as const
@@ -86,8 +86,14 @@ const TEMAS: Record<Tema, DefinicionTema> = {
  * Palabras de la clienta -> patrones del nombre del servicio en la base. El
  * orden importa: "pedicure" antes que "manicure", "esculpidas" antes que uñas.
  */
-const SERVICIOS: { claves: string[]; patrones: string[] }[] = [
+/** Quitar esmalte o uñas: un servicio, no retirar un pedido en el estudio. */
+const RETIRO_DE_UNAS = /retiro de(l)? (esmalt|acrilic|gel(?! limpiador)|polig|softgel|semiperm|unas)/
+
+const SERVICIOS: { claves: (string | RegExp)[]; patrones: string[] }[] = [
   { claves: ['pedicure', 'pedicura'], patrones: ['pedicur'] },
+  // Antes que esculpidas: "retiro de acrilico" es quitarlo, no ponerlo. Si el
+  // catalogo no tiene un servicio de retiro propio, se hace en la manicure.
+  { claves: [RETIRO_DE_UNAS], patrones: ['retiro', 'manicur'] },
   { claves: ['esculpid', 'poligel', 'softgel', 'acrilic'], patrones: ['esculp', 'poligel', 'softgel'] },
   { claves: ['manicure', 'manicura'], patrones: ['manicur'] },
   { claves: ['corte'], patrones: ['corte'] },
@@ -107,9 +113,16 @@ const SERVICIOS: { claves: string[]; patrones: string[] }[] = [
 /** Con limites de palabra: "hora" no debe cazar "ahora". */
 const VERBOS_RESERVA = /\b(reserv\w*|horas?|citas?|agend\w*|turnos?)\b/
 
-function contiene(texto: string, palabras: string[]): boolean {
-  return palabras.some((p) => texto.includes(p))
+function contiene(texto: string, palabras: (string | RegExp)[]): boolean {
+  return palabras.some((p) => (typeof p === 'string' ? texto.includes(p) : p.test(texto)))
 }
+
+/**
+ * Pedir que te lo manden. Solo cuenta si no se habla de un correo: "¿me envian
+ * la confirmacion al correo?" es de la reserva, no de la tienda.
+ */
+const PIDE_ENVIO = /\b(mand|envi)(an|as|en)\b.*\b(a|al|hasta)\b/
+const HABLA_DE_CORREO = /\b(correo|e-?mail|mail|confirmacion|comprobante|boleta|whatsapp)\b/
 
 function detectarTema(t: string): Tema | null {
   if (contiene(t, ['cuero', 'caspa'])) return 'cuero'
@@ -164,7 +177,7 @@ export function responder(entrada: string, contexto: ContextoNuria): RespuestaNu
       mensaje: {
         texto: `Listo, agregué ${slugs.length} ${slugs.length === 1 ? 'producto' : 'productos'} a tu carrito.`,
         acciones: ['ver-carrito', 'ir-a-pagar'],
-        chips: ['¿Cómo es el despacho?', 'Reservar una hora'],
+        chips: ['¿Cómo es la entrega?', 'Reservar una hora'],
       },
     }
   }
@@ -189,11 +202,21 @@ export function responder(entrada: string, contexto: ContextoNuria): RespuestaNu
   }
 
   // 3. Entrega
-  if (contiene(t, ['envio', 'despacho', 'retiro', 'entrega', 'llega'])) {
+  // 'envio' y 'despach' siguen como disparadores aunque no haya despacho: quien
+  // lo pregunte tiene que recibir el "no" y las dos opciones reales.
+  // "Retiro de acrilico" es un servicio de uñas, no retirar un pedido. Y
+  // 'domicilio' o "me lo mandan a..." junto a un servicio ("manicure a
+  // domicilio") piden el servicio, no la tienda.
+  const nombroServicio = mencionaServicio(t)
+  const preguntaEntrega =
+    contiene(t, ['envio', 'despach', 'delivery', 'entrega', 'llega']) ||
+    (t.includes('retiro') && !RETIRO_DE_UNAS.test(t)) ||
+    (!nombroServicio && (t.includes('domicilio') || (PIDE_ENVIO.test(t) && !HABLA_DE_CORREO.test(t))))
+  if (preguntaEntrega) {
     return {
       mensaje: {
         texto:
-          'Tienes tres opciones: despacho en 24–72 h (gratis sobre $40.000 en Viña del Mar y Valparaíso), retiro gratis en el estudio en 2 horas, o te lo entregamos en tu próxima cita.',
+          'No hacemos despacho a domicilio. Puedes retirar gratis en el estudio (listo en 2 horas) o te lo entregamos en tu próxima cita.',
         chips: ['Reservar una hora', 'Ver mi carrito'],
       },
     }
@@ -205,7 +228,7 @@ export function responder(entrada: string, contexto: ContextoNuria): RespuestaNu
       mensaje: {
         texto:
           'Puedes cambiar o devolver productos sin abrir dentro de 10 días desde que los recibes. Escríbenos por WhatsApp o tráelos al estudio con tu número de pedido.',
-        chips: ['¿Cómo es el despacho?', 'Ver mi carrito'],
+        chips: ['¿Cómo es la entrega?', 'Ver mi carrito'],
       },
     }
   }
@@ -224,7 +247,6 @@ export function responder(entrada: string, contexto: ContextoNuria): RespuestaNu
   // 6. Reservar un servicio concreto
   // Si se nombro un servicio concreto, no se cambia por el del tema: pedir una
   // pedicure y recibir una manicure seria peor que decir que no la hay.
-  const nombroServicio = mencionaServicio(t)
   const servicio = nombroServicio
     ? servicioPedido(t, contexto)
     : quiereReservar && tema
@@ -266,7 +288,7 @@ export function responder(entrada: string, contexto: ContextoNuria): RespuestaNu
     const sugerido = buscarServicio(contexto, definicion.servicio)
     const chips = productos.length > 0 ? ['Agregar todo al carrito'] : []
     if (sugerido) chips.push(`Reservar ${sugerido.nombre.toLowerCase()}`)
-    chips.push('¿Cómo es el despacho?')
+    chips.push('¿Cómo es la entrega?')
     return {
       recomendacion: productos,
       mensaje: { texto: definicion.texto, productos, chips },
@@ -298,7 +320,7 @@ export function respuestaUpsell(producto: { slug: string; nombre: string }): Res
   return {
     recomendacion: [producto.slug],
     mensaje: {
-      texto: `¿Te dejo listo el ${producto.nombre} para entregártelo en tu cita? Así mantienes el resultado en casa, sin despacho.`,
+      texto: `¿Te dejo listo el ${producto.nombre} para entregártelo en tu cita? Así mantienes el resultado en casa, sin un viaje aparte al estudio.`,
       productos: [producto.slug],
       paraLaCita: true,
       chips: ['No, gracias', 'Ir a pagar'],

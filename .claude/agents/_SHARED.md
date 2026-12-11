@@ -17,7 +17,7 @@ No los deduzcas ni los supongas. Son estos:
 | Tipos | TypeScript ~6, tipos de base en `frontend/src/shared/types/supabase.ts` |
 | Base | Supabase/Postgres, migraciones 0001–0006 en `supabase/migrations/` |
 | Tenancy | **Un solo salon.** No hay columna de tenant en ninguna tabla |
-| Python | `services/api/` **no existe todavia** |
+| Python | FastAPI en `services/api/`; modulo de entrenamiento offline en `services/ml/` |
 | Tests | No hay runner configurado en `frontend/package.json` |
 | Specs | OpenSpec en `openspec/`, CLI via `npx openspec` |
 | Rama base | `develop`, no `main` |
@@ -208,12 +208,19 @@ nadie detecta hasta el merge.
 | `frontend/src/` | nv-frontend |
 | `frontend/src/shared/types/supabase.ts` | nv-contracts |
 | `supabase/migrations/` | nv-supabase |
+| `supabase/functions/` | nv-fastapi |
 | `services/api/app/` salvo `vision/` | nv-fastapi |
 | `services/api/app/vision/` | nv-vision |
+| `services/ml/` | nv-fastapi |
 | CI, Docker, Vercel | nv-devops |
 | nada (solo lectura) | nv-tech-lead, nv-qa, nv-rls-auditor |
 
 Si necesitas un cambio fuera de tu ruta: `handoff` al dueno, no lo edites.
+
+`supabase/functions/` es de **nv-fastapi** aunque sean TypeScript y no Python:
+son codigo de servidor, guardan la `service_role` key y deciden permisos, que es
+trabajo de back-end y no de interfaz. No es de nv-supabase porque no escriben
+SQL, y no puede ser de nv-tech-lead porque esta tabla lo declara de solo lectura.
 
 ## 10. Prohibiciones absolutas
 

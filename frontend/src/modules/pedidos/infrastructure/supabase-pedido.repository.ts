@@ -8,7 +8,7 @@ import { toArgumentosCrearPedido, toPedido } from './pedido.mapper'
  * Traduce un error de la base a algo que se pueda mostrar.
  *
  * P0001 es el codigo que usa crear_pedido() para sus validaciones, y su mensaje
- * ya esta escrito para la clienta ("Por ahora despachamos solo en…"). El resto
+ * ya esta escrito para la clienta ("Tu carrito está vacío.", stock…). El resto
  * son fallos de infraestructura: el mas probable es que falte la migracion.
  */
 function mensajeDe(error: PostgrestError, accion: string): string {
@@ -35,7 +35,6 @@ export class SupabasePedidoRepository implements PedidoRepository {
       id: String(fila.pedido_id),
       codigo: fila.codigo,
       subtotal: fila.subtotal,
-      costoEnvio: fila.costo_envio,
       descuento: fila.descuento,
       total: fila.total,
     }
