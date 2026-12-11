@@ -2,7 +2,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { ErrorReportes } from '../domain/reportes.repository'
 import type { ReporteVentas } from '../domain/reportes.types'
-import AdminReportes from './AdminReportes'
+import { PanelVentas } from './PanelVentas'
 
 /** Pagina de Reportes con el cliente HTTP reemplazado por un doble. */
 
@@ -63,10 +63,10 @@ beforeEach(() => {
   dobles.obtenerVentas.mockReset()
 })
 
-describe('AdminReportes', () => {
+describe('PanelVentas', () => {
   it('muestra cargando y luego el reporte con todas sus secciones', async () => {
     const responder = pendiente()
-    render(<AdminReportes />)
+    render(<PanelVentas />)
     expect(screen.getByText('Calculando el reporte…')).toBeInTheDocument()
     expect(screen.getByText(/puede tardar hasta un minuto/)).toBeInTheDocument()
     expect(actualizar()).toBeDisabled()
@@ -83,9 +83,30 @@ describe('AdminReportes', () => {
     expect(actualizar()).toBeEnabled()
   })
 
+  it('cifras de cabecera: último mes vs. promedio, 12 meses, mejor mes y el previsto con su rango', async () => {
+    const responder = pendiente()
+    render(<PanelVentas />)
+    await responder(reporte())
+    // Misma serie que las barras (monto_modelo): noviembre 1,3 M frente a octubre 2 M.
+    const tarjeta = (rotulo: string) => screen.getByText(rotulo).closest('div')?.parentElement ?? document.body
+    expect(tarjeta('Ventas Noviembre 2026')).toHaveTextContent('$1.300.000−35 % vs. el promedio de los 12 meses previos')
+    expect(tarjeta('Últimos 12 meses')).toHaveTextContent('$3.300.000Suma de 2 meses cerrados')
+    expect(tarjeta('Mejor mes del histórico')).toHaveTextContent('$2.000.000Octubre 2026')
+    expect(tarjeta('Previsto Diciembre 2026')).toHaveTextContent('$1.500.000Entre $1.200.000 y $1.800.000')
+    expect(screen.getByText(/Estas cifras incluyen datos de demostración/)).toBeInTheDocument()
+  })
+
+  it('sin pronóstico la tarjeta del próximo mes no inventa una cifra', async () => {
+    const responder = pendiente()
+    render(<PanelVentas />)
+    await responder(reporte({ pronostico: [] }))
+    const tarjeta = screen.getByText('Próximo mes').closest('div')?.parentElement ?? document.body
+    expect(tarjeta).toHaveTextContent('—Hace falta más historia para estimarlo')
+  })
+
   it('con meses sinteticos muestra la leyenda «Datos de demostración» y la tabla separa real y demostración', async () => {
     const responder = pendiente()
-    render(<AdminReportes />)
+    render(<PanelVentas />)
     await responder(reporte())
     expect(screen.getByText('Datos de demostración')).toBeInTheDocument()
     const fila = screen.getByRole('rowheader', { name: 'Nov 26' }).closest('tr')
@@ -96,7 +117,7 @@ describe('AdminReportes', () => {
 
   it('sin meses sinteticos no muestra la leyenda de demostración', async () => {
     const responder = pendiente()
-    render(<AdminReportes />)
+    render(<PanelVentas />)
     await responder(
       reporte({
         fiabilidad: { nivel: 'normal', motivos: [], meses_reales: 24, meses_sinteticos: 0 },
@@ -109,7 +130,7 @@ describe('AdminReportes', () => {
 
   it('fiabilidad baja: aviso con los motivos y cuanto es sintetico', async () => {
     const responder = pendiente()
-    render(<AdminReportes />)
+    render(<PanelVentas />)
     await responder(reporte())
     expect(screen.getByText(/Fiabilidad baja/)).toBeInTheDocument()
     expect(screen.getByText(/Solo hay 3 meses con ventas reales/)).toBeInTheDocument()
@@ -118,7 +139,7 @@ describe('AdminReportes', () => {
 
   it('Actualizar hace exactamente una peticion nueva, se deshabilita y cambia la hora', async () => {
     const primera = pendiente()
-    render(<AdminReportes />)
+    render(<PanelVentas />)
     await primera(reporte())
     expect(dobles.obtenerVentas).toHaveBeenCalledTimes(1)
 
@@ -139,7 +160,7 @@ describe('AdminReportes', () => {
 
   it('503: mensaje y Reintentar, que vuelve a pedir', async () => {
     dobles.obtenerVentas.mockRejectedValueOnce(new ErrorReportes('datos_no_disponibles'))
-    render(<AdminReportes />)
+    render(<PanelVentas />)
     expect(await screen.findByText('No se pudo cargar el reporte')).toBeInTheDocument()
     expect(screen.getByText(/no está disponible en este momento/)).toBeInTheDocument()
 
@@ -152,28 +173,28 @@ describe('AdminReportes', () => {
 
   it('un error que no es ErrorReportes tambien termina en error con reintento', async () => {
     dobles.obtenerVentas.mockRejectedValueOnce(new Error('boom'))
-    render(<AdminReportes />)
+    render(<PanelVentas />)
     expect(await screen.findByText('No se pudo cargar el reporte')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument()
   })
 
   it('401: pide volver a iniciar sesión', async () => {
     dobles.obtenerVentas.mockRejectedValueOnce(new ErrorReportes('sin_sesion'))
-    render(<AdminReportes />)
+    render(<PanelVentas />)
     expect(await screen.findByText('Tu sesión no es válida')).toBeInTheDocument()
     expect(screen.getByText(/Vuelve a iniciar sesión/)).toBeInTheDocument()
   })
 
   it('403: solo para el personal, sin Reintentar', async () => {
     dobles.obtenerVentas.mockRejectedValueOnce(new ErrorReportes('sin_permiso'))
-    render(<AdminReportes />)
+    render(<PanelVentas />)
     expect(await screen.findByText('Sección solo para el personal')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument()
   })
 
   it('nada que reponer: estado vacio explicito', async () => {
     const responder = pendiente()
-    render(<AdminReportes />)
+    render(<PanelVentas />)
     await responder(reporte({ a_reponer: [] }))
     expect(screen.getByText('Productos a reponer')).toBeInTheDocument()
     expect(screen.getByText('Nada que reponer')).toBeInTheDocument()
@@ -181,7 +202,7 @@ describe('AdminReportes', () => {
 
   it('sin ventas: estado vacio', async () => {
     const responder = pendiente()
-    render(<AdminReportes />)
+    render(<PanelVentas />)
     await responder(
       reporte({ historico: [{ mes: '2026-11', monto_real: 0, monto_sintetico: 0, monto_modelo: 0 }], por_item: [] }),
     )
@@ -190,7 +211,7 @@ describe('AdminReportes', () => {
 
   it('historia corta: sin pronostico ni mejores meses, con su explicacion', async () => {
     const responder = pendiente()
-    render(<AdminReportes />)
+    render(<PanelVentas />)
     await responder(reporte({ pronostico: [], mejores_meses: [], peores_meses: [] }))
     expect(screen.getByText(/Sin pronóstico/)).toBeInTheDocument()
     expect(screen.getAllByText(/al menos 24 meses de historia/)).toHaveLength(2)
@@ -202,7 +223,7 @@ describe('AdminReportes', () => {
 
     it('respuesta a los 40 s: sigue cargando sin error y luego pinta el reporte', async () => {
       const responder = pendiente()
-      render(<AdminReportes />)
+      render(<PanelVentas />)
       await act(() => vi.advanceTimersByTimeAsync(40_000))
       expect(screen.getByText('Calculando el reporte…')).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument()
@@ -212,7 +233,7 @@ describe('AdminReportes', () => {
 
     it('sin respuesta en 60 s: cancela la peticion y muestra el error con reintento', async () => {
       pendiente()
-      render(<AdminReportes />)
+      render(<PanelVentas />)
       const senal = dobles.obtenerVentas.mock.calls[0][0]
       await act(() => vi.advanceTimersByTimeAsync(60_000))
       expect(senal.aborted).toBe(true)

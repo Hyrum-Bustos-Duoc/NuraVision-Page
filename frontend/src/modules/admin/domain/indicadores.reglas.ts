@@ -58,6 +58,15 @@ export function tasaCancelacion(canceladas: number, total: number): number {
   return total === 0 ? 0 : (canceladas / total) * 100
 }
 
+/**
+ * CLP promedio por reserva no cancelada: `ingresosEstimados` ya excluye las
+ * canceladas, asi que se divide por las mismas. null si no hubo ninguna.
+ */
+export function ingresoPromedio(indicadores: Indicadores): number | null {
+  const atenciones = indicadores.reservas - indicadores.porEstado.cancelada
+  return atenciones === 0 ? null : Math.round(indicadores.ingresosEstimados / atenciones)
+}
+
 export interface ResumenDashboard {
   reservasDelMes: number
   tasaCancelacionMes: number
