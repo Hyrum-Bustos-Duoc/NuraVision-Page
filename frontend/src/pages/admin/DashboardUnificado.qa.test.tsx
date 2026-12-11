@@ -28,7 +28,7 @@ function reporte(cambios: Partial<ReporteVentas> = {}): ReporteVentas {
   return {
     generado_en: '2026-12-05T10:30:00-03:00',
     ultimo_mes_cerrado: '2026-11',
-    fiabilidad: { nivel: 'alta', motivos: [], meses_reales: 24, meses_sinteticos: 0 },
+    fiabilidad: { nivel: 'normal', motivos: [], meses_reales: 24, meses_sinteticos: 0 },
     historico: [],
     pronostico: [],
     mejores_meses: [],
