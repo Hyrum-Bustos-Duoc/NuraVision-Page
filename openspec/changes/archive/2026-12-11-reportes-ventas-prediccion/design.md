@@ -59,8 +59,10 @@ Qué cuenta como venta **real**:
 - **Producto**: un `pedido_items` cuyo pedido está en `pagado`, `preparando`,
   `listo`, `despachado` o `entregado`, con
   `(pedidos.creado_en at time zone 'America/Santiago')::date` en el rango;
-  unidades = `cantidad`; monto = `precio_unitario * cantidad - descuento` del
-  ítem. Se excluyen `pendiente_pago` y `cancelado`. El despacho y el
+  unidades = `cantidad`; monto = `greatest(0, precio_unitario * cantidad -
+  descuento)` del ítem (2026-12-06, commit 40b334f: un descuento mayor que el
+  subtotal daba monto negativo, que la validación de la API rechaza con 503).
+  Se excluyen `pendiente_pago` y `cancelado`. El despacho y el
   descuento a nivel de pedido no son venta de un producto.
 
 Stock y estado de los productos (para «a reponer») los lee la API de
@@ -174,6 +176,10 @@ Para cada producto con `activo = true` y `stock` no nulo:
 los últimos 12 meses cerrados * indice(mes en curso))`. Aparece en
 `a_reponer` solo si `stock < demanda_prevista`. Los productos con `stock`
 nulo (sin control, 0013) o inactivos no aparecen nunca.
+
+Decisión: el `stock` negativo se recorta a 0 en la API (modelo Pydantic,
+commit e434070) y no en SQL, porque la API lee el stock directo de
+`productos` y no pasa por `ventas_mensuales`.
 
 ### 2.4 Botón «Actualizar» (decisión 4)
 
