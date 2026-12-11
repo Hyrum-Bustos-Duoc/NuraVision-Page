@@ -219,12 +219,17 @@ class FormaUnas(BaseModel):
     # Probabilidad bruta del softmax, redondeada a 3 decimales: la misma cifra que
     # se comparo con confianza_minima_forma.
     confianza: float | None = Field(ge=0, le=1)
+    # True si la CNN dudo (confianza bajo el minimo, clase no fiable u otra_forma): la
+    # forma es la mas cercana que dio el modelo y el front la presenta como aproximada.
+    baja_confianza: bool = False
 
     @model_validator(mode="after")
     def _invariantes(self) -> "FormaUnas":
         ok = self.estado == "ok"
         if ok != (self.motivo is None) or ok != (self.forma is not None) or ok != (self.confianza is not None):
             raise ValueError("ok lleva forma y confianza sin motivo; no_concluyente lleva motivo sin forma ni confianza")
+        if self.baja_confianza and not ok:
+            raise ValueError("baja_confianza solo acompana a una forma ok")
         return self
 
 

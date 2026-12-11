@@ -67,20 +67,24 @@ class ClasificadorForma:
 def decidir(probs: np.ndarray, c: ClasificadorForma) -> FormaUnas:
     """Pasos 2-5 de la precedencia de design.md; el 1 (salida ilegible) es de clasificar().
 
+    Siempre devuelve la forma mas cercana que da el modelo: la clienta recibe
+    recomendaciones por forma aunque la CNN dude. Lo que antes era una abstencion
+    (confianza_baja, clase_no_fiable, otra_forma) ahora sale como ok con
+    `baja_confianza=True`, para que el front avise de que es aproximada. Si gana
+    otra_forma (que no es una forma que mostrar) se toma la mejor de las 5.
+
     Se compara el valor redondeado a 3 decimales, el mismo que viaja en confianza:
-    un float32(0.7) = 0,69999999 frente a un minimo de 0,7 no sale confianza_baja
+    un float32(0.7) = 0,69999999 frente a un minimo de 0,7 no sale baja_confianza
     con una confianza publicada de 0,700.
     """
     i = int(np.argmax(probs))  # empate: gana la primera de etiquetas.json, reproducible
     clase, p = c.etiquetas[i], round(float(probs[i]), 3)
-    if clase == OTRA_FORMA:  # antes que la confianza: otra_forma no se afirma ni con 0,99
-        return no_concluyente("otra_forma")
-    if p < c.confianza_minima:
-        return no_concluyente("confianza_baja")
-    # Despues del minimo: una no fiable con confianza baja sigue siendo confianza_baja.
-    if clase in c.clases_no_fiables:
-        return no_concluyente("clase_no_fiable")
-    return FormaUnas(estado="ok", motivo=None, forma=clase, confianza=p)
+    dudosa = p < c.confianza_minima or clase in c.clases_no_fiables
+    if clase == OTRA_FORMA:
+        i = max((k for k, e in enumerate(c.etiquetas) if e in FORMAS), key=lambda k: probs[k])
+        clase, p = c.etiquetas[i], round(float(probs[i]), 3)
+        dudosa = True
+    return FormaUnas(estado="ok", motivo=None, forma=clase, confianza=p, baja_confianza=dudosa)
 
 
 def _con_tiempo_maximo(predecir: Callable[[np.ndarray], np.ndarray], x: np.ndarray) -> np.ndarray:
